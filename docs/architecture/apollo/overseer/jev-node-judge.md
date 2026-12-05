@@ -89,5 +89,5 @@ so it passes `validate_span`) and feeds the narrative like the GPT spans.
   exports) are accepted too; rows with `intent == ASIDE_MESSAGE_INTENT_TAG` are dropped.
 - **Limits:** 64k tokens/request, state + longest question ≤ 32k; an oversize turn is a 4xx →
   `JevError`, which fails the Done (no fallback). Lowercase `type` only.
-- `httpx` is used directly; it is already installed as an `openai` dependency (and pinned in
-  `requirements-test.txt`), not a new package.
+- `httpx` is used directly and is declared in `requirements.txt` (`httpx>=0.27`); it is NOT
+  relied on as a transitive `openai` dependency — the staging image shipped without it (2026-12-05).
