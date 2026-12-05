@@ -9,7 +9,7 @@ related:
   - rag-pipeline/hybrid-search
   - apollo/overseer/wrongness
   - apollo/overseer/jev-node-judge
-last_verified: 2026-10-29
+last_verified: 2026-12-05
 stub: false
 ---
 
@@ -61,6 +61,10 @@ The single authority on these env-flag getters; `retrieval/`, `apollo/`, and
   `NODE_JUDGE_JEV` (`"jev"`, stripped + casefolded match) or `NODE_JUDGE_GPT`
   (`"gpt"`) for absent/empty/anything else — a typo never switches the grader.
   Read at the Done call site (`apollo/conversation/handlers/done`).
+  `apollo_node_judge_jev_course_ids()` parses the comma-separated positive
+  integer allowlist `APOLLO_NODE_JUDGE_JEV_COURSE_IDS` (blank/junk ignored), and
+  `apollo_node_judge_for_course(course_id)` selects Jev when either the global
+  flag is `jev` or that course is allowlisted. Other courses remain on GPT.
   `get_jev_api_key()` reads `JEV_API_KEY` (empty when unset) for
   [apollo/overseer/jev-node-judge](../apollo/overseer/jev-node-judge.md).
 
@@ -87,7 +91,7 @@ gates a one-time subject log line.
 `SUPABASE_DB_URL`, `NEO4J_URI`/`NEO4J_USERNAME`/`NEO4J_PASSWORD`/`NEO4J_DATABASE`,
 `RERANKERS_ENABLED`, `RERANKER_MODEL`, `INTERACTION1`, `INTERACTION2`, `INTERACTION3`,
 `INTERACTION5`, `INTERACTION_CONCEPTS`, `APOLLO_WRONGNESS_LEVEL`, `APOLLO_NODE_JUDGE`,
-`JEV_API_KEY`.
+`APOLLO_NODE_JUDGE_JEV_COURSE_IDS`, `JEV_API_KEY`.
 
 **Retired flag names — never reuse:** `APOLLO_MISCONCEPTION_DETECTOR`,
 `APOLLO_MISC_STRUCT_COKEY`, `APOLLO_EMERGENT_MISCONCEPTIONS`,

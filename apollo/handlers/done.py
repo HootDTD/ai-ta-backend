@@ -88,7 +88,7 @@ from apollo.projections.scorecard import render_scorecard
 from apollo.schemas.problem import Problem
 from config.settings import (
     NODE_JUDGE_JEV,
-    apollo_node_judge,
+    apollo_node_judge_for_course,
     interaction2_enabled,
     interaction3_enabled,
     interaction5_enabled,
@@ -1299,11 +1299,18 @@ async def _grade_claimed_attempt(
             wrongness.candidate_quotes(tally_findings, graded_node_ids=graded_node_ids) or None
         )
 
-    # Experimental node judge (spec 2026-10-29, `APOLLO_NODE_JUDGE`, default
-    # `gpt`). `jev` grades node coverage per student turn on TypeSafe Jev and
-    # raises on failure (no fallback; local experiment). Unset, this block is
-    # skipped and the grade is byte-identical to the GPT-only path.
-    if apollo_node_judge() == NODE_JUDGE_JEV:
+    # Experimental node judge (spec 2026-10-29). The global
+    # `APOLLO_NODE_JUDGE=jev` switch or a course id in the narrow
+    # `APOLLO_NODE_JUDGE_JEV_COURSE_IDS` pilot allowlist selects Jev. Any Jev
+    # failure raises (no fallback). Every other course stays byte-identical to
+    # the GPT-only path.
+    attempt_course_id = getattr(attempt, "course_id", None)
+    if (
+        apollo_node_judge_for_course(
+            int(attempt_course_id) if attempt_course_id is not None else None
+        )
+        == NODE_JUDGE_JEV
+    ):
         coverage, narrative_spans = await _jev_coverage(
             transcript, reference_graph, attempt_id=int(attempt.id)
         )

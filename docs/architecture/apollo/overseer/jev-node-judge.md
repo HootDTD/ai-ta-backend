@@ -1,6 +1,6 @@
 ---
 doc: apollo/overseer/jev-node-judge
-description: EXPERIMENTAL per-turn node judge on TypeSafe Jev (APOLLO_NODE_JUDGE=jev, default off) + its HTTP client; emits the same coverage verdict as the GPT adjudicator.
+description: EXPERIMENTAL per-turn node judge on TypeSafe Jev (global flag or per-course allowlist, default off) + its HTTP client; emits the same coverage verdict as the GPT adjudicator.
 owns:
   - apollo/overseer/jev_node_judge.py
   - apollo/overseer/jev_client.py
@@ -9,14 +9,16 @@ related:
   - apollo/overseer/topic-score
   - apollo/conversation/handlers/done
   - platform/config-settings
-last_verified: 2026-11-26
+last_verified: 2026-12-05
 stub: false
 ---
 
 # Overseer Jev node judge — per-turn coverage on a decision model
 
-An ALTERNATIVE node-coverage judge for the Done path, selected only by
-`APOLLO_NODE_JUDGE=jev` (default `gpt`; see [config-settings](../../platform/config-settings.md)).
+An ALTERNATIVE node-coverage judge for the Done path, selected globally by
+`APOLLO_NODE_JUDGE=jev` or narrowly when the attempt's course id appears in
+`APOLLO_NODE_JUDGE_JEV_COURSE_IDS` (default empty; see
+[config-settings](../../platform/config-settings.md)).
 It is built for the pre-registered benchmark in
 `.planning/specs/2026-10-29-apollo-jev-node-judge-design.md` (workspace, not this repo) and is
 **not** the grader of record — [transcript-coverage](transcript-coverage.md) still is. Unset, the
@@ -67,10 +69,10 @@ so it passes `validate_span`) and feeds the narrative like the GPT spans.
 
 ## Invariants & gotchas
 
-- **No fallback (local experiment).** Any exception from `judge_transcript` (missing key, HTTP,
+- **No fallback (scoped deployment pilot).** Any exception from `judge_transcript` (missing key, HTTP,
   timeout, malformed body, an absent answer, an off-label choice) propagates out of
-  `done._jev_coverage` and fails the Done. The flag is for local benchmarking only and is never
-  set on a deployed environment.
+  `done._jev_coverage` and fails the Done. Keep the global flag at `gpt` to pilot Jev on explicit
+  deployed course ids without changing the rest of that environment.
 - **Retry only 429/529**, backoff 1s/2s/4s each stretched by ≤25% jitter, then raise. 401/422/any
   other non-200 and timeouts raise at once. `latency_ms` is the whole call incl. backoff. The key
   is never logged.

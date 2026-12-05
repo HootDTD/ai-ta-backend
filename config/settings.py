@@ -302,6 +302,35 @@ def apollo_node_judge() -> str:
     return NODE_JUDGE_JEV if raw == NODE_JUDGE_JEV else NODE_JUDGE_GPT
 
 
+def apollo_node_judge_jev_course_ids() -> frozenset[int]:
+    """Course ids whose Apollo Done path uses Jev even when the global flag is GPT.
+
+    ``APOLLO_NODE_JUDGE_JEV_COURSE_IDS`` is a comma-separated allowlist. Blank
+    entries, non-integers, and non-positive ids are ignored so a malformed
+    deployment value cannot accidentally widen the Jev pilot.
+    """
+    course_ids: set[int] = set()
+    for value in os.getenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", "").split(","):
+        try:
+            course_id = int(value.strip())
+        except (TypeError, ValueError):
+            continue
+        if course_id > 0:
+            course_ids.add(course_id)
+    return frozenset(course_ids)
+
+
+def apollo_node_judge_for_course(course_id: int | None) -> str:
+    """Resolve the Done node judge, with the global Jev flag taking precedence."""
+    if apollo_node_judge() == NODE_JUDGE_JEV:
+        return NODE_JUDGE_JEV
+    return (
+        NODE_JUDGE_JEV
+        if course_id is not None and course_id in apollo_node_judge_jev_course_ids()
+        else NODE_JUDGE_GPT
+    )
+
+
 def get_jev_api_key() -> str:
     """TypeSafe Jev bearer token (``JEV_API_KEY``); empty when unset."""
     return os.getenv("JEV_API_KEY", "")
