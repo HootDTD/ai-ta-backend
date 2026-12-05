@@ -1,8 +1,8 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-10-29",
-  "repo": "jev-node-judge",
+  "generated_at": "2026-12-05",
+  "repo": "andes-jev-classroom",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -344,6 +344,7 @@
     "scripts/docs/check_owns_coverage.py": "platform/ci-workflows",
     "scripts/docs/owns_exclude.txt": "platform/ci-workflows",
     "scripts/eval_iterative_scan_recall.py": "platform/ops-eval-scripts",
+    "scripts/seed_andes_classroom.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_concept_registry.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_learner_model.py": "platform/ops-seed-scripts",
     "scripts/seed_canon_projection.py": "platform/ops-seed-scripts",
@@ -839,7 +840,7 @@
     "apollo/overseer/jev-node-judge": {
       "path": "docs/architecture/apollo/overseer/jev-node-judge.md",
       "kind": "leaf",
-      "description": "EXPERIMENTAL per-turn node judge on TypeSafe Jev (APOLLO_NODE_JUDGE=jev, default off) + its HTTP client; emits the same coverage verdict as the GPT adjudicator.",
+      "description": "EXPERIMENTAL per-turn node judge on TypeSafe Jev (global flag or per-course allowlist, default off) + its HTTP client; emits the same coverage verdict as the GPT adjudicator.",
       "owns": [
         "apollo/overseer/jev_node_judge.py",
         "apollo/overseer/jev_client.py"
@@ -1818,12 +1819,13 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The four one-shot Apollo/data seeder CLIs (concept registry, learner-model Layer-1, :Canon projection, premade concepts) run manually via python -m scripts.<name>",
+      "description": "The five one-shot Apollo/data seeder CLIs (including the external Andes map classroom importer) run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
         "scripts/seed_canon_projection.py",
-        "scripts/seed_premade_concepts.py"
+        "scripts/seed_premade_concepts.py",
+        "scripts/seed_andes_classroom.py"
       ]
     },
     "platform/vendor-openai-client": {

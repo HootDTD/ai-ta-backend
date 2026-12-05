@@ -2,7 +2,7 @@
 
 Unset / `gpt` -> the GPT adjudicator exactly as before (Jev never touched).
 `jev` -> the Jev per-turn judge supplies coverage + spans. Any Jev exception
-logs and falls back to the GPT adjudicator, so the flag can never fail a Done."""
+propagates without a GPT fallback."""
 
 from __future__ import annotations
 
@@ -15,7 +15,13 @@ from apollo.handlers.tests._done_fixtures import _old_path_patches
 from apollo.ontology import KGGraph
 from apollo.overseer.jev_client import JevError
 from apollo.overseer.jev_node_judge import JevJudgeResult, TurnNodeCell
-from config.settings import NODE_JUDGE_GPT, NODE_JUDGE_JEV, apollo_node_judge
+from config.settings import (
+    NODE_JUDGE_GPT,
+    NODE_JUDGE_JEV,
+    apollo_node_judge,
+    apollo_node_judge_for_course,
+    apollo_node_judge_jev_course_ids,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -46,11 +52,21 @@ def _jev_result() -> JevJudgeResult:
     )
 
 
-async def _run(monkeypatch, *, flag: str | None, judge: AsyncMock):
+async def _run(
+    monkeypatch,
+    *,
+    flag: str | None,
+    judge: AsyncMock,
+    course_allowlist: str | None = None,
+):
     if flag is None:
         monkeypatch.delenv("APOLLO_NODE_JUDGE", raising=False)
     else:
         monkeypatch.setenv("APOLLO_NODE_JUDGE", flag)
+    if course_allowlist is None:
+        monkeypatch.delenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", raising=False)
+    else:
+        monkeypatch.setenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", course_allowlist)
     db, _sess, _attempt, patches = _old_path_patches()
     db.begin_nested.return_value.__aenter__ = AsyncMock(return_value=None)
     db.begin_nested.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -109,6 +125,34 @@ async def test_flag_jev_grades_with_the_jev_verdict(monkeypatch, flag):
     assert topic.call_args.kwargs["evidence_spans"] == {"eq1": "Bernoulli: P + q = c"}
 
 
+async def test_course_allowlist_grades_matching_attempt_with_jev(monkeypatch):
+    judge = AsyncMock(return_value=_jev_result())
+    _out, gpt, rubric, _topic = await _run(
+        monkeypatch,
+        flag=None,
+        judge=judge,
+        course_allowlist="6, 7, junk",
+    )
+
+    judge.assert_awaited_once()
+    gpt.assert_not_awaited()
+    assert rubric.call_args.args[0] == _JEV_COVERAGE
+
+
+async def test_course_allowlist_keeps_nonmatching_attempt_on_gpt(monkeypatch):
+    judge = AsyncMock(return_value=_jev_result())
+    _out, gpt, rubric, _topic = await _run(
+        monkeypatch,
+        flag=None,
+        judge=judge,
+        course_allowlist="8, 9",
+    )
+
+    judge.assert_not_awaited()
+    gpt.assert_awaited_once()
+    assert rubric.call_args.args[0] == _GPT_COVERAGE
+
+
 @pytest.mark.parametrize("error", [JevError("HTTP 529", status_code=529), RuntimeError("boom")])
 async def test_any_jev_failure_raises_without_gpt_fallback(monkeypatch, error):
     judge = AsyncMock(side_effect=error)
@@ -135,3 +179,37 @@ def test_apollo_node_judge_parsing(monkeypatch, raw, expected):
     else:
         monkeypatch.setenv("APOLLO_NODE_JUDGE", raw)
     assert apollo_node_judge() == expected
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        (None, frozenset()),
+        ("", frozenset()),
+        ("   ", frozenset()),
+        ("41", frozenset({41})),
+        (" 41, 42,41 ", frozenset({41, 42})),
+        ("junk, 41, 4.2, , -9, 0", frozenset({41})),
+    ],
+)
+def test_apollo_node_judge_jev_course_ids_parsing(monkeypatch, raw, expected):
+    if raw is None:
+        monkeypatch.delenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", raising=False)
+    else:
+        monkeypatch.setenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", raw)
+    assert apollo_node_judge_jev_course_ids() == expected
+
+
+def test_course_allowlist_selects_jev_without_global_flag(monkeypatch):
+    monkeypatch.delenv("APOLLO_NODE_JUDGE", raising=False)
+    monkeypatch.setenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", "41")
+
+    assert apollo_node_judge_for_course(41) == NODE_JUDGE_JEV
+    assert apollo_node_judge_for_course(42) == NODE_JUDGE_GPT
+
+
+def test_global_jev_flag_selects_jev_for_every_course(monkeypatch):
+    monkeypatch.setenv("APOLLO_NODE_JUDGE", "jev")
+    monkeypatch.delenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", raising=False)
+
+    assert apollo_node_judge_for_course(999) == NODE_JUDGE_JEV

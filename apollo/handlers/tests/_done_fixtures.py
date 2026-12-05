@@ -24,6 +24,7 @@ class _Sess:
 class _Attempt:
     def __init__(self) -> None:
         self.id = 99
+        self.course_id = 7
         self.problem_id = 42
         self.difficulty = "intro"
         self.result = None

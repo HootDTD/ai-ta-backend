@@ -1,23 +1,24 @@
 ---
 doc: platform/ops-seed-scripts
-description: The four one-shot Apollo/data seeder CLIs (concept registry, learner-model Layer-1, :Canon projection, premade concepts) run manually via python -m scripts.<name>
+description: The five one-shot Apollo/data seeder CLIs (including the external Andes map classroom importer) run manually via python -m scripts.<name>
 owns:
   - scripts/seed_apollo_concept_registry.py
   - scripts/seed_apollo_learner_model.py
   - scripts/seed_canon_projection.py
   - scripts/seed_premade_concepts.py
+  - scripts/seed_andes_classroom.py
 related:
   - apollo/persistence/models
   - apollo/knowledge-graph/canon-projection
   - apollo/provisioning/concept-match
   - database/models
-last_verified: 2026-07-25
+last_verified: 2026-12-05
 stub: false
 ---
 
 # platform/ops-seed-scripts — one-shot data seeders
 
-Non-imported ops tools grouped into one doc (R3): all four are idempotent CLIs
+Non-imported ops tools grouped into one doc (R3): all five are idempotent CLIs
 run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 ## Interface
@@ -39,6 +40,12 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 - **`seed_premade_concepts.py`** — registers a `concepts.json` into a course
   (reversed provisioning): upserts `app.concepts` by normalized slug
   (`concept_match.norm_slug`); **never writes problems**.
+- **`seed_andes_classroom.py`** — reads external sanitized
+  `andes-node-map/v2` JSON files, validates each converted problem through the
+  production Problem + typed-reference-graph validators, and upserts one demo
+  course, module-grouped concepts, tier-2 problems, and the named teacher/student
+  memberships. Maps stay outside the repo; their analysis extras are retained in
+  each problem's `payload_extra.andes`. `--dry-run` validates and prints the plan.
 
 ## Data flow
 
@@ -49,7 +56,7 @@ writes Neo4j `:Canon` nodes.
 
 ## Invariants & gotchas
 
-- **All four are idempotent** — re-running updates existing rows / re-MERGEs the
+- **All five are idempotent** — re-running updates existing rows / re-MERGEs the
   same nodes with no duplicates.
 - **DB-13: `misc.*` misconception entities are NEVER seeded** by the
   learner-model seeder (the app-schema kind CHECK has no `misconception` kind).
