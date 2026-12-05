@@ -1304,7 +1304,13 @@ async def _grade_claimed_attempt(
     # `APOLLO_NODE_JUDGE_JEV_COURSE_IDS` pilot allowlist selects Jev. Any Jev
     # failure raises (no fallback). Every other course stays byte-identical to
     # the GPT-only path.
-    if apollo_node_judge_for_course(int(attempt.course_id)) == NODE_JUDGE_JEV:
+    attempt_course_id = getattr(attempt, "course_id", None)
+    if (
+        apollo_node_judge_for_course(
+            int(attempt_course_id) if attempt_course_id is not None else None
+        )
+        == NODE_JUDGE_JEV
+    ):
         coverage, narrative_spans = await _jev_coverage(
             transcript, reference_graph, attempt_id=int(attempt.id)
         )
