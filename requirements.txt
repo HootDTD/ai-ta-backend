@@ -12,6 +12,7 @@ weasyprint>=61
 Markdown>=3.6
 pygments>=2.18
 openai
+httpx>=0.27              # Jev node judge client (apollo/overseer/jev_client.py); not reliably pulled in by openai
 numpy
 tiktoken
 python-dotenv
