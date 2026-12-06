@@ -2,8 +2,8 @@ from __future__ import annotations
 
 """Top-level retrieval entry point for the pgvector path.
 
-retrieve_for_question() is the single function called from orchestrator.py
-when USE_PGVECTOR_RETRIEVAL=true. It replaces the batch_lookup_terms() loop.
+retrieve_for_question() is the single retrieval function called from orchestrator.py
+(always on). It replaces the batch_lookup_terms() loop.
 
 Call chain:
     AITAHybridSearchRetriever.hybrid_search(combined_query)

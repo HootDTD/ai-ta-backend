@@ -198,11 +198,6 @@ class RequestConfig:
 # ---------------------------------------------------------------------------
 
 
-def use_pgvector_retrieval() -> bool:
-    """Return True when the new pgvector retrieval path is enabled."""
-    return os.getenv("USE_PGVECTOR_RETRIEVAL", "false").lower() not in {"0", "false", "off", "no"}
-
-
 def interaction1_enabled() -> bool:
     """Return True when session-scoped Apollo grounding is enabled."""
     return os.getenv("INTERACTION1", "false").lower() not in {"0", "false", "off", "no"}
@@ -402,7 +397,6 @@ __all__ = [
     "get_runtime_dir",
     "RequestConfig",
     # pgvector settings
-    "use_pgvector_retrieval",
     "interaction1_enabled",
     "interaction2_enabled",
     "interaction3_enabled",

@@ -1405,8 +1405,7 @@ def _ask_pgvector(
     search_space_id = int(workspace.metadata.get("search_space_id", 0))
     if not search_space_id:
         raise RuntimeError(
-            "Workspace missing search_space_id — run migrations and "
-            "set USE_PGVECTOR_RETRIEVAL=true only after seeding the DB."
+            "Workspace missing search_space_id — run migrations and seed the DB."
         )
 
     if token_budget is None:
