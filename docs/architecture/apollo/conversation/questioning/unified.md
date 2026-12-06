@@ -4,6 +4,7 @@ description: One-call engine that updates the per-node tally and generates Apoll
 owns:
   - apollo/smart_questions/unified.py
 related:
+  - apollo/conversation/questioning/skeleton-writer
   - apollo/conversation/questioning/controller
   - apollo/conversation/questioning/prompts
   - apollo/conversation/questioning/challenge
@@ -12,7 +13,7 @@ related:
   - apollo/conversation/agent/output-filter
   - apollo/ontology/graph
   - apollo/schemas/problem
-last_verified: 2026-08-12
+last_verified: 2026-12-06
 stub: false
 ---
 
@@ -38,7 +39,7 @@ stub: false
 
 ## Data flow
 
-A **single** LLM call both updates the durable per-node tally AND decides Apollo's
+By default, a **single** LLM call both updates the durable per-node tally AND decides Apollo's
 next move. The hard budget check comes first (`questions_asked >= cap` → `done`).
 `_build_payload` serializes public problem + `_public_question_parts` + private
 reference nodes **ordered graded-first, each flagged `graded`** + edges +
@@ -131,18 +132,20 @@ emit telemetry.
   `apollo_tally_updates_discarded` so the campaign can size the undercount. Never
   depend on that branch.
 
-## Known debt — file size
+## Optional skeleton writer
 
-`unified.py` is **836 lines** (717 on `origin/staging`, +40 for the P3.2
-producer, +79 for the level-2 wiring), over the repo's 800-line convention.
-The done-gate was already extracted to `questioning/challenge` and the residue
-is genuinely cohesive: one call, one decode, one repair/regenerate loop, one
-policy re-resolve. It stays whole ON PURPOSE for now — this is the questioning
-hot path and every level-0 byte-identity gate in P3.2 is anchored to it, so a
-split is a re-verification cost with no correctness return. The next author who
-needs a line here should take the repair/regenerate block out first. Nine other
-non-test modules in this repo are already over the same convention and CI does
-not gate on it.
+`APOLLO_SKELETON_WRITER_ENABLED` (default off) delegates ask text to
+`skeleton_writer.write` after tally decoding, skipping the ordinary reply repair.
+The writer receives the ORIGINAL judge askable set and post-update tally, returns
+its own private target, and the existing controller charges that target, including
+neutral fallback probes. The belt remains telemetry-only. Self-declared done,
+budget exhaustion and the pre-existing challenge gate retain their behavior.
+With `APOLLO_SKELETON_WRITER_JUDGE=jev` the controller does not call
+`evaluate_and_ask` at all unless Jev fails (see
+[skeleton-writer](skeleton-writer.md)).
+The flag-off payload and reply path are unchanged. Enabled asks use one judge
+call plus one writer call (at most one writer regeneration). The privacy guard
+raises before any writer call; it is never caught as a recoverable draft failure.
 
 ## Env flags
 

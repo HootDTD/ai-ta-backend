@@ -22,6 +22,7 @@ from apollo.overseer.wrongness import (
 from apollo.persistence.attempt_history import prior_wrongness_findings
 from apollo.persistence.models import QuestionOpportunity
 from apollo.schemas.problem import Problem
+from apollo.smart_questions import skeleton_writer
 from apollo.smart_questions.challenge import clean_quote
 from apollo.smart_questions.selection import SelectionPolicy, build_selection_policy
 from apollo.smart_questions.unified import (
@@ -435,17 +436,32 @@ async def plan_next_question(
         cap=cap,
         carried_challenges=ladder.carried_challenges,
     )
-    result = await evaluate_and_ask(
-        transcript=transcript,
-        reference_graph=reference_graph,
-        problem=problem,
-        tally_state=tally_state,
-        budget=budget,
-        wrongness=ladder.wrongness,
-        contested_ids=ladder.contested_ids,
-        contested_quotes=ladder.contested_quotes,
-        challenge_gate=ladder.challenge_gate,
-    )
+    result = None
+    if skeleton_writer.enabled() and skeleton_writer.judge_name() == "jev":
+        # Jev is the only per-turn grader on this path: no unified GPT call.
+        try:
+            result = await skeleton_writer.judge_and_ask(
+                graph=reference_graph,
+                tally=tally_state,
+                problem=problem,
+                transcript=transcript,
+                questions_asked=budget.questions_asked,
+                cap=budget.cap,
+            )
+        except Exception as exc:  # noqa: BLE001 - fall back to the unified call for this turn
+            _LOG.warning("apollo_skeleton_writer jev_failed error=%s", type(exc).__name__)
+    if result is None:
+        result = await evaluate_and_ask(
+            transcript=transcript,
+            reference_graph=reference_graph,
+            problem=problem,
+            tally_state=tally_state,
+            budget=budget,
+            wrongness=ladder.wrongness,
+            contested_ids=ladder.contested_ids,
+            contested_quotes=ladder.contested_quotes,
+            challenge_gate=ladder.challenge_gate,
+        )
     tally_by_id = _apply_tally_updates(
         db,
         course_id=course_id,
