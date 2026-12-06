@@ -9,7 +9,7 @@ related:
   - rag-pipeline/hybrid-search
   - apollo/overseer/wrongness
   - apollo/overseer/jev-node-judge
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 stub: false
 ---
 
@@ -29,7 +29,7 @@ The single authority on these env-flag getters; `retrieval/`, `apollo/`, and
   `get_subject_priority` (module-global helpers retained for CLI callers).
 - `get_citation_label()` (default `"Textbook"`), `get_runtime_dir()`
   (`RUNTIME_DIR` override, defaults to repo-root `./runtime`).
-- pgvector/embedding: `use_pgvector_retrieval()`, `get_embedding_dim()`
+- pgvector/embedding: `get_embedding_dim()`
   (default 3072), `get_embedding_model()` (default `text-embedding-3-large`),
   `get_supabase_db_url()`.
 - Neo4j: `get_neo4j_uri/username/password/database()` + `neo4j_configured()`
@@ -87,7 +87,7 @@ gates a one-time subject log line.
 ## Env flags
 
 `RETRIEVAL_WIRE_LOG`, `RUNTIME_DIR`, `TEXTBOOK_SUBJECT`, `CITATION_LABEL`,
-`USE_PGVECTOR_RETRIEVAL`, `EMBEDDING_DIM`, `OPENAI_EMBEDDING_MODEL`,
+`EMBEDDING_DIM`, `OPENAI_EMBEDDING_MODEL`,
 `SUPABASE_DB_URL`, `NEO4J_URI`/`NEO4J_USERNAME`/`NEO4J_PASSWORD`/`NEO4J_DATABASE`,
 `RERANKERS_ENABLED`, `RERANKER_MODEL`, `INTERACTION1`, `INTERACTION2`, `INTERACTION3`,
 `INTERACTION5`, `INTERACTION_CONCEPTS`, `APOLLO_WRONGNESS_LEVEL`, `APOLLO_NODE_JUDGE`,

@@ -3,7 +3,7 @@ doc: apollo/conversation/_index
 description: Router + Apollo teaching-turn end-to-end authority — routing, handlers, agent, parser, questioning, curriculum, session entry
 owns: []
 related: []
-last_verified: 2026-08-23
+last_verified: 2026-12-06
 stub: false
 ---
 
@@ -54,6 +54,7 @@ Live path: `api.py` (routing/router) → session_init → chat (parser + questio
 ## Questioning · curriculum · session entry
 | Leaf | Role · owns |
 |---|---|
+| [skeleton-writer](questioning/skeleton-writer.md) | Optional content-blind writer / Jev-only per-turn grading ? smart_questions/skeleton_writer.py |
 | [unified](questioning/unified.md) | evaluate_and_ask one-call tally+question engine · smart_questions/unified.py |
 | [prompts](questioning/prompts.md) | system prompt + WRONGNESS DUTY block + JSON response schema for that call · smart_questions/prompts.py |
 | [selection](questioning/selection.md) | graded-first target policy + contested-first priority + 2-ask cap + graded budget reservation · smart_questions/selection.py |

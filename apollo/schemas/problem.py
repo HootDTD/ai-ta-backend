@@ -19,7 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, AliasPath, BaseModel, Field, model_validator
 
 from apollo.ontology import (
     Edge,
@@ -73,6 +73,12 @@ class Problem(BaseModel):
     given_values: dict[str, float] = Field(default_factory=dict)
     target_unknown: str = Field(default="")
     reference_solution: list[ReferenceStep] = Field(min_length=1)
+
+    # ORM payload_extra is flattened by to_pydantic_payload. Also accept column-shaped input.
+    skeleton: dict[str, Any] = Field(
+        default_factory=dict, exclude=True,
+        validation_alias=AliasChoices("skeleton", AliasPath("payload_extra", "skeleton")),
+    )
 
     # ------------------------------------------------------------------ #
     # Cross-reference validators (checklist item 7)                      #
