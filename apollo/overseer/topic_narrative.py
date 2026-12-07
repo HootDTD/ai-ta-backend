@@ -452,6 +452,15 @@ _EMPTY_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+[.!?](?=\s|$)")
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"[ \t]+([,.;:!?])")
 _MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
 
+# A canonical key is stripped BARE only when it cannot be an English word: it
+# carries an underscore, a dot, a digit or a camelCase hump (`f_buoyancy`,
+# `def.def_future_shock`, `step2`, `netForce`). A plain-word key (`solve`,
+# `balance`, `equilibrium`, `head`, `speed`) is indistinguishable from the
+# prose the narrator legitimately writes, so deleting it bare served "used to
+# for the load's mass" on prod (attempt 274, 2026-12-07). Bare, such a word
+# discloses nothing internal; only its backticked form is identifier usage.
+_IDENTIFIER_SHAPED_KEY_RE = re.compile(r"[_.\d]|[a-z][A-Z]")
+
 # ── numeric-grade scrub (study-prep 2026-08-23, user ruling) ────────────────
 #
 # Students see a proficiency BAND, so a number that stands for a grade may not
@@ -826,7 +835,11 @@ def sanitize_narrative(text: str, canonical_keys: Sequence[str] = ()) -> str:
     for key in canonical_keys:
         if not key or key == "_general":
             continue
-        cleaned = re.sub(rf"`?\b{re.escape(key)}\b`?", "", cleaned)
+        escaped = re.escape(key)
+        if _IDENTIFIER_SHAPED_KEY_RE.search(key):
+            cleaned = re.sub(rf"`?\b{escaped}\b`?", "", cleaned)
+        else:
+            cleaned = re.sub(rf"`{escaped}`", "", cleaned)
     cleaned = _SCORING_PAREN_RE.sub("", cleaned)
     cleaned = _SCORING_INLINE_RE.sub("", cleaned)
     cleaned = _scrub_grade_numbers(cleaned)

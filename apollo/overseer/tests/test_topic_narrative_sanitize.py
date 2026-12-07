@@ -121,3 +121,77 @@ def test_full_credit_scoring_decimals_stripped():
 
 def test_boundary_fragment_leaves_no_stray_whitespace():
     assert sanitize_narrative("Text ends with weight 0.5", canonical_keys=[]) == "Text ends with"
+
+
+# ── plain-word canonical keys (prod attempt 274, 2026-12-07) ────────────────
+#
+# Problem `andes_fluids14_balloon_load` keys three reference steps
+# `equilibrium`, `balance` and `solve`. Stripping those bare deleted the
+# narrator's own verbs and served "used to for the load's mass." A key is
+# stripped bare only when it cannot be an English word.
+
+_BALLOON_KEYS = [
+    "f_buoyancy",
+    "f_balloon_weight",
+    "f_load",
+    "equilibrium",
+    "buoyancy_size",
+    "balloon_weight_size",
+    "balance",
+    "solve",
+]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You clearly identified the key vertical forces and used equilibrium to solve "
+        "for the load’s mass.",
+        "Revise your explanation by writing out the full force-balance equation and "
+        "then solve that equation step by step.",
+        "You stated that the forces balance, which tells Apollo the balloon is in "
+        "equilibrium with net force zero.",
+    ],
+)
+def test_plain_word_keys_do_not_delete_prose(text):
+    # Whole-string equality: a substring check is what hid this class of damage.
+    assert sanitize_narrative(text, canonical_keys=_BALLOON_KEYS) == text
+
+
+@pytest.mark.parametrize(
+    "key",
+    # Every plain-word key present on prod problems when this was fixed.
+    [
+        "solve", "incompressible", "bernoulli", "steady", "horizontal", "equilibrium",
+        "balance", "cavitation", "limit", "discharge", "head", "combine", "speed",
+    ],
+)  # fmt: skip
+def test_each_prod_plain_word_key_survives_bare(key):
+    text = f"You showed the {key} idea clearly."
+    assert sanitize_narrative(text, canonical_keys=[key]) == text
+
+
+def test_backticked_plain_word_key_is_still_stripped():
+    out = sanitize_narrative("You missed the `solve` step here.", canonical_keys=["solve"])
+    assert out == "You missed the step here."
+
+
+def test_identifier_shaped_keys_still_stripped_beside_plain_word_keys():
+    text = "You covered f_buoyancy and went on to solve for the mass."
+    out = sanitize_narrative(text, canonical_keys=_BALLOON_KEYS)
+    assert out == "You covered and went on to solve for the mass."
+
+
+@pytest.mark.parametrize("key", ["step2", "netForce", "def.head", "eq_bernoulli"])
+def test_identifier_shapes_are_stripped_bare(key):
+    out = sanitize_narrative(f"You explained {key} well.", canonical_keys=[key])
+    assert key not in out
+
+
+def test_quote_gate_keeps_a_span_containing_a_plain_word_key():
+    """The gate drops any quote the sanitizer would rewrite, so the bare strip
+    also silently discarded grounded student quotes on these problems."""
+    from apollo.overseer.diagnostic import _gate_topic_quote
+
+    span = "then you solve for the mass of the load"
+    assert _gate_topic_quote(span, evidence_span=span, canonical_keys=_BALLOON_KEYS) == span
