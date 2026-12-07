@@ -31,10 +31,7 @@ the grade. It never decides the grade — the [rubric](rubric.md) /
   hoot_assisted}], recap, next_step}`.
 - `add_remediation_reviews(*, db, search_space_id, topic_score, feedback,
   grounding_bundle) -> decorated_feedback_or_none` — copy-on-success citation
-  decoration for at most three weak topics, weakest first. Weak = graded
-  (not `unprobed`) and either status `partial`/`missing` or credit <= 0.6
-  (`REFERENCE_TEXT_CREDIT_THRESHOLD`); the credit test exists because the Jev
-  judge records a partial node (0.6) with status `covered`.
+  decoration for at most three graded topics, weakest first: status `partial`/`missing` or credit <= 0.6 (Jev marks a 0.6 node `covered`).
 - `narrative_consistency.enforce_narrative_consistency(feedback, *, topics)
   -> feedback` — pure, total, idempotent verdict-consistency gate (P2.1);
   `PRAISE_FLOOR = 0.6`, `FALLBACK_HEADLINE` and `MAX_REFERENCE_NAME_QUOTES`
