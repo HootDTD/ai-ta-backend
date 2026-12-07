@@ -146,3 +146,29 @@ def test_format_citations_uses_title_only_when_page_is_missing():
 
     assert labels == ["[Course Reference]"]
     assert structured[0]["page"] is None
+
+
+def test_format_citations_carries_page_excerpts():
+    row = {"store_kind": "textbook", "store_key": "/idx/tb", "page": 253, "bbox": None}
+    store_meta = {"/idx/tb": {"kind": "textbook"}}
+
+    def sn(sn_id: str, text: Any) -> Any:
+        s = _snippet(sn_id, 253, "Fluids")
+        s.text = text
+        return s
+
+    citations = [
+        {"id": "a", "snippet": sn("a", "The balloon is at rest,\n so the  net force is zero.")},
+        {"id": "b", "snippet": sn("b", "Buoyancy equals the weight\n\nLaTeX:\nF_b = \\rho g V")},
+        {"id": "c", "snippet": sn("c", "The balloon is at rest, so the net force is zero.")},
+        {"id": "d", "snippet": sn("d", None)},
+        {"id": "e", "snippet": sn("e", "  \n ")},
+    ]
+    _, structured = format_citations(citations, {k: row for k in "abcde"}, store_meta)
+
+    assert len(structured) == 1
+    # whitespace collapsed, LaTeX tail dropped, same-page chunks merged, duplicates and empties skipped
+    assert structured[0]["excerpts"] == [
+        "The balloon is at rest, so the net force is zero.",
+        "Buoyancy equals the weight",
+    ]
