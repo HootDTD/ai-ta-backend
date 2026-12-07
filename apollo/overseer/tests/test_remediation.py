@@ -91,7 +91,7 @@ def _snippet(
     )
 
 
-def test_weak_topic_selection_reuses_scorecard_bands_and_caps_at_three():
+def test_weak_topic_selection_is_weakest_first_and_caps_at_three():
     topics = (
         _topic("covered", "covered"),
         _topic("partial", "partial"),
@@ -103,9 +103,40 @@ def test_weak_topic_selection_reuses_scorecard_bands_and_caps_at_three():
     selected = select_weak_topics(_score(*topics))
 
     assert [topic.canonical_key for topic in selected] == [
-        "partial",
         "missing-1",
         "missing-2",
+        "missing-3",
+    ]
+
+
+def test_weak_topic_selection_uses_credit_not_only_the_status_label():
+    """Jev records a partial node (credit 0.6) with status ``covered``."""
+
+    def credited(key: str, credit: float, status: str = "covered") -> TopicCredit:
+        return TopicCredit(
+            canonical_key=key,
+            display_name=None,
+            credit=credit,
+            status=status,  # type: ignore[arg-type]
+            weight=0.2,
+            misconceptions=(),
+        )
+
+    topics = (
+        credited("full", 1.0),
+        credited("jev-partial-a", 0.6),
+        credited("nearly", 0.9),
+        credited("jev-partial-b", 0.6),
+        credited("not-graded", 0.0, "unprobed"),
+        credited("labelled-partial", 0.7, "partial"),
+    )
+
+    selected = select_weak_topics(_score(*topics))
+
+    assert [topic.canonical_key for topic in selected] == [
+        "jev-partial-a",
+        "jev-partial-b",
+        "labelled-partial",
     ]
 
 
