@@ -7,7 +7,7 @@ related:
   - apollo/overseer/diagnostic
   - apollo/overseer/topic-score
   - apollo/overseer/grounding
-last_verified: 2026-08-24
+last_verified: 2026-12-07
 stub: false
 ---
 
@@ -131,7 +131,7 @@ next_step}` JSON and forbids model-generated recap text. After the LLM call,
   ledger-shaped scoring tokens (`credit 0.80`, `weight`, `dock`) via regex, never
   dropping legitimate prose like `weight = mg`. It is also why the level-4
   ceiling is leak-proof for free — and the number never enters the prompt at all,
-  so it cannot be stated anyway.
+  so it cannot be stated anyway. **A key is stripped BARE only when it is identifier-shaped (2026-12-07 hotfix):** it must carry `_`, `.`, a digit or a camelCase hump (`_IDENTIFIER_SHAPED_KEY_RE`). A plain-word key (`solve`, `balance`, `equilibrium`, `head`, `speed`) is the very word the narrator writes, so the bare strip served "used to for the load's mass" on prod attempt 274 and made [diagnostic](diagnostic.md)'s quote gate drop any student span containing the word; such a key now loses only its backticked form. Bare, it discloses nothing internal.
 - **The grade scrub is PRECISION over recall (2026-08-23).** Two tiers.
   **Frames** run everywhere and delete a number that sits next to a scoring word
   (`scored NN`, `earned NN points`, `your score is NN`, `an NN grade`,
