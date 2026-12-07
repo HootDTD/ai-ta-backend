@@ -9,7 +9,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.overseer.topic_score import TopicCredit, TopicScoreResult
+from apollo.overseer.topic_score import (
+    REFERENCE_TEXT_CREDIT_THRESHOLD,
+    TopicCredit,
+    TopicScoreResult,
+)
 from citations.formatter import DOC_TYPE_LABELS
 from config.contracts import BundleSnippet
 from config.settings import get_citation_label
@@ -35,10 +39,25 @@ def select_weak_topics(
     *,
     cap: int = MAX_WEAK_TOPICS,
 ) -> tuple[TopicCredit, ...]:
-    """Reuse the scorecard's bands: ``partial``/``missing`` are weak."""
-    return tuple(topic for topic in topic_score.topics if topic.status in {"partial", "missing"})[
-        :cap
+    """Graded topics at or below partial credit, weakest first, capped.
+
+    Selection is by CREDIT, not only by the status label: the Jev node judge
+    records a ``partial`` node (credit 0.6) with status ``covered``, so a
+    status-only filter gave a 60%-scoring student no review pointers at all.
+    ``partial``/``missing`` statuses still qualify whatever their credit;
+    ``unprobed`` topics are not part of the grade and never qualify. The sort is
+    stable, so equal-credit topics keep scorecard order.
+    """
+    weak = [
+        topic
+        for topic in topic_score.topics
+        if topic.status != "unprobed"
+        and (
+            topic.status in {"partial", "missing"}
+            or topic.credit <= REFERENCE_TEXT_CREDIT_THRESHOLD
+        )
     ]
+    return tuple(sorted(weak, key=lambda topic: topic.credit))[:cap]
 
 
 def _as_mapping(snippet: BundleSnippet | dict[str, Any]) -> dict[str, Any]:
