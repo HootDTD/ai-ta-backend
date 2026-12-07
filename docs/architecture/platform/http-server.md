@@ -16,7 +16,7 @@ related:
   - reports/ai-use-routes
   - chats/routes
   - knowledge/teacher-weekly
-last_verified: 2026-07-30
+last_verified: 2026-12-06
 stub: false
 ---
 

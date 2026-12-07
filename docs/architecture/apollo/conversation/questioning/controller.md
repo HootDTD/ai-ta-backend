@@ -13,7 +13,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/persistence/models
   - apollo/schemas/problem
-last_verified: 2026-08-12
+last_verified: 2026-12-06
 stub: false
 ---
 
@@ -44,6 +44,16 @@ the student-ui coverage meter. On `ask`, the target row's `last_asked_turn` is
 stamped and `times_asked` is bumped **unless the engine flagged `fallback_served`
 AND this is the node's first serve** (`asked_turn` still NULL).
 `_write_opportunity_audit` records `asked_turn`/`answered_turn` timing only.
+
+## Jev-only branch
+
+When `skeleton_writer.enabled()` and `skeleton_writer.judge_name() == "jev"`,
+`plan_next_question` calls `skeleton_writer.judge_and_ask` in place of
+`evaluate_and_ask`. Its `UnifiedQuestionResult` goes through the same
+`_apply_tally_updates`, ask-count and audit code, so the ledger rows, covered
+topics and the done decision all come from Jev's grades. Any exception from that
+call is logged (`apollo_skeleton_writer jev_failed`) and the turn falls back to
+`evaluate_and_ask`. The wrongness ladder inputs are not passed to the Jev branch.
 
 ## Invariants & gotchas
 

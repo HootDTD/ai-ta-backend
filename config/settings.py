@@ -198,11 +198,6 @@ class RequestConfig:
 # ---------------------------------------------------------------------------
 
 
-def use_pgvector_retrieval() -> bool:
-    """Return True when the new pgvector retrieval path is enabled."""
-    return os.getenv("USE_PGVECTOR_RETRIEVAL", "false").lower() not in {"0", "false", "off", "no"}
-
-
 def interaction1_enabled() -> bool:
     """Return True when session-scoped Apollo grounding is enabled."""
     return os.getenv("INTERACTION1", "false").lower() not in {"0", "false", "off", "no"}
@@ -285,6 +280,57 @@ def wrongness_level() -> int:
     return max(_WRONGNESS_LEVEL_MIN, min(_WRONGNESS_LEVEL_MAX, level))
 
 
+NODE_JUDGE_GPT = "gpt"
+NODE_JUDGE_JEV = "jev"
+
+
+def apollo_node_judge() -> str:
+    """Return the Apollo Done node judge: ``"gpt"`` (default) or ``"jev"``.
+
+    ``APOLLO_NODE_JUDGE=jev`` grades node coverage with the TypeSafe Jev
+    per-turn judge (``apollo/overseer/jev_node_judge.py``); any Jev failure
+    raises (no GPT fallback; local experiment only). Absent, empty, or
+    any other value reads as ``"gpt"`` — an unparseable flag must never switch
+    the grader of record.
+    """
+    raw = os.getenv("APOLLO_NODE_JUDGE", "").strip().casefold()
+    return NODE_JUDGE_JEV if raw == NODE_JUDGE_JEV else NODE_JUDGE_GPT
+
+
+def apollo_node_judge_jev_course_ids() -> frozenset[int]:
+    """Course ids whose Apollo Done path uses Jev even when the global flag is GPT.
+
+    ``APOLLO_NODE_JUDGE_JEV_COURSE_IDS`` is a comma-separated allowlist. Blank
+    entries, non-integers, and non-positive ids are ignored so a malformed
+    deployment value cannot accidentally widen the Jev pilot.
+    """
+    course_ids: set[int] = set()
+    for value in os.getenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", "").split(","):
+        try:
+            course_id = int(value.strip())
+        except (TypeError, ValueError):
+            continue
+        if course_id > 0:
+            course_ids.add(course_id)
+    return frozenset(course_ids)
+
+
+def apollo_node_judge_for_course(course_id: int | None) -> str:
+    """Resolve the Done node judge, with the global Jev flag taking precedence."""
+    if apollo_node_judge() == NODE_JUDGE_JEV:
+        return NODE_JUDGE_JEV
+    return (
+        NODE_JUDGE_JEV
+        if course_id is not None and course_id in apollo_node_judge_jev_course_ids()
+        else NODE_JUDGE_GPT
+    )
+
+
+def get_jev_api_key() -> str:
+    """TypeSafe Jev bearer token (``JEV_API_KEY``); empty when unset."""
+    return os.getenv("JEV_API_KEY", "")
+
+
 def get_embedding_dim() -> int:
     """Vector dimension for embeddings (must match the model used at index time)."""
     return int(os.getenv("EMBEDDING_DIM", "3072"))
@@ -351,7 +397,6 @@ __all__ = [
     "get_runtime_dir",
     "RequestConfig",
     # pgvector settings
-    "use_pgvector_retrieval",
     "interaction1_enabled",
     "interaction2_enabled",
     "interaction3_enabled",

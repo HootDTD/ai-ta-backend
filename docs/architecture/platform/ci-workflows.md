@@ -23,7 +23,7 @@ related:
   - database/supabase-migrations
   - reports/ai-use-pdf
   - platform/ops-db-tooling
-last_verified: 2026-07-31
+last_verified: 2026-12-05
 stub: false
 ---
 

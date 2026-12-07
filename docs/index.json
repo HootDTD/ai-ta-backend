@@ -1,8 +1,8 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-08-23",
-  "repo": "ai-ta-backend",
+  "generated_at": "2026-12-05",
+  "repo": "andes-jev-classroom",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -92,6 +92,8 @@
     "apollo/overseer/coverage_contract.py": "apollo/overseer/transcript-coverage",
     "apollo/overseer/diagnostic.py": "apollo/overseer/diagnostic",
     "apollo/overseer/grounding.py": "apollo/overseer/grounding",
+    "apollo/overseer/jev_client.py": "apollo/overseer/jev-node-judge",
+    "apollo/overseer/jev_node_judge.py": "apollo/overseer/jev-node-judge",
     "apollo/overseer/misconception.py": "apollo/overseer/rubric",
     "apollo/overseer/narrative_consistency.py": "apollo/overseer/diagnostic",
     "apollo/overseer/personalization_flag.py": "apollo/overseer/problem-selector",
@@ -185,6 +187,7 @@
     "apollo/smart_questions/leakage.py": "apollo/conversation/questioning/leakage",
     "apollo/smart_questions/prompts.py": "apollo/conversation/questioning/prompts",
     "apollo/smart_questions/selection.py": "apollo/conversation/questioning/selection",
+    "apollo/smart_questions/skeleton_writer.py": "apollo/conversation/questioning/skeleton-writer",
     "apollo/smart_questions/unified.py": "apollo/conversation/questioning/unified",
     "apollo/solver/__init__.py": "apollo/solver/sympy-exec",
     "apollo/solver/forward_chain.py": "apollo/solver/sufficiency",
@@ -342,6 +345,7 @@
     "scripts/docs/check_owns_coverage.py": "platform/ci-workflows",
     "scripts/docs/owns_exclude.txt": "platform/ci-workflows",
     "scripts/eval_iterative_scan_recall.py": "platform/ops-eval-scripts",
+    "scripts/seed_andes_classroom.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_concept_registry.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_learner_model.py": "platform/ops-seed-scripts",
     "scripts/seed_canon_projection.py": "platform/ops-seed-scripts",
@@ -625,6 +629,14 @@
         "apollo/smart_questions/selection.py"
       ]
     },
+    "apollo/conversation/questioning/skeleton-writer": {
+      "path": "docs/architecture/apollo/conversation/questioning/skeleton-writer.md",
+      "kind": "leaf",
+      "description": "Flag-gated content-blind question writer with opaque per-attempt graph and fail-closed privacy guard.",
+      "owns": [
+        "apollo/smart_questions/skeleton_writer.py"
+      ]
+    },
     "apollo/conversation/questioning/unified": {
       "path": "docs/architecture/apollo/conversation/questioning/unified.md",
       "kind": "leaf",
@@ -832,6 +844,15 @@
       "description": "INTERACTION2 \u2014 turns a session's cached retrieval bundle into one capped, student-safe evidence block for the grading prompts.",
       "owns": [
         "apollo/overseer/grounding.py"
+      ]
+    },
+    "apollo/overseer/jev-node-judge": {
+      "path": "docs/architecture/apollo/overseer/jev-node-judge.md",
+      "kind": "leaf",
+      "description": "EXPERIMENTAL per-turn node judge on TypeSafe Jev (global flag or per-course allowlist, default off) + its HTTP client; emits the same coverage verdict as the GPT adjudicator.",
+      "owns": [
+        "apollo/overseer/jev_node_judge.py",
+        "apollo/overseer/jev_client.py"
       ]
     },
     "apollo/overseer/problem-selector": {
@@ -1807,12 +1828,13 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The four one-shot Apollo/data seeder CLIs (concept registry, learner-model Layer-1, :Canon projection, premade concepts) run manually via python -m scripts.<name>",
+      "description": "The five one-shot Apollo/data seeder CLIs (including the external Andes map classroom importer) run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
         "scripts/seed_canon_projection.py",
-        "scripts/seed_premade_concepts.py"
+        "scripts/seed_premade_concepts.py",
+        "scripts/seed_andes_classroom.py"
       ]
     },
     "platform/vendor-openai-client": {
@@ -2115,6 +2137,7 @@
         "apollo/conversation/questioning/leakage",
         "apollo/conversation/questioning/prompts",
         "apollo/conversation/questioning/selection",
+        "apollo/conversation/questioning/skeleton-writer",
         "apollo/conversation/questioning/unified",
         "apollo/conversation/routing/auth-deps",
         "apollo/conversation/routing/errors",
@@ -2161,6 +2184,7 @@
         "apollo/overseer/coverage",
         "apollo/overseer/diagnostic",
         "apollo/overseer/grounding",
+        "apollo/overseer/jev-node-judge",
         "apollo/overseer/problem-selector",
         "apollo/overseer/rubric",
         "apollo/overseer/topic-narrative",

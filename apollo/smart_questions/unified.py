@@ -23,7 +23,7 @@ from typing import Any, Literal, cast
 
 from apollo.agent._llm import bounded_client
 from apollo.ontology import KGGraph
-from apollo.smart_questions import challenge, prompts
+from apollo.smart_questions import challenge, prompts, skeleton_writer
 from apollo.smart_questions.leakage import WORD_RE, BeltVerdict, belt_verdict, normalized
 from apollo.smart_questions.selection import (
     SelectionPolicy,
@@ -704,24 +704,45 @@ async def evaluate_and_ask(
         return UnifiedQuestionResult(updates, "done", None, None, None)
 
     requested_target = decoded.get("target_node_id")
-    served = await _resolve_served_reply(
-        decoded=decoded,
-        raw=raw,
-        base_messages=base_messages,
-        payload=payload,
-        policy=policy,
-        target=(
-            requested_target
-            if isinstance(requested_target, str) and requested_target in valid_ids
-            else policy.askable_ids[0]
-        ),
-        reference_graph=reference_graph,
-        problem_text=problem_text,
-        student_messages=student_messages,
-        public_parts=public_parts,
-        client=client,
-        wrongness=wrongness,
+    fallback_target = (
+        requested_target
+        if isinstance(requested_target, str) and requested_target in valid_ids
+        else policy.askable_ids[0]
     )
+    if skeleton_writer.enabled():
+        # The content-blind writer replaces the judge's own question text.
+        target, reply = await skeleton_writer.write(
+            graph=reference_graph,
+            tally=tally_state,
+            updates=updates,
+            askable_ids=payload["budget"]["askable_node_ids"],
+            problem=problem,
+            transcript=transcript,
+            fallback_target=fallback_target,
+            client=client,
+        )
+        verdict = belt_verdict(
+            reply,
+            reference_graph=reference_graph,
+            public_text=problem_text,
+            student_messages=student_messages,
+        )
+        served = _ServedReply(reply, reply, target, None, verdict.hit, verdict)
+    else:
+        served = await _resolve_served_reply(
+            decoded=decoded,
+            raw=raw,
+            base_messages=base_messages,
+            payload=payload,
+            policy=policy,
+            target=fallback_target,
+            reference_graph=reference_graph,
+            problem_text=problem_text,
+            student_messages=student_messages,
+            public_parts=public_parts,
+            client=client,
+            wrongness=wrongness,
+        )
     prior_questions = {normalized(item) for item in _transcript_questions(transcript)}
     _log_decision(
         tally_counts=_effective_counts(tally_state, updates),

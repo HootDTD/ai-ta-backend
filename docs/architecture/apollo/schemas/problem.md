@@ -10,7 +10,7 @@ related:
   - apollo/persistence/models
   - apollo/ontology/_index
   - apollo/ontology/graph
-last_verified: 2026-07-25
+last_verified: 2026-12-05
 stub: false
 ---
 
@@ -32,6 +32,8 @@ reference solution, plus its derivation into a typed reference KG. Imported by
   `concept_id`, `difficulty` (`intro`|`standard`|`hard`), `problem_text`,
   OPTIONAL `given_values`/`target_unknown` (subject-fluid Apollo),
   `reference_solution` (min-length 1).
+- Internal `skeleton` metadata accepts flattened ORM extras or
+  `payload_extra.skeleton`; excluded from serialization to preserve API payloads.
 - The **`EntryType`** literal (`equation`|`definition`|`condition`|
   `simplification`|`variable_mapping`|`procedure_step`) and `Difficulty` literal.
 - **`load_problem(path) → Problem`**.

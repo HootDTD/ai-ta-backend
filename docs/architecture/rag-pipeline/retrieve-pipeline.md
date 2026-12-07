@@ -10,7 +10,7 @@ related:
   - rag-pipeline/store-bias
   - rag-pipeline/context-packer
   - platform/config-contracts
-last_verified: 2026-07-25
+last_verified: 2026-12-06
 stub: false
 ---
 
