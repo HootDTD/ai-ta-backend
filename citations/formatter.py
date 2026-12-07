@@ -35,6 +35,26 @@ def _normalize_page(page: Any) -> Optional[int]:
     return None
 
 
+# The viewer highlights each excerpt on the cited page, so a few hundred
+# characters are enough to locate the passage; the caps bound what every
+# persisted assistant message carries.
+EXCERPT_MAX_CHARS = 600
+EXCERPTS_PER_CITATION = 4
+
+
+def _excerpt(snippet: Any) -> Optional[str]:
+    text = getattr(snippet, "text", None)
+    if not isinstance(text, str):
+        return None
+    # Equation chunks append the Mathpix LaTeX after the page text; only the
+    # page text can be found in the PDF's own text layer.
+    text = text.split("\n\nLaTeX:\n", 1)[0]
+    text = " ".join(text.split())
+    if not text:
+        return None
+    return text[:EXCERPT_MAX_CHARS]
+
+
 def _normalize_bbox(bbox: Any) -> Optional[List[float]]:
     if bbox is None:
         return None
@@ -121,11 +141,14 @@ def build_citation_info(
     else:
         label = f"[{label_name}, p. {page_norm if isinstance(page_norm, int) else '?'}]"
 
+    excerpt = _excerpt(snippet)
+
     return {
         "doc_type": doc_type,
         "file": file_name,
         "page": page_norm,
         "bbox": bbox_norm,
+        "excerpts": [excerpt] if excerpt else [],
         "ocr_conf": ocr_conf,
         "ocr_provider": ocr_provider,
         "teacher_upload_id": teacher_upload_id,
@@ -146,6 +169,7 @@ def format_citations(
     labels: List[str] = []
     structured: List[Dict[str, Any]] = []
     seen: set[Tuple[str, str, Optional[int]]] = set()
+    by_key: Dict[Tuple[str, str, Optional[int]], Dict[str, Any]] = {}
 
     for entry in citations:
         snippet = entry.get("snippet")
@@ -158,27 +182,34 @@ def format_citations(
         info = build_citation_info(snippet, row, store_meta)
         key = (info["doc_type"], info["file"], info["page"])
         if key in seen:
+            # Same page cited through another chunk: keep its text so the
+            # viewer highlights every passage the answer drew on.
+            prior = by_key[key]
+            for text in info["excerpts"]:
+                if text not in prior["excerpts"] and len(prior["excerpts"]) < EXCERPTS_PER_CITATION:
+                    prior["excerpts"].append(text)
             continue
         seen.add(key)
         labels.append(info["label"])
-        structured.append(
-            {
-                k: info[k]
-                for k in (
-                    "doc_type",
-                    "file",
-                    "page",
-                    "bbox",
-                    "ocr_conf",
-                    "ocr_provider",
-                    "teacher_upload_id",
-                    "week",
-                    "page_asset",
-                    "raw_latex",
-                    "verified",
-                    "label",
-                )
-            }
-        )
+        out = {
+            k: info[k]
+            for k in (
+                "doc_type",
+                "file",
+                "page",
+                "bbox",
+                "ocr_conf",
+                "ocr_provider",
+                "teacher_upload_id",
+                "week",
+                "page_asset",
+                "raw_latex",
+                "verified",
+                "label",
+                "excerpts",
+            )
+        }
+        by_key[key] = out
+        structured.append(out)
 
     return labels, structured
