@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -309,7 +310,7 @@ async def test_upsert_concept_populates_existing_row() -> None:
             return None
 
     result = await registry._upsert_concept(
-        FakeSession(),
+        cast(Any, FakeSession()),
         course_id=17,
         subject_slug="invented_subject",
         slug="invented_concept",
@@ -345,7 +346,7 @@ async def test_external_seed_rejects_unknown_and_mismatched_courses_then_writes(
         "_validate_pack",
         lambda discovered: {"problems": 1, "gates_run": 9, "gates_skipped": 0},
     )
-    state = {"course": None, "commits": 0, "concepts": 0, "problems": 0}
+    state: dict[str, Any] = {"course": None, "commits": 0, "concepts": 0, "problems": 0}
 
     class FakeResult:
         def scalar_one_or_none(self):
@@ -460,7 +461,7 @@ async def test_learner_prereq_insert_path() -> None:
             return None
 
     result = await learner_model._insert_prereqs(
-        FakeSession(),
+        cast(Any, FakeSession()),
         {"from": 1, "to": 2},
         [("from", "to")],
         17,
