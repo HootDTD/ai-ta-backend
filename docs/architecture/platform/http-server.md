@@ -16,7 +16,7 @@ related:
   - reports/ai-use-routes
   - chats/routes
   - knowledge/teacher-weekly
-last_verified: 2026-12-06
+last_verified: 2026-12-21
 stub: false
 ---
 
@@ -37,6 +37,7 @@ doc must own the whole file today (bijection); a route-group code-split into
 | Route | Tier | Notes |
 |---|---|---|
 | `GET /healthz` | P | liveness |
+| `GET /materials/section` | M | `?doc_id=` → the stored text of one web-sourced textbook section (`knowledge/web-textbook-ingestion.load_web_section_view`): title, section number, `source_url`, ordered chunks with sub-heading and graph link. 404 unless the document is a visible web document; membership is checked on the document's own course. The caller is authenticated before any database read, so an anonymous request gets 401 whether or not the document exists; `doc_id` is bounded (1..2^31-1) |
 | `GET /materials/file-url` | M | `?upload_id=` (citations' `teacher_upload_id`) or `?doc_id=` (review pointers) → 5-min signed URL for the private-bucket source PDF; 404 when the material has no `storage_key`, 502 on sign failure |
 | `POST /ask`, `POST /ask/stream` | M | **sync `def` by design**; auto-enrolls student |
 | `GET /classes` | P | catalog list |
@@ -53,7 +54,9 @@ doc must own the whole file today (bijection); a route-group code-split into
   rag-pipeline): `_require_course_membership`/`_resolve_request_auth`,
   `_ask_pgvector`, `_prepare_router_context_sync`, `_retrieve_bundle_with_router`,
   `_persist_router_outcome_sync`, `_load_memory_and_append_user_turn`,
-  `_append_assistant_turn_and_refresh`, `_structured_citations_from_bundle`,
+  `_append_assistant_turn_and_refresh`, `_structured_citations_from_bundle` (its metadata key is namespaced `upload:<id>` / `doc:<id>`: upload ids and document ids are separate number spaces)
+  (also forwards a web source's `source_url` / `section_locator` to the
+  formatter),
   `_keywords_from_bundle`, `_save_attachments`, and the pydantic request/response
   models (`AskRequest`, `UploadOut`, `Teacher*Out`, `InviteLink*`).
 - **`_build_retrieval_weight_overrides`** — the live teacher retrieval-tuning

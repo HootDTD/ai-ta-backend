@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 import tiktoken
 
+from citations.formatter import CITATION_MARKER_PATTERN
 from config.contracts import (
     FinalAnswer,
     ParsedTask,
@@ -42,7 +43,7 @@ from .main_ai import (
 
 WIRE = os.getenv("RETRIEVAL_WIRE_LOG", "off").lower() not in {"0","off","false","no"}
 
-CITATION_PATTERN = re.compile(r"\[[^,\[\]]+,\s*p\.\s*[^\]]+\]")
+CITATION_PATTERN = re.compile(CITATION_MARKER_PATTERN)
 
 VALUE_SEPARATORS = ("=", "≈", "~", "≃", "≅", ":")
 NUMERIC_PREFIX = re.compile(r"^\s*[-+]?(\d|\.\d)")

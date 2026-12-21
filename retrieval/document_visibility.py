@@ -60,6 +60,11 @@ def build_chunk_metadata(document_metadata: Dict[str, Any] | None, page_number: 
         "raw_latex": page_entry.get("latex_text"),
         "source_name": meta.get("source_name"),
         "source_pdf": meta.get("source_pdf"),
+        # Web-sourced documents (knowledge/web_textbook_indexing): the page the
+        # chunk came from and its printed section number, e.g. "8.2".
+        "source_kind": meta.get("source_kind"),
+        "source_url": meta.get("source_url"),
+        "section_locator": meta.get("section_locator"),
         "artifact_manifest": meta.get("artifact_manifest"),
         "warning_count": meta.get("warning_count"),
     }

@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
+from citations.formatter import CITATION_MARKER_PATTERN
 from vendors.openai_client import generate_ai_use_markdown
 
 # Local imports kept lightweight. Persistence is handled in routes.
@@ -42,12 +43,13 @@ def _sha256_hex16(text: str) -> str:
 
 
 def extract_file_refs(answer_text: str) -> List[str]:
-    """Extract file references from markers like ``[Textbook, p. 12]`` or 'Retrieved:' lists."""
+    """Extract file references from markers like ``[Textbook, p. 12]`` /
+    ``[Title, §8.2]`` or 'Retrieved:' lists."""
     refs: List[str] = []
     if not answer_text:
         return refs
-    # citation markers like [Textbook, p. 12]
-    for m in re.findall(r"\[[^,\[\]]+,\s*p\.\s*[^\]]+\]", answer_text):
+    # citation markers like [Textbook, p. 12] or [Title, §8.2]
+    for m in re.findall(CITATION_MARKER_PATTERN, answer_text):
         refs.append(m)
     # simple fallback: lines after 'Retrieved:' comma-separated
     m = re.search(r"Retrieved:\s*(.+)$", answer_text, re.M)

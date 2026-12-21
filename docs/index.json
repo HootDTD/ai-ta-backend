@@ -1,7 +1,7 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-05",
+  "generated_at": "2026-12-21",
   "repo": "andes-jev-classroom",
   "docs_root": "docs/architecture",
   "source_to_doc": {
@@ -307,6 +307,8 @@
     "knowledge/__init__.py": "knowledge/teacher-weekly",
     "knowledge/teacher_pdf_ingestion.py": "knowledge/teacher-pdf-ingestion",
     "knowledge/teacher_weekly.py": "knowledge/teacher-weekly",
+    "knowledge/web_textbook_indexing.py": "knowledge/web-textbook-ingestion",
+    "knowledge/web_textbook_ingestion.py": "knowledge/web-textbook-ingestion",
     "mypy.ini": "platform/ci-workflows",
     "ocr/README.md": "indexing/ocr-core",
     "ocr/__init__.py": "indexing/ocr-core",
@@ -345,6 +347,7 @@
     "scripts/docs/check_owns_coverage.py": "platform/ci-workflows",
     "scripts/docs/owns_exclude.txt": "platform/ci-workflows",
     "scripts/eval_iterative_scan_recall.py": "platform/ops-eval-scripts",
+    "scripts/ingest_web_textbook.py": "platform/ops-seed-scripts",
     "scripts/seed_andes_classroom.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_concept_registry.py": "platform/ops-seed-scripts",
     "scripts/seed_apollo_learner_model.py": "platform/ops-seed-scripts",
@@ -632,7 +635,7 @@
     "apollo/conversation/questioning/skeleton-writer": {
       "path": "docs/architecture/apollo/conversation/questioning/skeleton-writer.md",
       "kind": "leaf",
-      "description": "Flag-gated content-blind question writer with opaque per-attempt graph and fail-closed privacy guard.",
+      "description": "Flag-gated content-blind question writer; optionally makes the Jev node judge the only per-turn grader.",
       "owns": [
         "apollo/smart_questions/skeleton_writer.py"
       ]
@@ -1711,6 +1714,15 @@
         "knowledge/__init__.py"
       ]
     },
+    "knowledge/web-textbook-ingestion": {
+      "path": "docs/architecture/knowledge/web-textbook-ingestion.md",
+      "kind": "leaf",
+      "description": "Web textbook ingestion \u2014 stdlib HTML lesson parser plus the indexer that stores one page-less textbook Document per lesson, cited by section number and URL.",
+      "owns": [
+        "knowledge/web_textbook_ingestion.py",
+        "knowledge/web_textbook_indexing.py"
+      ]
+    },
     "platform/_index": {
       "path": "docs/architecture/platform/_index.md",
       "kind": "router",
@@ -1828,13 +1840,14 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The five one-shot Apollo/data seeder CLIs (including the external Andes map classroom importer) run manually via python -m scripts.<name>",
+      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer) and the web-textbook ingest CLI, run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
         "scripts/seed_canon_projection.py",
         "scripts/seed_premade_concepts.py",
-        "scripts/seed_andes_classroom.py"
+        "scripts/seed_andes_classroom.py",
+        "scripts/ingest_web_textbook.py"
       ]
     },
     "platform/vendor-openai-client": {
@@ -2339,7 +2352,8 @@
       "path": "docs/architecture/knowledge/_index.md",
       "children": [
         "knowledge/teacher-pdf-ingestion",
-        "knowledge/teacher-weekly"
+        "knowledge/teacher-weekly",
+        "knowledge/web-textbook-ingestion"
       ]
     },
     "platform/_index": {
