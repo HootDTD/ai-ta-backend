@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -53,6 +54,42 @@ def _schema_valid_problem() -> dict:
                 "entity_key": "def.result",
             }
         ],
+    }
+
+
+def _answer_checked_problem(value: int | float = 6) -> dict[str, Any]:
+    return {
+        "id": "invented_answer_check",
+        "concept_id": "invented_concept",
+        "difficulty": "intro",
+        "problem_text": "Determine the requested result.",
+        "given_values": {},
+        "target_unknown": "x",
+        "declared_paths": [["relation", "solve"]],
+        "reference_solution": [
+            {
+                "step": 1,
+                "id": "relation",
+                "entry_type": "equation",
+                "entity_key": "eq.relation",
+                "depends_on": [],
+                "content": {"symbolic": "x - 6", "label": "invented relation"},
+            },
+            {
+                "step": 2,
+                "id": "solve",
+                "entry_type": "procedure_step",
+                "entity_key": "proc.solve",
+                "depends_on": ["relation"],
+                "content": {
+                    "order": 1,
+                    "action": "solve the relation",
+                    "purpose": "obtain the requested result",
+                    "uses_equations": ["relation"],
+                },
+            },
+        ],
+        "answer_check": {"value": value, "helpers": ["2 = 1 + 1"]},
     }
 
 
@@ -245,6 +282,133 @@ def test_validation_requires_gate_nine_verification(
 
     with pytest.raises(registry.PackValidationError, match="gate 9 did not run"):
         registry._validate_pack(discovered)
+
+
+def test_answer_check_passes_without_mutating_source(tmp_path: Path) -> None:
+    pack = _make_pack(tmp_path, [_answer_checked_problem()])
+    concept = pack / "concepts" / "invented_concept"
+    (concept / "canonical_symbols.json").write_text(
+        json.dumps({"symbols": ["x", "y"]}), encoding="utf-8"
+    )
+    discovered = registry._scan_pack(registry._external_pack_dir(pack), pack.name)
+    source = discovered[0][3][0]["payload"]
+    before = copy.deepcopy(source)
+
+    report = registry._validate_pack(discovered)
+
+    assert report == {"problems": 1, "gates_run": 9, "gates_skipped": 0}
+    assert source == before
+    checked = registry._answer_check_graph(source, 6, ["2 = 1 + 1"])
+    assert checked["reference_solution"][1]["content"]["uses_equations"] == [
+        "relation",
+        "answer_check_0",
+    ]
+
+
+def test_answer_check_rejects_wrong_value(tmp_path: Path) -> None:
+    pack = _make_pack(tmp_path, [_answer_checked_problem(7)])
+    concept = pack / "concepts" / "invented_concept"
+    (concept / "canonical_symbols.json").write_text(
+        json.dumps({"symbols": ["x", "y"]}), encoding="utf-8"
+    )
+    discovered = registry._scan_pack(registry._external_pack_dir(pack), pack.name)
+
+    with pytest.raises(registry.PackValidationError, match=r"answer_check: gate 9: refuted"):
+        registry._validate_pack(discovered)
+
+
+def test_answer_check_reports_missing_declared_path(tmp_path: Path) -> None:
+    problem = _answer_checked_problem()
+    problem.pop("declared_paths")
+    pack = _make_pack(tmp_path, [problem])
+    discovered = registry._scan_pack(registry._external_pack_dir(pack), pack.name)
+
+    with pytest.raises(registry.PackValidationError, match="requires .* declared path"):
+        registry._validate_pack(discovered)
+
+
+def test_answer_check_uses_collision_safe_temporary_ids() -> None:
+    problem = _answer_checked_problem()
+    problem["reference_solution"][0]["id"] = "answer_check_0"
+    problem["reference_solution"][0]["entity_key"] = "eq.answer_check_0"
+    problem["reference_solution"][1]["depends_on"] = ["answer_check_0"]
+    problem["reference_solution"][1]["content"]["uses_equations"] = ["answer_check_0"]
+    problem["declared_paths"][0][0] = "answer_check_0"
+
+    checked = registry._answer_check_graph(problem, 6, ["2 = 1 + 1"])
+
+    assert checked["reference_solution"][-2]["id"] == "answer_check_0_1"
+
+
+@pytest.mark.parametrize(
+    "answer_check",
+    [
+        None,
+        {"value": 6},
+        {"value": True, "helpers": []},
+        {"value": "6", "helpers": []},
+        {"value": 6, "helpers": "y = 3"},
+        {"value": 6, "helpers": [""]},
+        {"value": 6, "helpers": [], "extra": "hidden"},
+    ],
+)
+def test_malformed_answer_check_is_rejected(tmp_path: Path, answer_check: object) -> None:
+    problem = _answer_checked_problem()
+    problem["answer_check"] = answer_check
+    pack = _make_pack(tmp_path, [problem])
+    discovered = registry._scan_pack(registry._external_pack_dir(pack), pack.name)
+
+    with pytest.raises(registry.PackValidationError, match="answer_check:"):
+        registry._validate_pack(discovered)
+
+
+@pytest.mark.asyncio
+async def test_answer_check_is_stripped_from_insert_and_update(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[dict[str, Any]] = []
+
+    class ExistingRow:
+        def apply_pydantic_payload(self, payload: dict[str, Any]) -> None:
+            captured.append(payload)
+
+    class FakeResult:
+        def __init__(self, row: object | None) -> None:
+            self.row = row
+
+        def scalar_one_or_none(self) -> object | None:
+            return self.row
+
+    class FakeSession:
+        def __init__(self) -> None:
+            self.rows = iter([None, ExistingRow()])
+
+        async def execute(self, statement: object) -> FakeResult:
+            return FakeResult(next(self.rows))
+
+        def add(self, row: object) -> None:
+            return None
+
+    def fake_from_payload(payload: dict[str, Any], **kwargs: object) -> object:
+        captured.append(payload)
+        return object()
+
+    monkeypatch.setattr(registry.Problem, "from_pydantic_payload", staticmethod(fake_from_payload))
+    session = cast(Any, FakeSession())
+    payload = _answer_checked_problem()
+    for _ in range(2):
+        await registry._upsert_problem(
+            session,
+            concept_id=1,
+            course_id=2,
+            problem_code="invented_answer_check",
+            difficulty="intro",
+            payload=payload,
+        )
+
+    assert len(captured) == 2
+    assert all("answer_check" not in written for written in captured)
+    assert "answer_check" in payload
 
 
 def test_cli_rejects_external_only_options_without_pack(capsys: pytest.CaptureFixture[str]) -> None:

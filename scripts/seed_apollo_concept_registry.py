@@ -28,8 +28,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import json
 import logging
+import math
 import sys
 from pathlib import Path
 from typing import Any, cast
@@ -137,6 +139,9 @@ async def _upsert_problem(
     difficulty: str,
     payload: dict[str, Any],
 ) -> None:
+    # ``answer_check`` is authoring-only verification evidence. Unknown top-level
+    # keys otherwise land in Problem.payload_extra, so remove it on both paths.
+    database_payload = {key: value for key, value in payload.items() if key != "answer_check"}
     row = (
         await session.execute(
             select(Problem)
@@ -148,7 +153,7 @@ async def _upsert_problem(
 
     if row is None:
         row = Problem.from_pydantic_payload(
-            payload,
+            database_payload,
             course_id=course_id,
             concept_id=concept_id,
             # EXPLICIT: ORM default=2 but SQL server_default=1; never inherit the trap.
@@ -156,7 +161,79 @@ async def _upsert_problem(
         )
         session.add(row)
     else:
-        row.apply_pydantic_payload(payload)
+        row.apply_pydantic_payload(database_payload)
+
+
+def _parse_answer_check(graph: dict[str, Any]) -> tuple[int | float, list[str]] | None:
+    """Return validated authoring-only solve evidence, when present."""
+    if "answer_check" not in graph:
+        return None
+    answer_check = graph["answer_check"]
+    if not isinstance(answer_check, dict) or set(answer_check) != {"value", "helpers"}:
+        raise ValueError("must be an object with exactly 'value' and 'helpers'")
+    value = answer_check["value"]
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError("'value' must be a finite number")
+    helpers = answer_check["helpers"]
+    if not isinstance(helpers, list) or any(
+        not isinstance(helper, str) or not helper.strip() for helper in helpers
+    ):
+        raise ValueError("'helpers' must be a list of non-empty equation strings")
+    return value, helpers
+
+
+def _answer_check_graph(
+    graph: dict[str, Any], value: int | float, helpers: list[str]
+) -> dict[str, Any]:
+    """Add answer-check equations to a deep copy for linting only."""
+    checked = copy.deepcopy(graph)
+    steps = checked.get("reference_solution")
+    paths = checked.get("declared_paths")
+    if not isinstance(steps, list) or not (
+        isinstance(paths, list) and paths and isinstance(paths[0], list)
+    ):
+        raise ValueError("requires a reference_solution list and at least one declared path")
+
+    used_ids = {step.get("id") for step in steps if isinstance(step, dict)}
+    numeric_steps = [step.get("step") for step in steps if isinstance(step, dict)]
+    next_step = max((step for step in numeric_steps if isinstance(step, int)), default=0) + 1
+    helper_ids: list[str] = []
+    equations = [*helpers, f"{checked.get('target_unknown', '')} = {value}"]
+    for index, equation in enumerate(equations):
+        base_id = f"answer_check_{index}"
+        step_id = base_id
+        suffix = 1
+        while step_id in used_ids:
+            step_id = f"{base_id}_{suffix}"
+            suffix += 1
+        used_ids.add(step_id)
+        is_answer = index == len(equations) - 1
+        steps.append(
+            {
+                "step": next_step + index,
+                "id": step_id,
+                "entry_type": "equation",
+                "entity_key": f"eq.{step_id}",
+                "depends_on": [],
+                "content": {
+                    "symbolic": equation,
+                    "label": "final answer" if is_answer else "answer-check helper",
+                },
+            }
+        )
+        paths[0].append(step_id)
+        if not is_answer:
+            helper_ids.append(step_id)
+
+    if helper_ids:
+        for step in steps:
+            if isinstance(step, dict) and step.get("entry_type") == "procedure_step":
+                content = step.get("content")
+                if isinstance(content, dict):
+                    uses = content.get("uses_equations")
+                    if isinstance(uses, list):
+                        uses.extend(helper_ids)
+    return checked
 
 
 def _scan_registry() -> list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]]:
@@ -287,16 +364,42 @@ def _validate_pack(
             reference = validate_reference_graph(graph)
             if not reference.ok:
                 failures.append(f"{label}: reference graph: {'; '.join(reference.errors)}")
-            result = run_promotion_lint(
+            original_result = run_promotion_lint(
                 graph,
                 canonical_symbols=symbols,
                 normalization_map=normalization,
                 existing_problem_hashes=hashes,
                 active_gates=ALL_PROMOTION_GATES,
             )
-            if not result.ok:
-                failures.append(f"{label}: {result.diagnostic}")
-            elif not isinstance(result, PromotionVerified):
+            if not original_result.ok:
+                failures.append(f"{label}: {original_result.diagnostic}")
+
+            try:
+                answer_check = _parse_answer_check(graph)
+            except ValueError as exc:
+                failures.append(f"{label}: answer_check: {exc}")
+                answer_check = None
+
+            if "answer_check" in graph:
+                if answer_check is not None:
+                    try:
+                        checked_graph = _answer_check_graph(graph, *answer_check)
+                    except ValueError as exc:
+                        failures.append(f"{label}: answer_check: {exc}")
+                    else:
+                        checked_result = run_promotion_lint(
+                            checked_graph,
+                            canonical_symbols=symbols,
+                            normalization_map=normalization,
+                            existing_problem_hashes=hashes,
+                            active_gates=ALL_PROMOTION_GATES,
+                        )
+                        if not isinstance(checked_result, PromotionVerified):
+                            diagnostic = checked_result.diagnostic or (
+                                "gate 9 did not run to a verified result"
+                            )
+                            failures.append(f"{label}: answer_check: {diagnostic}")
+            elif not isinstance(original_result, PromotionVerified):
                 failures.append(f"{label}: gate 9 did not run to a verified result")
             hashes.add(problem_dup_hash(parsed))
     if failures:

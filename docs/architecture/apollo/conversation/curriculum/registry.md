@@ -37,6 +37,15 @@ live outside the public repository. `scripts/seed_apollo_concept_registry.py
 --pack-dir` is their validated FS→DB bridge; the learner-model seeder accepts
 the same external folder for its follow-on projection.
 
+An external problem may include an authoring-only top-level answer check:
+`{"answer_check": {"value": <finite number>, "helpers": [<equation string>,
+...]}}`. `helpers` is required but may be empty. The seeder validates this exact
+shape, deep-copies the problem, appends the helper and target-answer equations,
+adds helper ids to procedure steps' `uses_equations`, and requires gate 9 to
+return `PromotionVerified`. The original graph must independently pass its
+applicable gates. Neither `answer_check` nor the temporary equations is written
+to `app.problems`; packs without it retain the existing validation behavior.
+
 ## Invariants & gotchas
 
 - **AUTHORING-ONLY at runtime.** The live selection/loader path is

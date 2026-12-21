@@ -33,7 +33,10 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   problem passes the production Problem schema, reference-graph validation and
   all promotion gates before a write can begin. Failures are aggregated, and
   `--dry-run` validates and prints the plan without upserting. This is **the
-  prerequisite** for the other Apollo seeders.
+  prerequisite** for the other Apollo seeders. A problem that intentionally
+  omits its graded answer equation may supply the authoring-only top-level
+  `answer_check` object described by the registry schema; the seeder verifies an
+  augmented copy through gate 9 and never persists that object or its equations.
 - **`seed_apollo_learner_model.py`** — layers Layer-1 rows on top: writes
   `apollo_kg_entities` (concept/variable/reference-derived
   equations/conditions/simplifications/procedures, deduped by `canonical_key`) +
@@ -92,7 +95,9 @@ git checkout; point it at storage beside the checkout instead.
 - An external registry seed is course-explicit and fail-closed: the course id,
   name and slug are logged before writes, an unknown id is rejected, and pack
   validation uses no database- or LLM-dependent gate (there are no skipped
-  promotion gates in the current API).
+  promotion gates in the current API). The unmodified problem still passes all
+  applicable gates before any authoring-only answer evidence is added to a deep
+  copy for solve-and-compare verification.
 - **DB-13: `misc.*` misconception entities are NEVER seeded** by the
   learner-model seeder (the app-schema kind CHECK has no `misconception` kind).
 - The canon projection is **always course-scoped** — with neither `--concept-id`
