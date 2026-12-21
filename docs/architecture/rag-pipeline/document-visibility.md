@@ -9,7 +9,7 @@ related:
   - platform/workspaces
   - knowledge/teacher-weekly
   - database/models
-last_verified: 2026-07-25
+last_verified: 2026-12-19
 stub: false
 ---
 
@@ -24,7 +24,10 @@ students can retrieve".
 - `active_document_conditions(search_space_id) -> list[conditions]` — SQLAlchemy
   filter conditions.
 - `build_chunk_metadata(document_metadata, page_number) -> dict` — flattens
-  per-page debug/OCR/asset metadata; `_page_debug_entry` is internal.
+  per-page debug/OCR/asset metadata; `_page_debug_entry` is internal. Also
+  passes through `source_kind` / `source_url` / `section_locator` for web-sourced
+  documents (`knowledge/web-textbook-ingestion`) — the link and section number
+  the citation layer needs. Any other document-metadata key is dropped.
 - `WEEKLY_UPLOAD_KINDS = ("notes", "slides")`.
 
 ## Data flow

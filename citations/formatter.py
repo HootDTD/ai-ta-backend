@@ -16,6 +16,72 @@ DOC_TYPE_LABELS = {
 }
 
 
+# Label length shared by every marker shape (context_packer + this module).
+MARKER_LABEL_MAX_CHARS = 30
+# The one definition of an inline citation marker: "[Title, p. 12]" or, for
+# page-less web sections, "[Title, §8.2]". Shared by answer validation
+# (ai/main_ai, ai/orchestrator) and the AI-use report so they cannot drift.
+CITATION_MARKER_PATTERN = r"\[[^,\[\]]+,\s*(?:p\.\s*[^\]]+|§\s*[^\s\],][^\],]*)\]"
+# Characters the marker grammar reserves; a label never contains them.
+_MARKER_UNSAFE = str.maketrans({",": " ", "[": " ", "]": " "})
+
+
+def clean_locator(value: Any) -> Optional[str]:
+    """A printable section number such as ``"8.2"`` / ``"A.1"``, else ``None``."""
+    if value is None:
+        return None
+    text = "".join(str(value).split())
+    if not text or any(ch in text for ch in ",[]"):
+        return None
+    return text[:16]
+
+
+def section_marker(doc_title: str, locator: str) -> str:
+    """Marker for a page-less, section-anchored source: ``[Title, §8.2]``.
+
+    The title's own leading section number is dropped (the ``§`` part carries
+    it) and reserved characters are removed, so the marker always matches the
+    ``[Label, §N]`` grammar ``main_ai.format_answer`` recognises.
+    """
+    label = " ".join(str(doc_title or "").translate(_MARKER_UNSAFE).split())
+    if label.startswith(f"{locator} "):
+        label = label[len(locator) + 1 :]
+    label = label[:MARKER_LABEL_MAX_CHARS].strip() or "Section"
+    return f"[{label}, §{locator}]"
+
+
+def safe_source_url(value: Any) -> Optional[str]:
+    """Only absolute http(s) links are ever sent to a client."""
+    if not isinstance(value, str):
+        return None
+    url = value.strip()
+    return url if url.lower().startswith(("https://", "http://")) else None
+
+
+def _positive_int(value: Any) -> Optional[int]:
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+# A web citation names its best-ranked chunks so the section view can mark
+# them. One marker covers a whole section, and every retrieved chunk of that
+# section shares it, so without a cap the view would highlight everything.
+CHUNK_IDS_PER_CITATION = 3
+
+
+def _snippet_score(snippet: Any) -> float:
+    score = getattr(snippet, "final_score", None)
+    if isinstance(score, dict):
+        score = score.get("final")
+    try:
+        return float(score)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _doc_type_label(kind: Optional[str]) -> str:
     if not kind:
         return "Textbook"
@@ -132,9 +198,18 @@ def build_citation_info(
     page_asset = meta_entry.get("page_asset") if meta_entry else None
     raw_latex = meta_entry.get("raw_latex") if meta_entry else None
 
+    source_url = safe_source_url(meta_entry.get("source_url")) if meta_entry else None
+    section = clean_locator(meta_entry.get("section_locator")) if meta_entry else None
+    # Only web sources get a document id here: a PDF citation links through its
+    # upload id, and a stray doc_id would change which viewer the chip opens.
+    doc_id = _positive_int(meta_entry.get("document_id")) if (meta_entry and source_url) else None
+    chunk_id = _positive_int(getattr(snippet, "id", None)) if source_url else None
+
     doc_title = getattr(snippet, "doc_title", None) or ""
-    label_name = doc_title[:30] if doc_title else doc_type
-    if doc_title and page_norm is None:
+    label_name = doc_title[:MARKER_LABEL_MAX_CHARS] if doc_title else doc_type
+    if doc_title and page_norm is None and section:
+        label = section_marker(doc_title, section)
+    elif doc_title and page_norm is None:
         label = f"[{label_name}]"
     elif doc_type in {"Notes", "Slides"} and week_info is not None:
         label = f"[{label_name}, Week {week_info}, p. {page_norm if isinstance(page_norm, int) else '?'}]"
@@ -158,6 +233,11 @@ def build_citation_info(
         "verified": verified,
         "label": label,
         "store_key": store_key,
+        "source_url": source_url,
+        "section": section,
+        "doc_id": doc_id,
+        "chunk_ids": [chunk_id] if chunk_id is not None else [],
+        "chunk_score": _snippet_score(snippet),
     }
 
 
@@ -170,6 +250,8 @@ def format_citations(
     structured: List[Dict[str, Any]] = []
     seen: set[Tuple[str, str, Optional[int]]] = set()
     by_key: Dict[Tuple[str, str, Optional[int]], Dict[str, Any]] = {}
+    # (score, chunk id) per citation, ranked and capped once all are seen.
+    ranked: Dict[Tuple[str, str, Optional[int]], List[Tuple[float, int]]] = {}
 
     for entry in citations:
         snippet = entry.get("snippet")
@@ -188,6 +270,7 @@ def format_citations(
             for text in info["excerpts"]:
                 if text not in prior["excerpts"] and len(prior["excerpts"]) < EXCERPTS_PER_CITATION:
                     prior["excerpts"].append(text)
+            ranked[key].extend((info["chunk_score"], chunk_id) for chunk_id in info["chunk_ids"])
             continue
         seen.add(key)
         labels.append(info["label"])
@@ -207,9 +290,22 @@ def format_citations(
                 "verified",
                 "label",
                 "excerpts",
+                "source_url",
+                "section",
+                "doc_id",
+                "chunk_ids",
             )
         }
         by_key[key] = out
+        ranked[key] = [(info["chunk_score"], chunk_id) for chunk_id in info["chunk_ids"]]
         structured.append(out)
+
+    for key, out in by_key.items():
+        best: List[int] = []
+        # Stable sort: equal scores keep retrieval order.
+        for _score, chunk_id in sorted(ranked[key], key=lambda pair: -pair[0]):
+            if chunk_id not in best and len(best) < CHUNK_IDS_PER_CITATION:
+                best.append(chunk_id)
+        out["chunk_ids"] = best
 
     return labels, structured
