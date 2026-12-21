@@ -151,6 +151,52 @@ def test_block_carries_citation_markers_and_section_paths():
     assert "Bernoulli's equation holds along a streamline." in evidence.block
 
 
+def test_web_section_marker_reaches_the_narrator_verbatim():
+    """A web-textbook section has no page (0) and a "[Label, §8.2]" marker. The
+    narrator is told to cite markers verbatim, so the block must carry exactly
+    that marker and never a "p. 0" one."""
+    from dataclasses import asdict
+
+    from retrieval.context_packer import pack_context
+
+    (packed,) = pack_context(
+        [
+            {
+                "chunk_id": 7,
+                "content": "Spend a fixed share of income on each good.",
+                "page_number": None,
+                "section_path": "Chapter 8 > 8.2 Demand Functions",
+                "chunk_type": "body",
+                "figure_id": None,
+                "doc_title": "8.2 Demand Functions for Cobb-Douglas Utility Functions",
+                "material_kind": "textbook",
+                "week": None,
+                "source_path": "",
+                "final_score": 0.9,
+                "metadata": {
+                    "source_kind": "web",
+                    "source_url": "https://book.example/micro/demand/cobb_douglas",
+                    "section_locator": "8.2",
+                    "document_id": 31,
+                    "material_kind": "textbook",
+                },
+            }
+        ],
+        token_budget=800,
+    )
+    assert packed.page == 0
+
+    # the session stores the bundle exactly like this (session_init: asdict)
+    evidence = build_course_evidence(_bundle(asdict(packed)))
+
+    assert evidence is not None
+    assert evidence.block.startswith(
+        "[Demand Functions for Cobb-Doug, §8.2] — Chapter 8 > 8.2 Demand Functions\n"
+    )
+    assert "p. 0" not in evidence.block
+    assert evidence.doc_ids == ("31",)
+
+
 def test_missing_marker_degrades_to_a_document_label():
     evidence = build_course_evidence(_bundle(_snippet(marker="", section="")))
 
