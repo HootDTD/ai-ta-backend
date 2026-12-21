@@ -1,0 +1,130 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "corner_solution_meaning",
+      "compare_mrs_with_price_ratio",
+      "no_tangency_exists",
+      "spend_all_on_good_one",
+      "demand_answer",
+      "compare_rates",
+      "go_to_corner"
+    ]
+  ],
+  "id": "perfect_substitutes_corner",
+  "concept_id": "corner_and_kink_demand",
+  "difficulty": "intro",
+  "problem_text": "A consumer regards two goods as perfect substitutes, with utility u(x1, x2) = a*x1 + b*x2 where a = 2 and b = 1. Her income is m = 60 and prices are p1 = 3 and p2 = 2. Find how much of good 1 she buys and explain why she does not buy both goods.",
+  "given_values": {
+    "a": 2.0,
+    "b": 1.0,
+    "m": 60.0,
+    "p1": 3.0,
+    "p2": 2.0
+  },
+  "target_unknown": "x1",
+  "reference_solution": [
+    {
+      "id": "corner_solution_meaning",
+      "step": 1,
+      "content": {
+        "concept": "corner solution",
+        "meaning": "an optimal bundle on the boundary of the budget set, containing none of one of the goods"
+      },
+      "depends_on": [],
+      "entity_key": "def.corner_solution_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "compare_mrs_with_price_ratio",
+      "step": 2,
+      "content": {
+        "label": "Compare the constant rate of substitution with the price ratio",
+        "applies_when": "the marginal rate of substitution is the constant 2 at every bundle while the price ratio is 1.5, so a unit of good one is always worth more to her than it costs in units of good two; the two rates never become equal"
+      },
+      "depends_on": [],
+      "entity_key": "cond.compare_mrs_with_price_ratio",
+      "entry_type": "condition"
+    },
+    {
+      "id": "no_tangency_exists",
+      "step": 3,
+      "content": {
+        "label": "No tangency, so calculus does not locate the optimum",
+        "applies_when": "because the marginal rate of substitution never equals the price ratio there is no tangency point, and the best bundle is at the end of the budget line where she buys only good one"
+      },
+      "depends_on": [
+        "compare_mrs_with_price_ratio"
+      ],
+      "entity_key": "cond.no_tangency_exists",
+      "entry_type": "condition"
+    },
+    {
+      "id": "spend_all_on_good_one",
+      "step": 4,
+      "content": {
+        "label": "All income is spent on good 1",
+        "symbolic": "p1*x1 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "m"
+        ]
+      },
+      "depends_on": [
+        "no_tangency_exists"
+      ],
+      "entity_key": "eq.spend_all_on_good_one",
+      "entry_type": "equation"
+    },
+    {
+      "id": "demand_answer",
+      "step": 5,
+      "content": {
+        "label": "Final answer for the demand for good 1",
+        "symbolic": "x1 = 20"
+      },
+      "depends_on": [
+        "spend_all_on_good_one"
+      ],
+      "entity_key": "eq.demand_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "compare_rates",
+      "step": 6,
+      "content": {
+        "label": "Compare the MRS with the price ratio",
+        "order": 1,
+        "action": "compute MRS = a/b = 2 and p1/p2 = 3/2 = 1.5; since 2 > 1.5, good 1 gives more utility per dollar",
+        "purpose": "the comparison decides which corner of the budget line is best",
+        "uses_equations": []
+      },
+      "depends_on": [
+        "compare_mrs_with_price_ratio",
+        "corner_solution_meaning"
+      ],
+      "entity_key": "proc.compare_rates",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "go_to_corner",
+      "step": 7,
+      "content": {
+        "label": "Spend everything on good 1",
+        "order": 2,
+        "action": "set x2 = 0 and spend all income on good 1: x1 = m/p1 = 60/3 = 20",
+        "purpose": "the optimum is the horizontal intercept of the budget line",
+        "uses_equations": [
+          "spend_all_on_good_one",
+          "demand_answer"
+        ]
+      },
+      "depends_on": [
+        "no_tangency_exists"
+      ],
+      "entity_key": "proc.go_to_corner",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

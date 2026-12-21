@@ -1,0 +1,212 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "lagrangian",
+      "foc_good_one",
+      "foc_good_two",
+      "foc_budget",
+      "equal_bang_for_buck",
+      "multiplier_meaning",
+      "multiplier_answer",
+      "take_first_order_conditions",
+      "solve_for_bundle",
+      "evaluate_multiplier"
+    ]
+  ],
+  "id": "lagrange_multiplier_value",
+  "concept_id": "lagrange_utility_maximization",
+  "difficulty": "standard",
+  "problem_text": "A consumer has utility u(x1, x2) = x1*x2, income m = 200, and faces prices p1 = 5 and p2 = 10. Use the Lagrange method, with the Lagrangian written as utility plus the multiplier times (m - p1*x1 - p2*x2), to find the value of the Lagrange multiplier at her optimum. Explain what that number means and how it relates to the marginal utility per dollar of each good.",
+  "given_values": {
+    "m": 200.0,
+    "p1": 5.0,
+    "p2": 10.0
+  },
+  "target_unknown": "lam",
+  "reference_solution": [
+    {
+      "id": "lagrangian",
+      "step": 1,
+      "content": {
+        "label": "Lagrangian for the utility maximization problem",
+        "display": true,
+        "symbolic": "L(x1, x2, lam) = x1*x2 + lam*(m - p1*x1 - p2*x2)",
+        "variables": [
+          "L",
+          "x1",
+          "x2",
+          "lam",
+          "m",
+          "p1",
+          "p2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.lagrangian",
+      "entry_type": "equation"
+    },
+    {
+      "id": "foc_good_one",
+      "step": 2,
+      "content": {
+        "label": "First-order condition for good 1",
+        "symbolic": "x2 - lam*p1 = 0",
+        "variables": [
+          "x2",
+          "lam",
+          "p1"
+        ]
+      },
+      "depends_on": [
+        "lagrangian"
+      ],
+      "entity_key": "eq.foc_good_one",
+      "entry_type": "equation"
+    },
+    {
+      "id": "foc_good_two",
+      "step": 3,
+      "content": {
+        "label": "First-order condition for good 2",
+        "symbolic": "x1 - lam*p2 = 0",
+        "variables": [
+          "x1",
+          "lam",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "lagrangian"
+      ],
+      "entity_key": "eq.foc_good_two",
+      "entry_type": "equation"
+    },
+    {
+      "id": "foc_budget",
+      "step": 4,
+      "content": {
+        "label": "First-order condition for the multiplier (the budget constraint)",
+        "symbolic": "m - p1*x1 - p2*x2 = 0",
+        "variables": [
+          "m",
+          "p1",
+          "x1",
+          "p2",
+          "x2"
+        ]
+      },
+      "depends_on": [
+        "lagrangian"
+      ],
+      "entity_key": "eq.foc_budget",
+      "entry_type": "equation"
+    },
+    {
+      "id": "equal_bang_for_buck",
+      "step": 5,
+      "content": {
+        "label": "Equal bang for the buck",
+        "applies_when": "the first two first-order conditions say that marginal utility per dollar is the same for both goods, and that common value is the Lagrange multiplier"
+      },
+      "depends_on": [
+        "foc_good_one",
+        "foc_good_two"
+      ],
+      "entity_key": "cond.equal_bang_for_buck",
+      "entry_type": "condition"
+    },
+    {
+      "id": "multiplier_meaning",
+      "step": 6,
+      "content": {
+        "concept": "Lagrange multiplier",
+        "meaning": "measured in utils per dollar: the extra utility the consumer would get from one more dollar of income when she is optimizing"
+      },
+      "depends_on": [
+        "foc_good_one",
+        "foc_good_two"
+      ],
+      "entity_key": "def.multiplier_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "multiplier_answer",
+      "step": 7,
+      "content": {
+        "label": "Final answer for the multiplier",
+        "symbolic": "lam = 2"
+      },
+      "depends_on": [
+        "foc_good_one",
+        "foc_good_two",
+        "foc_budget"
+      ],
+      "entity_key": "eq.multiplier_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "take_first_order_conditions",
+      "step": 8,
+      "content": {
+        "label": "Write the Lagrangian and take the first-order conditions",
+        "order": 1,
+        "action": "from L = x1*x2 + lam*(200 - 5*x1 - 10*x2) get x2 = 5*lam, x1 = 10*lam and 5*x1 + 10*x2 = 200",
+        "purpose": "the optimum satisfies all three conditions at once",
+        "uses_equations": [
+          "lagrangian",
+          "foc_good_one",
+          "foc_good_two",
+          "foc_budget"
+        ]
+      },
+      "depends_on": [
+        "lagrangian",
+        "foc_good_one",
+        "foc_good_two",
+        "foc_budget"
+      ],
+      "entity_key": "proc.take_first_order_conditions",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "solve_for_bundle",
+      "step": 9,
+      "content": {
+        "label": "Solve for the optimal bundle",
+        "order": 2,
+        "action": "the first two conditions give x1 = 2*x2; substituting into the budget condition gives 20*x2 = 200, so x2 = 10 and x1 = 20",
+        "purpose": "the multiplier is evaluated at the optimal bundle",
+        "uses_equations": [
+          "foc_good_one",
+          "foc_good_two",
+          "foc_budget"
+        ]
+      },
+      "depends_on": [
+        "equal_bang_for_buck"
+      ],
+      "entity_key": "proc.solve_for_bundle",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "evaluate_multiplier",
+      "step": 10,
+      "content": {
+        "label": "Back out the multiplier and interpret it",
+        "order": 3,
+        "action": "use lam = MU1/p1 = x2/p1 = 10/5 = 2 (the same as MU2/p2 = 20/10): one more dollar of income would raise her utility by about 2 utils",
+        "purpose": "the multiplier is the common marginal utility per dollar and measures the value of extra income",
+        "uses_equations": [
+          "foc_good_one",
+          "multiplier_answer"
+        ]
+      },
+      "depends_on": [
+        "multiplier_meaning"
+      ],
+      "entity_key": "proc.evaluate_multiplier",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

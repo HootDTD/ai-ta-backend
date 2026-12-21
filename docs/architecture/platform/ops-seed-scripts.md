@@ -27,9 +27,20 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 - **`seed_apollo_concept_registry.py`** — walks
   `apollo/subjects/<subject>/concepts/…` and upserts `app.concepts` +
-  `app.problems` (keyed by `subject_slug` / `(subject_id, concept_slug)` /
-  `(concept_id, problem_code)`). **The prerequisite** for the others; after it
-  runs the on-disk files become deletable.
+  `app.problems` (concepts keyed by `(course_id, subject_slug, slug)`, problems
+  by `(course_id, concept_id, problem_code)`). **The prerequisite** for the others; after it
+  runs the on-disk files become deletable. A bare run is the legacy walk: every
+  subject that is not course-pinned goes into `MIN(app.courses.id)`.
+  `--subject-slug <dir>` narrows to one subject and `--course-id <id>` names its
+  course (`--course-id` alone is refused). A subject in `_COURSE_PINNED_SUBJECTS`
+  (`intermediate_micro` → course slug `econ-50-intermediate-microeconomics`) is
+  skipped by the bare walk and seeded only with both flags, into the course
+  whose slug matches; a missing or differently-named course exits 2
+  (`SeedTargetError`) with nothing written. The pin works both ways
+  (`check_course_pin`, spelling-insensitive via `norm_slug`): the seed scripts
+  put no other subject into that course, so the bare walk is refused when it is
+  the lowest course id. Rows of another subject that got there some other way
+  are only logged (`seed_target_course_holds_other_subjects`). It never creates a course.
 - **`seed_apollo_learner_model.py`** — layers Layer-1 rows on top: writes
   `apollo_kg_entities` (concept/variable/reference-derived
   equations/conditions/simplifications/procedures, deduped by `canonical_key`) +
@@ -41,7 +52,9 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   `apollo.knowledge_graph.canon_projection.project_canon`.
 - **`seed_premade_concepts.py`** — registers a `concepts.json` into a course
   (reversed provisioning): upserts `app.concepts` by normalized slug
-  (`concept_match.norm_slug`); **never writes problems**.
+  (`concept_match.norm_slug`); **never writes problems**. Runs the same pin
+  check first (`assert_course_accepts_subject`), on the subject and on the
+  `--vocab-from-subject` source, raising `SeedTargetError`.
 - **`seed_andes_classroom.py`** — reads external sanitized
   `andes-node-map/v2` JSON files, validates each converted problem through the
   production Problem + typed-reference-graph validators, and upserts one demo
@@ -78,6 +91,13 @@ writes Neo4j `:Canon` nodes.
 
 - **All six are idempotent** — re-running updates existing rows / re-MERGEs the
   same nodes with no duplicates.
+- **A course-specific subject must be pinned.** The registry walk's default
+  target is the lowest course id, which is whatever course was created first in
+  that database. Add a new single-course subject to `_COURSE_PINNED_SUBJECTS`
+  in the same change that adds its directory, then seed all three steps with the
+  explicit id: registry `--subject-slug S --course-id N`, learner model
+  `--subject-slug S --search-space-id N`, canon `--search-space-id N`. Course
+  ids differ per environment (look the course up by slug first).
 - **DB-13: `misc.*` misconception entities are NEVER seeded** by the
   learner-model seeder (the app-schema kind CHECK has no `misconception` kind).
 - The canon projection is **always course-scoped** — with neither `--concept-id`

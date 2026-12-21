@@ -1,0 +1,71 @@
+{
+  "topic_cluster": "tangency_condition",
+  "nodes": [
+    {
+      "id": "mrs",
+      "label": "Marginal rate of substitution",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "tangency_condition"
+    },
+    {
+      "id": "price_ratio",
+      "label": "Price ratio p1/p2",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "tangency_condition"
+    },
+    {
+      "id": "pull_toward_optimum",
+      "label": "Move toward good 1 when MRS exceeds the price ratio",
+      "prerequisites": [
+        "mrs",
+        "price_ratio"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "tangency_condition"
+    },
+    {
+      "id": "tangency",
+      "label": "Tangency condition MRS = p1/p2",
+      "prerequisites": [
+        "pull_toward_optimum"
+      ],
+      "scope_boundary": [
+        "corner_solution"
+      ],
+      "topic_cluster": "tangency_condition"
+    },
+    {
+      "id": "optimal_bundle",
+      "label": "Optimal bundle from tangency plus the budget line",
+      "prerequisites": [
+        "tangency"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "tangency_condition"
+    }
+  ],
+  "edges": [
+    {
+      "type": "requires",
+      "from": "pull_toward_optimum",
+      "to": "mrs"
+    },
+    {
+      "type": "requires",
+      "from": "pull_toward_optimum",
+      "to": "price_ratio"
+    },
+    {
+      "type": "requires",
+      "from": "tangency",
+      "to": "pull_toward_optimum"
+    },
+    {
+      "type": "requires",
+      "from": "optimal_bundle",
+      "to": "tangency"
+    }
+  ]
+}

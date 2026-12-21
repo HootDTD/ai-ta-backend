@@ -1,0 +1,20 @@
+{
+  "named_laws": [
+    "lagrange method",
+    "lagrange multiplier",
+    "first-order conditions"
+  ],
+  "forbidden_concepts": [
+    "first-order condition",
+    "bang for the buck",
+    "marginal utility of income",
+    "constrained optimization"
+  ],
+  "forbidden_domains": [
+    "microeconomics",
+    "economics",
+    "consumer theory",
+    "price theory"
+  ],
+  "forbidden_units": []
+}

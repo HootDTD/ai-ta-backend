@@ -1,0 +1,22 @@
+{
+  "income": "m",
+  "initial price of good 1": "p1",
+  "old price of good 1": "p1",
+  "new price of good 1": "p1new",
+  "p_1": "p1",
+  "price of good 2": "p2",
+  "p_2": "p2",
+  "initial utility": "U",
+  "original utility": "U",
+  "substitution effect": "SE",
+  "income effect": "IE",
+  "total effect": "TE",
+  "good 1 at bundle a": "x1A",
+  "good 2 at bundle a": "x2A",
+  "good 1 at bundle b": "x1B",
+  "good 2 at bundle b": "x2B",
+  "good 1 at bundle c": "x1C",
+  "good 2 at bundle c": "x2C",
+  "marginal rate of substitution": "MRS",
+  "mrs": "MRS"
+}

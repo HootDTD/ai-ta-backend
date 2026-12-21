@@ -1,0 +1,148 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_cobb_douglas",
+      "tangency",
+      "budget_line",
+      "always_interior",
+      "demand_answer",
+      "set_tangency",
+      "substitute_into_budget"
+    ]
+  ],
+  "id": "cobb_douglas_demand_equal_exponents",
+  "concept_id": "cobb_douglas_demand",
+  "difficulty": "intro",
+  "problem_text": "A consumer has the Cobb-Douglas utility function u(x1, x2) = x1^a * x2^b with a = 1 and b = 1. Her income is m = 120 and prices are p1 = 4 and p2 = 6. Starting from the MRS, derive her optimal quantity of good 1, and say why you can be sure she buys some of both goods.",
+  "given_values": {
+    "a": 1.0,
+    "b": 1.0,
+    "m": 120.0,
+    "p1": 4.0,
+    "p2": 6.0
+  },
+  "target_unknown": "x1",
+  "reference_solution": [
+    {
+      "id": "mrs_cobb_douglas",
+      "step": 1,
+      "content": {
+        "label": "Cobb-Douglas MRS",
+        "symbolic": "MRS = a*x2/(b*x1)",
+        "variables": [
+          "MRS",
+          "a",
+          "b",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mrs_cobb_douglas",
+      "entry_type": "equation"
+    },
+    {
+      "id": "tangency",
+      "step": 2,
+      "content": {
+        "label": "Tangency condition",
+        "symbolic": "MRS = p1/p2",
+        "variables": [
+          "MRS",
+          "p1",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "mrs_cobb_douglas"
+      ],
+      "entity_key": "eq.tangency",
+      "entry_type": "equation"
+    },
+    {
+      "id": "budget_line",
+      "step": 3,
+      "content": {
+        "label": "Budget line",
+        "symbolic": "p1*x1 + p2*x2 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "p2",
+          "x2",
+          "m"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.budget_line",
+      "entry_type": "equation"
+    },
+    {
+      "id": "always_interior",
+      "step": 4,
+      "content": {
+        "label": "Cobb-Douglas optima are always interior",
+        "applies_when": "with Cobb-Douglas preferences the marginal rate of substitution is infinite when there is none of good one and zero when there is none of good two, so the consumer always buys some of both goods and the tangency condition applies"
+      },
+      "depends_on": [
+        "mrs_cobb_douglas"
+      ],
+      "entity_key": "cond.always_interior",
+      "entry_type": "condition"
+    },
+    {
+      "id": "demand_answer",
+      "step": 5,
+      "content": {
+        "label": "Final answer for the demand for good 1",
+        "symbolic": "x1 = 15"
+      },
+      "depends_on": [
+        "tangency",
+        "budget_line"
+      ],
+      "entity_key": "eq.demand_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "set_tangency",
+      "step": 6,
+      "content": {
+        "label": "Set the MRS equal to the price ratio",
+        "order": 1,
+        "action": "set a*x2/(b*x1) = p1/p2, i.e. x2/x1 = 4/6, which gives x2 = (2/3)*x1",
+        "purpose": "tangency gives good 2 in terms of good 1",
+        "uses_equations": [
+          "mrs_cobb_douglas",
+          "tangency"
+        ]
+      },
+      "depends_on": [
+        "tangency",
+        "always_interior"
+      ],
+      "entity_key": "proc.set_tangency",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "substitute_into_budget",
+      "step": 7,
+      "content": {
+        "label": "Substitute into the budget line and solve",
+        "order": 2,
+        "action": "put x2 = (2/3)*x1 into 4*x1 + 6*x2 = 120 to get 8*x1 = 120, so x1 = 15",
+        "purpose": "the budget line turns the ratio into the quantity demanded",
+        "uses_equations": [
+          "budget_line",
+          "demand_answer"
+        ]
+      },
+      "depends_on": [
+        "budget_line"
+      ],
+      "entity_key": "proc.substitute_into_budget",
+      "entry_type": "procedure_step"
+    }
+  ]
+}
