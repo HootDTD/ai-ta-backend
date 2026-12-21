@@ -9,6 +9,13 @@ Idempotent: re-running updates existing rows by (subject_slug) /
 
 Usage:
     python -m scripts.seed_apollo_concept_registry [--dry-run]
+    python -m scripts.seed_apollo_concept_registry \
+        --pack-dir /path/to/subject --course-id 123 [--dry-run]
+
+``--pack-dir`` is the safe path for private course material. It accepts one
+subject folder whose children start at ``concepts/`` and always requires an
+explicit, already-existing course. Course packs must live outside this public
+git checkout.
 
 This is a one-shot data-import tool. It IS allowed to know specific
 subject/concept slugs because it's reading them off disk; the runtime
@@ -16,6 +23,7 @@ subject/concept slugs because it's reading them off disk; the runtime
 concept_id (FK BIGINT). After running this, the on-disk files become
 deletable.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,7 +32,7 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -32,11 +40,28 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 # Make the package importable when run as `python -m scripts....`
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from apollo.persistence.learner_model_seed import validate_reference_graph  # noqa: E402
 from apollo.persistence.models import Concept, Problem  # noqa: E402
+from apollo.provisioning.problem_hash import problem_dup_hash  # noqa: E402
+from apollo.provisioning.promotion_lint import (  # noqa: E402
+    ALL_PROMOTION_GATES,
+    PromotionVerified,
+    run_promotion_lint,
+)
+from apollo.schemas.problem import Problem as ProblemSchema  # noqa: E402
 from database.models import Course  # noqa: E402
 
 _LOG = logging.getLogger(__name__)
 _REGISTRY_ROOT = Path(__file__).resolve().parents[1] / "apollo" / "subjects"
+_CHECKOUT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class SeedInputError(RuntimeError):
+    """The requested external pack or target course is unsafe or invalid."""
+
+
+class PackValidationError(SeedInputError):
+    """One or more external-pack problems failed pre-write validation."""
 
 
 def _read_json(path: Path) -> Any:
@@ -82,22 +107,25 @@ async def _upsert_concept(
         )
         session.add(row)
 
-    row.display_name = _human_name(slug)
+    row.display_name = _human_name(slug)  # type: ignore[assignment]
     symbol_payload = dict(payloads["canonical_symbols"] or {})
-    row.canonical_symbols = list(symbol_payload.pop("symbols", []))
-    row.symbol_metadata = symbol_payload
+    row.canonical_symbols = list(symbol_payload.pop("symbols", []))  # type: ignore[assignment]
+    row.symbol_metadata = symbol_payload  # type: ignore[assignment]
     row.normalization_map = payloads["normalization_map"]
     row.parser_prompt_template = payloads["parser_prompt_template"]
     row.solver_config = payloads["solver_hints"]
     forbidden = payloads["forbidden_named_laws"] or {}
-    row.forbidden_named_laws = (
-        [str(item) for values in forbidden.values() for item in values]
-        if isinstance(forbidden, dict)
-        else list(forbidden)
+    row.forbidden_named_laws = cast(  # type: ignore[assignment]
+        Any,
+        (
+            [str(item) for values in forbidden.values() for item in values]
+            if isinstance(forbidden, dict)
+            else list(forbidden)
+        ),
     )
 
     await session.flush()
-    return row.id
+    return cast(int, row.id)
 
 
 async def _upsert_problem(
@@ -161,13 +189,121 @@ def _scan_registry() -> list[tuple[str, str, dict[str, Any], list[dict[str, Any]
             if problems_dir.is_dir():
                 for p in sorted(problems_dir.glob("problem_*.json")):
                     payload = json.loads(p.read_text(encoding="utf-8"))
-                    problems.append({
-                        "code": payload.get("id") or p.stem,
-                        "difficulty": payload.get("difficulty", "intro"),
-                        "payload": payload,
-                    })
+                    problems.append(
+                        {
+                            "code": payload.get("id") or p.stem,
+                            "difficulty": payload.get("difficulty", "intro"),
+                            "payload": payload,
+                        }
+                    )
             out.append((subject_dir.name, concept_dir.name, payloads, problems))
     return out
+
+
+def _external_pack_dir(path: str | Path) -> Path:
+    """Resolve and safety-check an external subject-pack directory."""
+    pack_dir = Path(path).expanduser().resolve()
+    if pack_dir.is_relative_to(_CHECKOUT_ROOT):
+        raise SeedInputError(
+            f"--pack-dir resolves inside this public git checkout ({pack_dir}); "
+            "course content must stay outside the repository"
+        )
+    if not pack_dir.is_dir():
+        raise SeedInputError(f"--pack-dir is not a directory: {pack_dir}")
+    if not (pack_dir / "concepts").is_dir():
+        raise SeedInputError(f"--pack-dir must contain a concepts/ directory: {pack_dir}")
+    return pack_dir
+
+
+def _scan_pack(
+    pack_dir: Path, subject_slug: str
+) -> list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]]:
+    """Read one already-resolved subject pack using the registry disk schema."""
+    discovered: list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]] = []
+    for concept_dir in sorted((pack_dir / "concepts").iterdir()):
+        if not concept_dir.is_dir() or concept_dir.name.startswith("."):
+            continue
+        payloads = {
+            "canonical_symbols": _read_json(concept_dir / "canonical_symbols.json"),
+            "normalization_map": _read_json(concept_dir / "normalization_map.json"),
+            "parser_prompt_template": _read_text(concept_dir / "parser_prompt_template.md"),
+            "solver_hints": _read_json(concept_dir / "solver_hints.json"),
+            "forbidden_named_laws": _read_json(concept_dir / "forbidden_named_laws.json"),
+            "concept_dag": _read_json(concept_dir / "concept_dag.json"),
+        }
+        problems: list[dict[str, Any]] = []
+        problems_dir = concept_dir / "problems"
+        if problems_dir.is_dir():
+            for problem_path in sorted(problems_dir.glob("problem_*.json")):
+                try:
+                    payload = json.loads(problem_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as exc:
+                    payload = {"__load_error__": str(exc)}
+                problems.append(
+                    {
+                        "code": payload.get("id") or problem_path.stem,
+                        "difficulty": payload.get("difficulty", "intro"),
+                        "payload": payload,
+                        "path": problem_path,
+                    }
+                )
+        discovered.append((subject_slug, concept_dir.name, payloads, problems))
+    if not discovered:
+        raise SeedInputError(f"no concept directories found under {pack_dir / 'concepts'}")
+    return discovered
+
+
+def _validate_pack(
+    discovered: list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]],
+) -> dict[str, int]:
+    """Validate every problem with the production schema and promotion lint.
+
+    The existing lint API is pure: none of its nine gates requires a database or
+    LLM, so no gate is skipped. Failures are accumulated before being raised.
+    """
+    failures: list[str] = []
+    hashes: set[str] = set()
+    problem_count = 0
+    for _, concept_slug, payloads, problems in discovered:
+        symbols_payload = payloads["canonical_symbols"]
+        symbols = (
+            set(symbols_payload.get("symbols", [])) if isinstance(symbols_payload, dict) else set()
+        )
+        normalization = payloads["normalization_map"]
+        if not isinstance(normalization, dict):
+            normalization = {}
+        for problem in problems:
+            problem_count += 1
+            label = str(problem.get("path", f"{concept_slug}/{problem['code']}"))
+            graph = problem["payload"]
+            if "__load_error__" in graph:
+                failures.append(f"{label}: JSON: {graph['__load_error__']}")
+                continue
+            try:
+                parsed = ProblemSchema.model_validate(graph)
+            except Exception as exc:  # noqa: BLE001 - aggregate all schema failures
+                failures.append(f"{label}: production Problem schema: {exc}")
+                continue
+            reference = validate_reference_graph(graph)
+            if not reference.ok:
+                failures.append(f"{label}: reference graph: {'; '.join(reference.errors)}")
+            result = run_promotion_lint(
+                graph,
+                canonical_symbols=symbols,
+                normalization_map=normalization,
+                existing_problem_hashes=hashes,
+                active_gates=ALL_PROMOTION_GATES,
+            )
+            if not result.ok:
+                failures.append(f"{label}: {result.diagnostic}")
+            elif not isinstance(result, PromotionVerified):
+                failures.append(f"{label}: gate 9 did not run to a verified result")
+            hashes.add(problem_dup_hash(parsed))
+    if failures:
+        lines = [f"external pack validation failed ({len(failures)} failure(s)); wrote nothing:"]
+        lines.extend(f"- {failure}" for failure in failures)
+        raise PackValidationError("\n".join(lines))
+    return {"problems": problem_count, "gates_run": len(ALL_PROMOTION_GATES), "gates_skipped": 0}
 
 
 async def seed(database_url: str, *, dry_run: bool = False) -> dict[str, int]:
@@ -221,12 +357,120 @@ async def seed(database_url: str, *, dry_run: bool = False) -> dict[str, int]:
     return stats
 
 
+async def seed_external_pack(
+    database_url: str,
+    *,
+    pack_dir: str | Path,
+    course_id: int,
+    subject_slug: str | None = None,
+    expect_course_slug: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Validate and seed one external subject pack into one explicit course."""
+    resolved_pack = _external_pack_dir(pack_dir)
+    resolved_subject = subject_slug or resolved_pack.name
+    discovered = _scan_pack(resolved_pack, resolved_subject)
+    validation = _validate_pack(discovered)
+    _LOG.info(
+        "pack_validation_ok problems=%s gates_run=%s gates_skipped=%s",
+        validation["problems"],
+        validation["gates_run"],
+        validation["gates_skipped"],
+    )
+
+    engine_options = (
+        {"execution_options": {"schema_translate_map": {"app": None, "internal": None}}}
+        if database_url.startswith("sqlite")
+        else {}
+    )
+    engine = create_async_engine(database_url, **engine_options)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+    stats = {
+        "subjects": 1,
+        "concepts": len(discovered),
+        "problems": sum(len(problems) for *_, problems in discovered),
+    }
+    try:
+        async with Session() as session:
+            course = (
+                await session.execute(select(Course).where(Course.id == course_id))
+            ).scalar_one_or_none()
+            if course is None:
+                raise SeedInputError(
+                    f"course id {course_id} does not exist; this seeder never creates a course"
+                )
+            if expect_course_slug is not None and course.slug != expect_course_slug:
+                raise SeedInputError(
+                    f"course id {course_id} has slug {course.slug!r}, "
+                    f"expected {expect_course_slug!r}; wrote nothing"
+                )
+            _LOG.info(
+                "seed_target course_id=%s course_name=%r course_slug=%s",
+                course.id,
+                course.name,
+                course.slug,
+            )
+            _LOG.info(
+                "seed_plan pack_dir=%s subject_slug=%s concepts=%s problems=%s dry_run=%s",
+                resolved_pack,
+                resolved_subject,
+                len(discovered),
+                validation["problems"],
+                dry_run,
+            )
+            if dry_run:
+                await session.rollback()
+                _LOG.info("seed_dry_run", extra={"stats": stats})
+                return stats
+            for found_subject, concept_slug, payloads, problems in discovered:
+                concept_id = await _upsert_concept(
+                    session,
+                    course_id=course_id,
+                    subject_slug=found_subject,
+                    slug=concept_slug,
+                    payloads=payloads,
+                )
+                for problem in problems:
+                    await _upsert_problem(
+                        session,
+                        concept_id=concept_id,
+                        course_id=course_id,
+                        problem_code=problem["code"],
+                        difficulty=problem["difficulty"],
+                        payload=problem["payload"],
+                    )
+            await session.commit()
+            _LOG.info("seed_committed", extra={"stats": stats})
+    finally:
+        await engine.dispose()
+    return stats
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database-url", default=None,
-                        help="async PostgreSQL URL (defaults to env DATABASE_URL)")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="walk + parse but rollback transaction")
+    parser.add_argument(
+        "--database-url", default=None, help="async PostgreSQL URL (defaults to env DATABASE_URL)"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="walk + parse but rollback transaction"
+    )
+    parser.add_argument(
+        "--pack-dir", default=None, help="external subject folder containing concepts/"
+    )
+    parser.add_argument(
+        "--course-id",
+        type=int,
+        default=None,
+        help="existing target course id (required with --pack-dir)",
+    )
+    parser.add_argument(
+        "--subject-slug",
+        default=None,
+        help="external subject slug (default: --pack-dir folder name)",
+    )
+    parser.add_argument(
+        "--expect-course-slug", default=None, help="abort unless --course-id has this slug"
+    )
     parser.add_argument("--verbose", "-v", action="store_true")
     args = parser.parse_args(argv)
 
@@ -236,12 +480,40 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     import os
+
     db_url = args.database_url or os.environ.get("DATABASE_URL")
     if not db_url:
         print("ERROR: pass --database-url or set DATABASE_URL", file=sys.stderr)
         return 2
 
-    stats = asyncio.run(seed(db_url, dry_run=args.dry_run))
+    if args.pack_dir is not None and args.course_id is None:
+        print("ERROR: --pack-dir requires --course-id", file=sys.stderr)
+        return 2
+    if args.pack_dir is None and any(
+        value is not None for value in (args.course_id, args.subject_slug, args.expect_course_slug)
+    ):
+        print(
+            "ERROR: --course-id, --subject-slug and --expect-course-slug require --pack-dir",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        if args.pack_dir is None:
+            stats = asyncio.run(seed(db_url, dry_run=args.dry_run))
+        else:
+            stats = asyncio.run(
+                seed_external_pack(
+                    db_url,
+                    pack_dir=args.pack_dir,
+                    course_id=args.course_id,
+                    subject_slug=args.subject_slug,
+                    expect_course_slug=args.expect_course_slug,
+                    dry_run=args.dry_run,
+                )
+            )
+    except SeedInputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     print(f"seeded: {stats}")
     return 0
 

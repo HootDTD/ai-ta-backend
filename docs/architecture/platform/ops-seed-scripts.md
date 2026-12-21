@@ -25,17 +25,22 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 ## Interface
 
-- **`seed_apollo_concept_registry.py`** — walks
-  `apollo/subjects/<subject>/concepts/…` and upserts `app.concepts` +
-  `app.problems` (keyed by `subject_slug` / `(subject_id, concept_slug)` /
-  `(concept_id, problem_code)`). **The prerequisite** for the others; after it
-  runs the on-disk files become deletable.
+- **`seed_apollo_concept_registry.py`** — its bare invocation retains the
+  legacy in-repository registry walk. For real course material, `--pack-dir`
+  reads one external subject folder (`concepts/<concept>/…`) and requires an
+  explicit existing `--course-id`; it never creates a course. The optional
+  `--expect-course-slug` guard prevents targeting a mistaken id. Every external
+  problem passes the production Problem schema, reference-graph validation and
+  all promotion gates before a write can begin. Failures are aggregated, and
+  `--dry-run` validates and prints the plan without upserting. This is **the
+  prerequisite** for the other Apollo seeders.
 - **`seed_apollo_learner_model.py`** — layers Layer-1 rows on top: writes
   `apollo_kg_entities` (concept/variable/reference-derived
   equations/conditions/simplifications/procedures, deduped by `canonical_key`) +
   `apollo_entity_prereqs`, and annotates each problem's `reference_solution` with
   `entity_key` + `declared_paths`. `--subject-slug`/`--concept-slug` select the
-  scope; `--write-disk` optionally writes back to the source JSON.
+  scope; `--pack-dir` (requires `--search-space-id`) reads the same external subject folder and `--write-disk`
+  optionally writes annotations back to that source JSON.
 - **`seed_canon_projection.py`** — WU-3C1 `:Canon` rebuild CLI: reads Layer-1
   `apollo_kg_entities` and idempotently `MERGE`s `:Canon` Neo4j nodes via
   `apollo.knowledge_graph.canon_projection.project_canon`.
@@ -74,10 +79,20 @@ what the prior wrote. Postgres targets are `app.concepts`/`app.problems`/
 `apollo_kg_entities`/`apollo_entity_prereqs`; the canon seeder additionally
 writes Neo4j `:Canon` nodes.
 
+Course content—including problems, concept graphs, textbook text and fetched
+pages—belongs outside this public repository. A conventional local checkout
+may use ignored `course-packs/` and `textbook-cache/` directories, but the
+external pack seeder intentionally refuses any path that resolves inside the
+git checkout; point it at storage beside the checkout instead.
+
 ## Invariants & gotchas
 
 - **All six are idempotent** — re-running updates existing rows / re-MERGEs the
   same nodes with no duplicates.
+- An external registry seed is course-explicit and fail-closed: the course id,
+  name and slug are logged before writes, an unknown id is rejected, and pack
+  validation uses no database- or LLM-dependent gate (there are no skipped
+  promotion gates in the current API).
 - **DB-13: `misc.*` misconception entities are NEVER seeded** by the
   learner-model seeder (the app-schema kind CHECK has no `misconception` kind).
 - The canon projection is **always course-scoped** — with neither `--concept-id`

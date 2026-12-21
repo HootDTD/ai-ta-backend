@@ -10,13 +10,12 @@ related:
   - apollo/conversation/curriculum/db
   - apollo/conversation/parser/parser-llm
   - apollo/persistence/models
-last_verified: 2026-07-25
+last_verified: 2026-12-21
 stub: false
 ---
 
-`apollo/subjects/__init__.py` is the filesystem-backed subject+concept registry —
-the **authoring source of truth**. The three subject `__init__.py` files are
-package-marker glue that ride here.
+`apollo/subjects/__init__.py` defines the filesystem-backed subject+concept pack
+shape. The subject `__init__.py` files are package-marker glue that ride here.
 
 ## Interface
 
@@ -33,6 +32,11 @@ package-marker glue that ride here.
 `forbidden_named_laws.json` (optional), and `problems/` — into a `ConceptDefinition`.
 `_concept_dir` builds the path off `_SUBJECTS_ROOT` (the package dir).
 
+Private course authoring packs use the same `concepts/<concept>/…` schema but
+live outside the public repository. `scripts/seed_apollo_concept_registry.py
+--pack-dir` is their validated FS→DB bridge; the learner-model seeder accepts
+the same external folder for its follow-on projection.
+
 ## Invariants & gotchas
 
 - **AUTHORING-ONLY at runtime.** The live selection/loader path is
@@ -48,6 +52,10 @@ package-marker glue that ride here.
   described HERE. This doc is the single authority for the on-disk concept-pack
   schema; the database/domain docs and the seed script cross-link here rather than
   redefining it.
+- **No course content in the public repository.** Problems, node graphs,
+  textbook text, fetched pages and other course-specific authoring data belong
+  in external packs. Only generic schemas, loaders, seeders and synthetic test
+  fixtures belong here.
 - `ForbiddenNamedLaws.all_terms()` unions four lowercased lists (named laws,
   concepts, domains, units) — consumed by the now-vestigial output-filter pre-filter.
 

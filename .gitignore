@@ -50,6 +50,10 @@ RUNBOOK.md
 # (campaign/infra/prewarm_nli.py) — large binary checkpoint files, never git.
 .hf-cache/
 
+# Private course content and fetched textbook source stay outside this public repo.
+/course-packs/
+/textbook-cache/
+
 # Stray build/debug residue (2026-07-16 cleanup)
 =*
 *.stackdump
