@@ -8,7 +8,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/conversation/handlers/done
   - apollo/conversation/session-init
-last_verified: 2026-08-04
+last_verified: 2026-12-21
 stub: false
 ---
 
@@ -106,7 +106,13 @@ only persistence, written by the caller):
 5. `_structured_citations` (a private copy of `server.py`'s
    `_structured_citations_from_bundle`, via `citations.formatter`) — kept
    local rather than imported from `server.py`, which this module must not
-   route through (brief: no `/ask`, no `ai/router` wiring).
+   route through (brief: no `/ask`, no `ai/router` wiring). The copy must stay
+   identical to the server's: same namespaced store key (`upload:<id>` /
+   `doc:<id>`, so a web document and an upload with one number never share
+   metadata) and the same `source_url` / `section_locator` / `document_id`
+   metadata, which is what turns a page-less web-textbook citation
+   (`[Label, §8.2]`) into a chip that opens the section. A unit test compares the
+   two builders' output on one bundle.
 
 Every synchronous LLM call in this compose (`check_question_relevance` step 1,
 `extract_and_filter_keywords` step 2, `parse_question` and `solve_with_bundle`

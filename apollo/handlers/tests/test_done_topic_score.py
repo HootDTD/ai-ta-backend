@@ -284,7 +284,15 @@ async def test_remediation_flag_on_adds_review_with_mocked_retrieval(monkeypatch
 
     assert "review" not in out["feedback"]["topic_feedback"][0]
     assert out["feedback"]["topic_feedback"][1]["review"] == [
-        {"doc_id": 55, "label": "[Textbook, p. 18]", "page": 18, "upload_id": None}
+        {
+            "doc_id": 55,
+            "label": "[Textbook, p. 18]",
+            "page": 18,
+            "upload_id": None,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
     ]
     retrieve.assert_awaited_once()
 
@@ -310,7 +318,15 @@ async def test_remediation_matching_concept_adds_review(monkeypatch):
     )
 
     assert out["feedback"]["topic_feedback"][1]["review"] == [
-        {"doc_id": 55, "label": "[Textbook, p. 18]", "page": 18, "upload_id": None}
+        {
+            "doc_id": 55,
+            "label": "[Textbook, p. 18]",
+            "page": 18,
+            "upload_id": None,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
     ]
     retrieve.assert_awaited_once()
 

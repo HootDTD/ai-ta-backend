@@ -14,7 +14,7 @@ from apollo.overseer.topic_score import (
     TopicCredit,
     TopicScoreResult,
 )
-from citations.formatter import DOC_TYPE_LABELS
+from citations.formatter import DOC_TYPE_LABELS, clean_locator, safe_source_url
 from config.contracts import BundleSnippet
 from config.settings import get_citation_label
 from retrieval import retrieve_for_question
@@ -22,6 +22,9 @@ from retrieval import retrieve_for_question
 MAX_WEAK_TOPICS = 3
 POINTERS_PER_TOPIC = 3
 REMEDIATION_TOKEN_BUDGET = 800
+# Passages the section view marks for one web-section pointer (same cap as a
+# structured answer citation).
+CHUNK_IDS_PER_POINTER = 3
 
 _SOLUTION_DOC_KINDS = frozenset(
     {
@@ -82,6 +85,17 @@ def _is_solution_bearing(snippet: BundleSnippet | dict[str, Any]) -> bool:
     )
 
 
+def _positive_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        # Through str, like the citation formatter: 7.9 is not document 7.
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
 def _pointer(snippet: BundleSnippet | dict[str, Any]) -> dict[str, Any]:
     item = _as_mapping(snippet)
     raw_metadata = item.get("metadata")
@@ -112,25 +126,69 @@ def _pointer(snippet: BundleSnippet | dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         upload_id = None
 
-    return {"doc_id": doc_id, "label": label, "page": page, "upload_id": upload_id}
+    # A web-textbook section has no page and no stored PDF, so neither `page`
+    # nor `upload_id` can open it. Its pointer carries the section's own link,
+    # its printed number and the cited passage: what the UI needs to open the
+    # stored section (GET /materials/section). Set only when the document id is
+    # the real one — the section view is keyed on it, and the chunk-id fallback
+    # above would open the wrong document.
+    source_url = safe_source_url(metadata.get("source_url"))
+    web_document_id = _positive_int(metadata.get("document_id")) if source_url else None
+    if web_document_id is None:
+        return {
+            "doc_id": doc_id,
+            "label": label,
+            "page": page,
+            "upload_id": upload_id,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
+    chunk_id = _positive_int(item.get("id"))
+    return {
+        "doc_id": web_document_id,
+        "label": label,
+        "page": page,
+        "upload_id": upload_id,
+        "source_url": source_url,
+        "section": clean_locator(metadata.get("section_locator")),
+        "chunk_ids": [chunk_id] if chunk_id is not None else [],
+    }
 
 
 def _citation_pointers(
     snippets: Sequence[BundleSnippet | dict[str, Any]],
 ) -> list[dict[str, Any]]:
     pointers: list[dict[str, Any]] = []
-    seen: set[tuple[Any, str, int | None]] = set()
+    seen: dict[tuple[Any, str, int | None], dict[str, Any]] = {}
     for snippet in snippets:
-        if _is_solution_bearing(snippet):
-            continue
-        pointer = _pointer(snippet)
+        try:
+            if _is_solution_bearing(snippet):
+                continue
+            pointer = _pointer(snippet)
+        except (TypeError, ValueError):
+            if len(pointers) == POINTERS_PER_TOPIC:
+                # Past the cap a snippet can only add a passage to a pointer
+                # already kept; a malformed one adds nothing. Before the cap
+                # it still fails the pass, as it always has.
+                continue
+            raise
         key = (pointer["doc_id"], pointer["label"], pointer["page"])
-        if key in seen:
+        kept = seen.get(key)
+        if kept is not None:
+            # Another passage of a web section already pointed at: one chip,
+            # with this passage marked too.
+            for chunk_id in pointer["chunk_ids"]:
+                if (
+                    chunk_id not in kept["chunk_ids"]
+                    and len(kept["chunk_ids"]) < CHUNK_IDS_PER_POINTER
+                ):
+                    kept["chunk_ids"].append(chunk_id)
             continue
-        seen.add(key)
-        pointers.append(pointer)
         if len(pointers) == POINTERS_PER_TOPIC:
-            break
+            continue
+        seen[key] = pointer
+        pointers.append(pointer)
     return pointers
 
 
