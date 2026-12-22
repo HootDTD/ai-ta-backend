@@ -1,0 +1,144 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_formula",
+      "tangency",
+      "budget_line",
+      "tangency_requirements",
+      "optimum_answer",
+      "set_tangency",
+      "substitute_into_budget"
+    ]
+  ],
+  "id": "tangency_product_utility_optimum",
+  "concept_id": "tangency_condition",
+  "difficulty": "intro",
+  "problem_text": "A consumer has utility u(x1, x2) = x1*x2, income m = 40, and faces prices p1 = 2 and p2 = 1. Use the tangency condition together with the budget line to find how much of good 1 she buys at her optimal bundle, and say why her optimum is an interior bundle and not a corner.",
+  "given_values": {
+    "m": 40.0,
+    "p1": 2.0,
+    "p2": 1.0
+  },
+  "target_unknown": "x1",
+  "reference_solution": [
+    {
+      "id": "mrs_formula",
+      "step": 1,
+      "content": {
+        "label": "MRS for u = x1*x2",
+        "symbolic": "MRS = x2/x1",
+        "variables": [
+          "MRS",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mrs_formula",
+      "entry_type": "equation"
+    },
+    {
+      "id": "tangency",
+      "step": 2,
+      "content": {
+        "label": "Tangency condition",
+        "symbolic": "MRS = p1/p2",
+        "variables": [
+          "MRS",
+          "p1",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "eq.tangency",
+      "entry_type": "equation"
+    },
+    {
+      "id": "budget_line",
+      "step": 3,
+      "content": {
+        "label": "Budget line",
+        "symbolic": "p1*x1 + p2*x2 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "p2",
+          "x2",
+          "m"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.budget_line",
+      "entry_type": "equation"
+    },
+    {
+      "id": "tangency_requirements",
+      "step": 4,
+      "content": {
+        "label": "When the tangency condition characterizes the optimum",
+        "applies_when": "the marginal rate of substitution is very large when the consumer has almost none of good one, falls toward zero as good two runs out, and declines smoothly in between, so the optimum is an interior bundle rather than a corner"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "cond.tangency_requirements",
+      "entry_type": "condition"
+    },
+    {
+      "id": "optimum_answer",
+      "step": 5,
+      "content": {
+        "label": "Final answer for good 1 at the optimum",
+        "symbolic": "x1 = 10"
+      },
+      "depends_on": [
+        "tangency",
+        "budget_line"
+      ],
+      "entity_key": "eq.optimum_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "set_tangency",
+      "step": 6,
+      "content": {
+        "label": "Set the MRS equal to the price ratio",
+        "order": 1,
+        "action": "set x2/x1 = p1/p2 = 2, which gives x2 = 2*x1",
+        "purpose": "tangency fixes the ratio in which the two goods are bought",
+        "uses_equations": [
+          "mrs_formula",
+          "tangency"
+        ]
+      },
+      "depends_on": [
+        "tangency",
+        "tangency_requirements"
+      ],
+      "entity_key": "proc.set_tangency",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "substitute_into_budget",
+      "step": 7,
+      "content": {
+        "label": "Substitute into the budget line and solve",
+        "order": 2,
+        "action": "put x2 = 2*x1 into 2*x1 + x2 = 40 to get 4*x1 = 40, so x1 = 10 (and x2 = 20)",
+        "purpose": "the optimal bundle must satisfy the tangency condition and exhaust income",
+        "uses_equations": [
+          "budget_line",
+          "optimum_answer"
+        ]
+      },
+      "depends_on": [
+        "budget_line"
+      ],
+      "entity_key": "proc.substitute_into_budget",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

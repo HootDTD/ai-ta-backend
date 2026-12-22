@@ -247,7 +247,9 @@ def _structured_citations(bundle: Any, used_markers: list[str]) -> list[dict[str
 
     Mirrors server.py's `_structured_citations_from_bundle` (same shape:
     doc_type/file/page/bbox/ocr_conf/ocr_provider/teacher_upload_id/week/
-    page_asset/raw_latex/verified/label) without importing server.py.
+    page_asset/raw_latex/verified/label, plus source_url/section/doc_id/
+    chunk_ids for a web-textbook section) without importing server.py. The two
+    must stay identical — `test_reference_answer.py` compares their output.
     """
     from citations.formatter import format_citations
 
@@ -268,13 +270,15 @@ def _structured_citations(bundle: Any, used_markers: list[str]) -> list[dict[str
         sn_id = getattr(sn, "id", None)
         sn_meta = getattr(sn, "metadata", None) or {}
         sn_type = sn_meta.get("material_kind") or sn_meta.get("kind") or "other"
-        store_key = str(
-            sn_meta.get("teacher_upload_id")
-            or sn_meta.get("document_id")
-            or getattr(sn, "doc_title", None)
-            or sn_id
-            or sn_type
-        )
+        # Upload ids and document ids are separate number spaces: a bare
+        # number as the key would let web document 412 and upload 412 share
+        # one metadata entry and swap viewers.
+        if sn_meta.get("teacher_upload_id"):
+            store_key = f"upload:{sn_meta['teacher_upload_id']}"
+        elif sn_meta.get("document_id"):
+            store_key = f"doc:{sn_meta['document_id']}"
+        else:
+            store_key = str(getattr(sn, "doc_title", None) or sn_id or sn_type)
         entries.append({"id": sn_id, "snippet": sn})
         if sn_id is not None:
             id_to_row[sn_id] = {
@@ -293,6 +297,11 @@ def _structured_citations(bundle: Any, used_markers: list[str]) -> list[dict[str
                 "teacher_upload_id": sn_meta.get("teacher_upload_id"),
                 "page_asset": sn_meta.get("page_asset"),
                 "raw_latex": sn_meta.get("raw_latex"),
+                # A web-textbook section has no page: these three are what the
+                # student UI needs to open the section instead of a PDF page.
+                "source_url": sn_meta.get("source_url"),
+                "section_locator": sn_meta.get("section_locator"),
+                "document_id": sn_meta.get("document_id"),
             }
 
     _, structured = format_citations(entries, id_to_row, store_meta)

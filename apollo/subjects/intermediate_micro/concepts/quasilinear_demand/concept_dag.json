@@ -1,0 +1,70 @@
+{
+  "topic_cluster": "quasilinear_demand",
+  "nodes": [
+    {
+      "id": "quasilinear_utility",
+      "label": "Quasilinear utility v(x1) + x2",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "quasilinear_demand"
+    },
+    {
+      "id": "willingness_to_pay",
+      "label": "MRS as marginal willingness to pay",
+      "prerequisites": [
+        "quasilinear_utility"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "quasilinear_demand"
+    },
+    {
+      "id": "interior_solution",
+      "label": "Interior solution from MRS = p1",
+      "prerequisites": [
+        "willingness_to_pay"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "quasilinear_demand"
+    },
+    {
+      "id": "affordability_check",
+      "label": "Check whether the interior solution is affordable",
+      "prerequisites": [
+        "interior_solution"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "quasilinear_demand"
+    },
+    {
+      "id": "corner_solution",
+      "label": "Corner solution when income is too low",
+      "prerequisites": [
+        "affordability_check"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "quasilinear_demand"
+    }
+  ],
+  "edges": [
+    {
+      "type": "requires",
+      "from": "willingness_to_pay",
+      "to": "quasilinear_utility"
+    },
+    {
+      "type": "requires",
+      "from": "interior_solution",
+      "to": "willingness_to_pay"
+    },
+    {
+      "type": "requires",
+      "from": "affordability_check",
+      "to": "interior_solution"
+    },
+    {
+      "type": "requires",
+      "from": "corner_solution",
+      "to": "affordability_check"
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "lagrange_solution_meaning",
+      "interior_not_affordable",
+      "willingness_still_exceeds_price",
+      "spend_all_on_good_one",
+      "demand_answer",
+      "find_tangency_candidate",
+      "check_affordability",
+      "go_to_corner"
+    ]
+  ],
+  "id": "quasilinear_corner_low_income",
+  "concept_id": "quasilinear_demand",
+  "difficulty": "hard",
+  "problem_text": "A consumer has the quasilinear utility function u(x1, x2) = a*ln(x1) + x2 with a = 60, where good 2 is dollars spent on other goods (p2 = 1). Her income is m = 45 and the price of good 1 is p1 = 3. Find how much of good 1 she buys and justify your answer. At the bundle she buys, is her marginal willingness to pay for good 1 above, below or equal to its price?",
+  "given_values": {
+    "a": 60.0,
+    "m": 45.0,
+    "p1": 3.0,
+    "p2": 1.0
+  },
+  "target_unknown": "x1",
+  "reference_solution": [
+    {
+      "id": "lagrange_solution_meaning",
+      "step": 1,
+      "content": {
+        "concept": "Lagrange (tangency) solution",
+        "meaning": "the quantity of good 1 at which the marginal willingness to pay equals the price, a/p1, which is the consumer's demand only if she can afford it"
+      },
+      "depends_on": [],
+      "entity_key": "def.lagrange_solution_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "interior_not_affordable",
+      "step": 2,
+      "content": {
+        "label": "The tangency bundle is not affordable",
+        "applies_when": "the tangency quantity is 20 units and would cost 60 dollars, more than her income of 45, so it would require a negative amount of other goods; the tangency solution is not feasible"
+      },
+      "depends_on": [
+        "lagrange_solution_meaning"
+      ],
+      "entity_key": "cond.interior_not_affordable",
+      "entry_type": "condition"
+    },
+    {
+      "id": "willingness_still_exceeds_price",
+      "step": 3,
+      "content": {
+        "label": "At the corner her willingness to pay still exceeds the price",
+        "applies_when": "even when she spends all her income on good one her marginal willingness to pay, 4 dollars, is above the price of 3, so she would like more of good one but has run out of money"
+      },
+      "depends_on": [
+        "interior_not_affordable"
+      ],
+      "entity_key": "cond.willingness_still_exceeds_price",
+      "entry_type": "condition"
+    },
+    {
+      "id": "spend_all_on_good_one",
+      "step": 4,
+      "content": {
+        "label": "All income is spent on good 1",
+        "symbolic": "p1*x1 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "m"
+        ]
+      },
+      "depends_on": [
+        "interior_not_affordable"
+      ],
+      "entity_key": "eq.spend_all_on_good_one",
+      "entry_type": "equation"
+    },
+    {
+      "id": "demand_answer",
+      "step": 5,
+      "content": {
+        "label": "Final answer for the demand for good 1",
+        "symbolic": "x1 = 15"
+      },
+      "depends_on": [
+        "spend_all_on_good_one"
+      ],
+      "entity_key": "eq.demand_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "find_tangency_candidate",
+      "step": 6,
+      "content": {
+        "label": "Find the tangency candidate",
+        "order": 1,
+        "action": "set MRS = a/x1 equal to p1: 60/x1 = 3 gives a candidate of 20 units",
+        "purpose": "the tangency solution is the first thing to try",
+        "uses_equations": []
+      },
+      "depends_on": [
+        "lagrange_solution_meaning"
+      ],
+      "entity_key": "proc.find_tangency_candidate",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "check_affordability",
+      "step": 7,
+      "content": {
+        "label": "Check whether she can afford it",
+        "order": 2,
+        "action": "20 units would cost 3*20 = 60 dollars but she only has 45, so the candidate would need x2 = m - a = -15, which is impossible",
+        "purpose": "the tangency solution is only valid when it leaves a non-negative amount of good 2",
+        "uses_equations": []
+      },
+      "depends_on": [
+        "interior_not_affordable"
+      ],
+      "entity_key": "proc.check_affordability",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "go_to_corner",
+      "step": 8,
+      "content": {
+        "label": "Spend everything on good 1",
+        "order": 3,
+        "action": "set x2 = 0 and spend all income on good 1: x1 = m/p1 = 45/3 = 15",
+        "purpose": "when income is below a the optimum is the corner on the horizontal axis",
+        "uses_equations": [
+          "spend_all_on_good_one",
+          "demand_answer"
+        ]
+      },
+      "depends_on": [
+        "willingness_still_exceeds_price"
+      ],
+      "entity_key": "proc.go_to_corner",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

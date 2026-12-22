@@ -1,0 +1,35 @@
+{
+  "constants": {},
+  "augmented_givens": {},
+  "non_trivial_keywords": [
+    "cobb-douglas",
+    "demand function",
+    "exponent",
+    "share of income",
+    "expenditure share",
+    "tangency",
+    "budget line",
+    "price",
+    "income",
+    "optimal bundle",
+    "fraction"
+  ],
+  "plan_markers": [
+    "first",
+    "then",
+    "next",
+    "after that",
+    "after this",
+    "step 1",
+    "step 2",
+    "solve for",
+    "set",
+    "substitute",
+    "plug in",
+    "plug into",
+    "differentiate",
+    "take the derivative",
+    "compare",
+    "compute"
+  ]
+}

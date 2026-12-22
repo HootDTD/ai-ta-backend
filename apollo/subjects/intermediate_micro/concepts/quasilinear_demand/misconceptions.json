@@ -1,0 +1,34 @@
+{
+  "misconceptions": [
+    {
+      "key": "misc.ignores_corner_case",
+      "display_name": "Never checks affordability",
+      "description": "Reports the tangency quantity a/p1 without checking that the consumer can pay for it. When income is below a the tangency bundle would need a negative amount of good 2, so the optimum is the corner where all income goes to good 1.",
+      "opposes": "cond.interior_not_affordable",
+      "trigger_phrases": [
+        "no need to check income",
+        "affordability never matters for the tangency quantity"
+      ]
+    },
+    {
+      "key": "misc.income_raises_good_one",
+      "display_name": "Thinks more income always buys more of good 1",
+      "description": "Believes extra income raises the demand for good 1. Once the consumer is at an interior solution the demand for good 1 does not depend on income; all extra income goes to good 2.",
+      "opposes": "cond.no_income_effect",
+      "trigger_phrases": [
+        "good 1 demand rises with income",
+        "richer so she buys more of good 1"
+      ]
+    },
+    {
+      "key": "misc.mrs_uses_good_two",
+      "display_name": "Puts good 2 into the MRS",
+      "description": "Writes an MRS that depends on x2, as with Cobb-Douglas. Utility is linear in good 2, so MU2 is 1 and the MRS depends only on x1.",
+      "opposes": "eq.mrs_quasilinear",
+      "trigger_phrases": [
+        "MRS is a x2 over x1",
+        "the MRS rises with good 2"
+      ]
+    }
+  ]
+}

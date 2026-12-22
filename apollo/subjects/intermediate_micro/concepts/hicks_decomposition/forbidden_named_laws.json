@@ -1,0 +1,22 @@
+{
+  "named_laws": [
+    "hicks decomposition",
+    "slutsky equation",
+    "substitution effect",
+    "income effect"
+  ],
+  "forbidden_concepts": [
+    "substitution effect",
+    "income effect",
+    "compensated demand",
+    "cost minimization",
+    "real income"
+  ],
+  "forbidden_domains": [
+    "microeconomics",
+    "economics",
+    "consumer theory",
+    "price theory"
+  ],
+  "forbidden_units": []
+}

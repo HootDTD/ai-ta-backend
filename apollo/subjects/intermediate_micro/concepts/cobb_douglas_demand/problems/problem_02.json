@@ -1,0 +1,188 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_cobb_douglas",
+      "tangency",
+      "budget_line",
+      "demand_good_two",
+      "constant_expenditure_shares",
+      "demand_answer",
+      "set_tangency",
+      "substitute_into_budget",
+      "evaluate_and_interpret"
+    ]
+  ],
+  "id": "cobb_douglas_demand_unequal_exponents",
+  "concept_id": "cobb_douglas_demand",
+  "difficulty": "standard",
+  "problem_text": "A consumer has the Cobb-Douglas utility function u(x1, x2) = x1^a * x2^b with a = 1 and b = 3. Her income is m = 80 and prices are p1 = 5 and p2 = 3. Use the tangency condition and the budget line to derive her demand function for good 2 in terms of a, b, m and p2. Then evaluate it to find her optimal quantity of good 2, and say what fraction of her income she spends on each good and whether those fractions would change if prices changed.",
+  "given_values": {
+    "a": 1.0,
+    "b": 3.0,
+    "m": 80.0,
+    "p1": 5.0,
+    "p2": 3.0
+  },
+  "target_unknown": "x2",
+  "reference_solution": [
+    {
+      "id": "mrs_cobb_douglas",
+      "step": 1,
+      "content": {
+        "label": "Cobb-Douglas MRS",
+        "symbolic": "MRS = a*x2/(b*x1)",
+        "variables": [
+          "MRS",
+          "a",
+          "b",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mrs_cobb_douglas",
+      "entry_type": "equation"
+    },
+    {
+      "id": "tangency",
+      "step": 2,
+      "content": {
+        "label": "Tangency condition",
+        "symbolic": "MRS = p1/p2",
+        "variables": [
+          "MRS",
+          "p1",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "mrs_cobb_douglas"
+      ],
+      "entity_key": "eq.tangency",
+      "entry_type": "equation"
+    },
+    {
+      "id": "budget_line",
+      "step": 3,
+      "content": {
+        "label": "Budget line",
+        "symbolic": "p1*x1 + p2*x2 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "p2",
+          "x2",
+          "m"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.budget_line",
+      "entry_type": "equation"
+    },
+    {
+      "id": "demand_good_two",
+      "step": 4,
+      "content": {
+        "label": "Cobb-Douglas demand function for good 2",
+        "symbolic": "x2 = b/(a + b)*m/p2",
+        "variables": [
+          "x2",
+          "a",
+          "b",
+          "m",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "tangency",
+        "budget_line"
+      ],
+      "entity_key": "eq.demand_good_two",
+      "entry_type": "equation"
+    },
+    {
+      "id": "constant_expenditure_shares",
+      "step": 5,
+      "content": {
+        "label": "Constant expenditure shares",
+        "applies_when": "the consumer spends a fixed fraction of income on each good, equal to that good's exponent divided by the sum of the exponents, whatever the prices are"
+      },
+      "depends_on": [
+        "demand_good_two"
+      ],
+      "entity_key": "cond.constant_expenditure_shares",
+      "entry_type": "condition"
+    },
+    {
+      "id": "demand_answer",
+      "step": 6,
+      "content": {
+        "label": "Final answer for the demand for good 2",
+        "symbolic": "x2 = 20"
+      },
+      "depends_on": [
+        "demand_good_two"
+      ],
+      "entity_key": "eq.demand_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "set_tangency",
+      "step": 7,
+      "content": {
+        "label": "Set the MRS equal to the price ratio",
+        "order": 1,
+        "action": "set x2/(3*x1) = 5/3, which gives x2 = 5*x1, i.e. x1 = x2/5",
+        "purpose": "tangency gives one good in terms of the other",
+        "uses_equations": [
+          "mrs_cobb_douglas",
+          "tangency"
+        ]
+      },
+      "depends_on": [
+        "tangency"
+      ],
+      "entity_key": "proc.set_tangency",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "substitute_into_budget",
+      "step": 8,
+      "content": {
+        "label": "Substitute into the budget line",
+        "order": 2,
+        "action": "put x1 = x2/5 into 5*x1 + 3*x2 = 80 to get 4*x2 = 80; in general p2*x2 = b/(a + b)*m",
+        "purpose": "the budget line turns the ratio into the demand function",
+        "uses_equations": [
+          "budget_line",
+          "demand_good_two"
+        ]
+      },
+      "depends_on": [
+        "budget_line"
+      ],
+      "entity_key": "proc.substitute_into_budget",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "evaluate_and_interpret",
+      "step": 9,
+      "content": {
+        "label": "Evaluate the demand and read off the shares",
+        "order": 3,
+        "action": "x2 = (3/4)*80/3 = 20; she spends 60 dollars, three quarters of her income, on good 2 and one quarter (20 dollars, 4 units) on good 1",
+        "purpose": "the demand function shows the fixed share of income going to each good",
+        "uses_equations": [
+          "demand_good_two",
+          "demand_answer"
+        ]
+      },
+      "depends_on": [
+        "constant_expenditure_shares"
+      ],
+      "entity_key": "proc.evaluate_and_interpret",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

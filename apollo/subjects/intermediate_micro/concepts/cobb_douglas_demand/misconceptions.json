@@ -1,0 +1,34 @@
+{
+  "misconceptions": [
+    {
+      "key": "misc.share_uses_own_exponent_only",
+      "display_name": "Uses the exponent itself as the share",
+      "description": "Spends fraction a of income on good 1 without dividing by a + b. The share is a/(a + b); the exponents are shares only when they happen to sum to one.",
+      "opposes": "cond.constant_expenditure_shares",
+      "trigger_phrases": [
+        "the share of income equals a",
+        "the exponent itself is the share of income"
+      ]
+    },
+    {
+      "key": "misc.cross_price_matters",
+      "display_name": "Thinks the other price affects demand",
+      "description": "Believes the Cobb-Douglas demand for good 1 changes when the price of good 2 changes. Each demand depends only on income and the good's own price, because the expenditure share is fixed.",
+      "opposes": "cond.own_price_only",
+      "trigger_phrases": [
+        "good 1 demand falls when p2 rises",
+        "p2 shifts her demand for good 1"
+      ]
+    },
+    {
+      "key": "misc.divides_by_wrong_price",
+      "display_name": "Divides spending by the wrong price",
+      "description": "Finds the dollars spent on a good correctly but converts them to a quantity using the other good's price.",
+      "opposes": "eq.demand_good_two",
+      "trigger_phrases": [
+        "divide the good 1 spending by the price of good 2",
+        "use the other good's price to turn spending into a quantity"
+      ]
+    }
+  ]
+}
