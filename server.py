@@ -637,13 +637,15 @@ def _structured_citations_from_bundle(
         sn_id = getattr(sn, "id", None)
         sn_meta = getattr(sn, "metadata", None) or {}
         sn_type = sn_meta.get("material_kind") or sn_meta.get("kind") or "other"
-        store_key = str(
-            sn_meta.get("teacher_upload_id")
-            or sn_meta.get("document_id")
-            or getattr(sn, "doc_title", None)
-            or sn_id
-            or sn_type
-        )
+        # Upload ids and document ids are separate number spaces: a bare
+        # number as the key would let web document 412 and upload 412 share
+        # one metadata entry and swap viewers.
+        if sn_meta.get("teacher_upload_id"):
+            store_key = f"upload:{sn_meta['teacher_upload_id']}"
+        elif sn_meta.get("document_id"):
+            store_key = f"doc:{sn_meta['document_id']}"
+        else:
+            store_key = str(getattr(sn, "doc_title", None) or sn_id or sn_type)
         entries.append({"id": sn_id, "snippet": sn})
         if sn_id is not None:
             id_to_row[sn_id] = {
@@ -662,6 +664,9 @@ def _structured_citations_from_bundle(
                 "teacher_upload_id": sn_meta.get("teacher_upload_id"),
                 "page_asset": sn_meta.get("page_asset"),
                 "raw_latex": sn_meta.get("raw_latex"),
+                "source_url": sn_meta.get("source_url"),
+                "section_locator": sn_meta.get("section_locator"),
+                "document_id": sn_meta.get("document_id"),
             }
 
     _, structured = format_citations(entries, id_to_row, store_meta)
@@ -1255,6 +1260,35 @@ def get_material_file_url(
         log.error("Signed URL mint failed for upload=%s: %s", upload.id, exc)
         raise HTTPException(status_code=502, detail="Could not create a file link")
     return {"url": url, "expires_in": 300}
+
+
+@app.get("/materials/section")
+def get_material_section(
+    request: Request,
+    doc_id: int = Query(..., gt=0, le=2_147_483_647),
+):
+    """Text of one web-sourced textbook section, for the student source view.
+
+    A web section has no PDF to sign a link for; the viewer renders its stored
+    chunks and marks the ones a citation names. 404 for anything that is not a
+    visible web document; membership of the document's course is required.
+    """
+    from knowledge.web_textbook_indexing import load_web_section_view
+
+    # Authenticate before touching the database, so an anonymous caller
+    # cannot tell a live section (401) from a missing one (404).
+    _resolve_request_auth(request)
+
+    async def _load():
+        async with get_async_session() as db_session:
+            return await load_web_section_view(db_session, document_id=doc_id)
+
+    view = run_async(_load())
+    if view is None:
+        raise HTTPException(status_code=404, detail="Section not found")
+
+    _require_course_membership(request, search_space_id=int(view["course_id"]))
+    return {key: value for key, value in view.items() if key != "course_id"}
 
 
 @app.get("/healthz")

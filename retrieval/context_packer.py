@@ -12,7 +12,7 @@ Also exposes _summarize_snippets() moved here from retriever.py (no FAISS depend
 import re
 from typing import Any, Optional
 
-from citations.formatter import DOC_TYPE_LABELS
+from citations.formatter import DOC_TYPE_LABELS, clean_locator, section_marker
 from config.contracts import BundleSnippet
 from config.settings import get_citation_label
 
@@ -79,7 +79,12 @@ def pack_context(
             else:
                 marker = f"[{marker_label}, p. {page}]"
         else:
-            marker = f"[{marker_label[:30]}]"
+            locator = clean_locator((chunk.get("metadata") or {}).get("section_locator"))
+            if doc_title and locator:
+                # Web-sourced section: "[Title, §8.2]" — no page exists.
+                marker = section_marker(doc_title, locator)
+            else:
+                marker = f"[{marker_label[:30]}]"
 
         doc_short = doc_title[:40] if doc_title else marker_label
 

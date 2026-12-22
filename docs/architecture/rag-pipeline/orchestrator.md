@@ -6,7 +6,7 @@ owns:
 related:
   - rag-pipeline/main-ai
   - rag-pipeline/prompts-parse-relevance
-last_verified: 2026-07-30
+last_verified: 2026-12-21
 stub: false
 ---
 
@@ -23,6 +23,9 @@ mistake it for the live scope filter.
 - Module-level `WIRE = os.getenv("RETRIEVAL_WIRE_LOG", ...)` — the gate that
   `main_ai.filter_general_terms` erroneously references (defined HERE, not there).
 - `_clamp_weight` helper.
+- `CITATION_PATTERN` — compiled from `citations/formatter.CITATION_MARKER_PATTERN`,
+  the same marker grammar as `main-ai.format_answer`
+  (`[Label, p. N]` or `[Label, §8.2]`); keep the two in step.
 
 ## Data flow
 

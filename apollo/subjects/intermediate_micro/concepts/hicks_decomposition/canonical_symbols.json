@@ -1,0 +1,43 @@
+{
+  "symbols": [
+    "x1A",
+    "x2A",
+    "x1B",
+    "x2B",
+    "x1C",
+    "x2C",
+    "p1",
+    "p1new",
+    "p2",
+    "m",
+    "U",
+    "SE",
+    "IE",
+    "TE",
+    "MRS",
+    "x1",
+    "x2",
+    "u"
+  ],
+  "description": {
+    "x1A": "good 1 at bundle A (initial optimum)",
+    "x2A": "good 2 at bundle A (initial optimum)",
+    "x1B": "good 1 at bundle B (Hicks decomposition bundle)",
+    "x2B": "good 2 at bundle B (Hicks decomposition bundle)",
+    "x1C": "good 1 at bundle C (final optimum)",
+    "x2C": "good 2 at bundle C (final optimum)",
+    "p1": "initial price of good 1",
+    "p1new": "price of good 1 after the price change",
+    "p2": "price of good 2",
+    "m": "income",
+    "U": "initial utility level (the indifference curve through bundle A)",
+    "SE": "substitution effect on good 1",
+    "IE": "income effect on good 1",
+    "TE": "total effect on good 1",
+    "MRS": "marginal rate of substitution (MU1/MU2)",
+    "x1": "quantity of good 1",
+    "x2": "quantity of good 2",
+    "u": "utility"
+  },
+  "subscript_convention": "subscripts are written without an underscore: x_1 is x1, p_2 is p2"
+}

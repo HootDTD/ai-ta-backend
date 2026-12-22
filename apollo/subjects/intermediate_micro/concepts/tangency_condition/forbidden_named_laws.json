@@ -1,0 +1,19 @@
+{
+  "named_laws": [
+    "tangency condition",
+    "equimarginal principle"
+  ],
+  "forbidden_concepts": [
+    "price ratio",
+    "optimal bundle",
+    "interior solution",
+    "bang for the buck"
+  ],
+  "forbidden_domains": [
+    "microeconomics",
+    "economics",
+    "consumer theory",
+    "price theory"
+  ],
+  "forbidden_units": []
+}

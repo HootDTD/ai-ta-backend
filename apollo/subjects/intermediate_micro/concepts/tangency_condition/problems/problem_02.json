@@ -1,0 +1,178 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_formula",
+      "tangency",
+      "budget_line",
+      "pull_toward_good_one",
+      "stop_at_tangency",
+      "optimum_answer",
+      "compare_at_bundle",
+      "set_tangency",
+      "substitute_into_budget"
+    ]
+  ],
+  "id": "tangency_adjust_from_bundle",
+  "concept_id": "tangency_condition",
+  "difficulty": "standard",
+  "problem_text": "A consumer has utility u(x1, x2) = x1^2 * x2, so her MRS is 2*x2/x1. Her income is m = 120 and prices are p1 = 4 and p2 = 2. She is currently buying the bundle (10, 40), which is on her budget line. Compare her MRS with the price ratio at that bundle, say which good she should buy more of and where she should stop adjusting, and find the quantity of good 2 at her optimal bundle.",
+  "given_values": {
+    "m": 120.0,
+    "p1": 4.0,
+    "p2": 2.0
+  },
+  "target_unknown": "x2",
+  "reference_solution": [
+    {
+      "id": "mrs_formula",
+      "step": 1,
+      "content": {
+        "label": "MRS for u = x1^2 * x2",
+        "symbolic": "MRS = 2*x2/x1",
+        "variables": [
+          "MRS",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mrs_formula",
+      "entry_type": "equation"
+    },
+    {
+      "id": "tangency",
+      "step": 2,
+      "content": {
+        "label": "Tangency condition",
+        "symbolic": "MRS = p1/p2",
+        "variables": [
+          "MRS",
+          "p1",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "eq.tangency",
+      "entry_type": "equation"
+    },
+    {
+      "id": "budget_line",
+      "step": 3,
+      "content": {
+        "label": "Budget line",
+        "symbolic": "p1*x1 + p2*x2 = m",
+        "variables": [
+          "p1",
+          "x1",
+          "p2",
+          "x2",
+          "m"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.budget_line",
+      "entry_type": "equation"
+    },
+    {
+      "id": "pull_toward_good_one",
+      "step": 4,
+      "content": {
+        "label": "Buy more of good 1 when she values it above the price ratio",
+        "applies_when": "at the starting bundle the marginal rate of substitution is 8 while the price ratio is 2, so she is willing to give up more of good two for a unit of good one than the market asks; she is better off moving along the budget line toward more of good one"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "cond.pull_toward_good_one",
+      "entry_type": "condition"
+    },
+    {
+      "id": "stop_at_tangency",
+      "step": 5,
+      "content": {
+        "label": "Stop where the two rates are equal",
+        "applies_when": "as she buys more of good one her marginal rate of substitution falls, and the gains from moving stop exactly where it equals the price ratio"
+      },
+      "depends_on": [
+        "tangency"
+      ],
+      "entity_key": "cond.stop_at_tangency",
+      "entry_type": "condition"
+    },
+    {
+      "id": "optimum_answer",
+      "step": 6,
+      "content": {
+        "label": "Final answer for good 2 at the optimum",
+        "symbolic": "x2 = 20"
+      },
+      "depends_on": [
+        "tangency",
+        "budget_line"
+      ],
+      "entity_key": "eq.optimum_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "compare_at_bundle",
+      "step": 7,
+      "content": {
+        "label": "Compare the MRS with the price ratio at (10, 40)",
+        "order": 1,
+        "action": "evaluate MRS = 2*40/10 = 8 and the price ratio 4/2 = 2; since 8 > 2 she should buy more of good 1 and less of good 2",
+        "purpose": "the comparison tells her which direction along the budget line raises utility",
+        "uses_equations": [
+          "mrs_formula"
+        ]
+      },
+      "depends_on": [
+        "mrs_formula",
+        "pull_toward_good_one"
+      ],
+      "entity_key": "proc.compare_at_bundle",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "set_tangency",
+      "step": 8,
+      "content": {
+        "label": "Set the MRS equal to the price ratio",
+        "order": 2,
+        "action": "set 2*x2/x1 = 2, which gives x2 = x1",
+        "purpose": "tangency fixes the ratio in which the two goods are bought",
+        "uses_equations": [
+          "mrs_formula",
+          "tangency"
+        ]
+      },
+      "depends_on": [
+        "tangency",
+        "stop_at_tangency"
+      ],
+      "entity_key": "proc.set_tangency",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "substitute_into_budget",
+      "step": 9,
+      "content": {
+        "label": "Substitute into the budget line and solve",
+        "order": 3,
+        "action": "put x1 = x2 into 4*x1 + 2*x2 = 120 to get 6*x2 = 120, so x2 = 20 (and x1 = 20)",
+        "purpose": "the optimal bundle must satisfy the tangency condition and exhaust income",
+        "uses_equations": [
+          "budget_line",
+          "optimum_answer"
+        ]
+      },
+      "depends_on": [
+        "budget_line"
+      ],
+      "entity_key": "proc.substitute_into_budget",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

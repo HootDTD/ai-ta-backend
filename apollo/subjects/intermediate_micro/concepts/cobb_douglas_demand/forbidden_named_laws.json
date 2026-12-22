@@ -1,0 +1,20 @@
+{
+  "named_laws": [
+    "cobb-douglas demand",
+    "cobb-douglas utility",
+    "tangency condition"
+  ],
+  "forbidden_concepts": [
+    "expenditure share",
+    "demand function",
+    "cobb-douglas",
+    "constant budget shares"
+  ],
+  "forbidden_domains": [
+    "microeconomics",
+    "economics",
+    "consumer theory",
+    "price theory"
+  ],
+  "forbidden_units": []
+}

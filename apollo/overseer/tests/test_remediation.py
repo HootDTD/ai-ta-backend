@@ -154,6 +154,9 @@ def test_mapping_and_pointer_edge_cases():
         "label": "[Slides]",
         "page": None,
         "upload_id": None,
+        "source_url": None,
+        "section": None,
+        "chunk_ids": [],
     }
     assert _is_solution_bearing({"id": "odd", "metadata": "not-a-mapping"}) is False
 
@@ -178,6 +181,9 @@ def test_pointer_carries_upload_id_from_chunk_metadata():
         "label": "[Notes, p. 4]",
         "page": 4,
         "upload_id": 17,
+        "source_url": None,
+        "section": None,
+        "chunk_ids": [],
     }
 
     raw["metadata"]["teacher_upload_id"] = "not-a-number"
@@ -194,11 +200,155 @@ def test_pointer_kind_fallback_deduplicates_and_caps_results(monkeypatch):
         {"id": "four", "page": 5, "citation_marker": "[Notes, p. 5]", "metadata": {}},
     ]
 
+    pdf_only = {"source_url": None, "section": None, "chunk_ids": []}
     assert _citation_pointers(snippets) == [
-        {"doc_id": "one", "label": "[Course Pack, p. 2]", "page": 2, "upload_id": None},
-        {"doc_id": "two", "label": "[Notes, p. 3]", "page": 3, "upload_id": None},
-        {"doc_id": "three", "label": "[Notes, p. 4]", "page": 4, "upload_id": None},
+        {"doc_id": "one", "label": "[Course Pack, p. 2]", "page": 2, "upload_id": None, **pdf_only},
+        {"doc_id": "two", "label": "[Notes, p. 3]", "page": 3, "upload_id": None, **pdf_only},
+        {"doc_id": "three", "label": "[Notes, p. 4]", "page": 4, "upload_id": None, **pdf_only},
     ]
+
+
+def test_an_unidentifiable_snippet_past_the_cap_does_not_abort_the_pass():
+    kept = [
+        {"id": name, "page": page, "citation_marker": f"[Notes, p. {page}]", "metadata": {}}
+        for name, page in (("one", 2), ("two", 3), ("three", 4))
+    ]
+    nameless = {"id": "", "page": 9, "citation_marker": "[Notes, p. 9]", "metadata": {}}
+
+    assert [p["doc_id"] for p in _citation_pointers([*kept, nameless])] == ["one", "two", "three"]
+    # Before the cap it still fails the pass, as it always has.
+    with pytest.raises(ValueError, match="no document identifier"):
+        _citation_pointers([*kept[:2], nameless])
+    # The same holds for something that is not a snippet at all.
+    assert len(_citation_pointers([*kept, object()])) == 3  # type: ignore[list-item]
+    with pytest.raises(TypeError, match="BundleSnippet values or dictionaries"):
+        _citation_pointers([*kept[:2], object()])  # type: ignore[list-item]
+
+
+# --------------------------------------------------------------------------- #
+# Web-textbook sections: no page, no stored PDF, marker "[Label, §8.2]"
+# --------------------------------------------------------------------------- #
+_SECTION_URL = "https://book.example/textbooks/micro/consumer/demand/cobb_douglas"
+_WEB_MARKER = "[Demand Functions for Cobb-Doug, §8.2]"
+
+
+def _web_snippet(chunk_id: int, *, document_id: int | None = 31, **metadata) -> dict:
+    """A web-section snippet as the session grounding bundle stores it."""
+    return {
+        "id": str(chunk_id),
+        "page": 0,
+        "citation_marker": _WEB_MARKER,
+        "metadata": {
+            "material_kind": "textbook",
+            "source_kind": "web",
+            "source_url": _SECTION_URL,
+            "section_locator": "8.2",
+            "document_id": document_id,
+            **metadata,
+        },
+    }
+
+
+def test_web_section_pointer_carries_the_section_link_not_a_page():
+    assert _pointer(_web_snippet(7)) == {
+        "doc_id": 31,
+        "label": _WEB_MARKER,
+        "page": None,
+        "upload_id": None,
+        "source_url": _SECTION_URL,
+        "section": "8.2",
+        "chunk_ids": [7],
+    }
+
+
+def test_web_section_pointer_from_a_packed_bundle_snippet():
+    """End to end from retrieval's own packer: the marker is the section one
+    and the page-less snippet never yields a "p. 0" pointer."""
+    from retrieval.context_packer import pack_context
+
+    chunk = {
+        "chunk_id": 7,
+        "content": "8.2 Demand Functions\n\nSpend a fixed share of income on each good.",
+        "page_number": None,
+        "section_path": "Chapter 8 > 8.2 Demand Functions",
+        "chunk_type": "body",
+        "figure_id": None,
+        "doc_title": "8.2 Demand Functions for Cobb-Douglas Utility Functions",
+        "material_kind": "textbook",
+        "week": None,
+        "source_path": "",
+        "final_score": 0.9,
+        "metadata": _web_snippet(7)["metadata"],
+    }
+    (snippet,) = pack_context([chunk], token_budget=800)
+
+    pointer = _pointer(snippet)
+
+    assert pointer["label"] == _WEB_MARKER
+    assert pointer["page"] is None
+    assert (pointer["doc_id"], pointer["source_url"], pointer["section"]) == (
+        31,
+        _SECTION_URL,
+        "8.2",
+    )
+    assert pointer["chunk_ids"] == [7]
+
+
+def test_two_passages_of_one_web_section_make_one_pointer_marking_both():
+    pointers = _citation_pointers([_web_snippet(7), _web_snippet(8), _web_snippet(7)])
+
+    assert len(pointers) == 1
+    assert pointers[0]["chunk_ids"] == [7, 8]
+
+
+def test_a_passage_past_the_pointer_cap_still_folds_into_its_kept_section():
+    pages = [
+        {"id": name, "page": page, "citation_marker": f"[Notes, p. {page}]", "metadata": {}}
+        for name, page in (("one", 2), ("two", 3))
+    ]
+    pointers = _citation_pointers(
+        [_web_snippet(7), *pages, _web_snippet(8), _web_snippet(9, document_id=44)]
+    )
+
+    assert [p["doc_id"] for p in pointers] == [31, "one", "two"]
+    assert pointers[0]["chunk_ids"] == [7, 8]
+
+
+def test_a_fractional_document_id_is_not_rounded_to_another_document():
+    pointer = _pointer(_web_snippet(7, document_id=7.9))  # type: ignore[arg-type]
+
+    assert pointer["source_url"] is None and pointer["chunk_ids"] == []
+    assert pointer["doc_id"] == 7.9  # the plain-pointer fallback, as for a missing id
+
+
+def test_web_section_pointer_marks_at_most_three_passages():
+    pointers = _citation_pointers([_web_snippet(n) for n in (7, 8, 9, 10)])
+
+    assert pointers[0]["chunk_ids"] == [7, 8, 9]
+
+
+@pytest.mark.parametrize("bad_url", ["javascript:alert(1)", "/relative/path", "", None, 42])
+def test_unsafe_source_url_never_reaches_the_pointer(bad_url):
+    pointer = _pointer(_web_snippet(7, source_url=bad_url))
+
+    assert (pointer["source_url"], pointer["section"], pointer["chunk_ids"]) == (None, None, [])
+
+
+@pytest.mark.parametrize("junk", [True, "abc", 0, -4, None])
+def test_web_pointer_ignores_a_chunk_id_that_is_not_a_positive_number(junk):
+    snippet = _web_snippet(7)
+    snippet["id"] = junk if junk is not None else "chunk-x"
+
+    assert _pointer(snippet)["chunk_ids"] == []
+
+
+def test_web_snippet_without_a_document_id_degrades_to_a_plain_pointer():
+    """The section view is keyed on the document id; the chunk-id fallback
+    must never be offered as one."""
+    pointer = _pointer(_web_snippet(7, document_id=None))
+
+    assert pointer["doc_id"] == "7"
+    assert (pointer["source_url"], pointer["section"], pointer["chunk_ids"]) == (None, None, [])
 
 
 @pytest.mark.asyncio
@@ -290,13 +440,25 @@ async def test_bundle_reuse_adds_citation_only_pointers_without_fresh_retrieval(
     assert decorated is not None
     assert "review" not in decorated["topic_feedback"][0]
     assert decorated["topic_feedback"][1]["review"] == [
-        {"doc_id": 91, "label": "[Textbook, p. 12]", "page": 12, "upload_id": None}
+        {
+            "doc_id": 91,
+            "label": "[Textbook, p. 12]",
+            "page": 12,
+            "upload_id": None,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
     ]
     assert set(decorated["topic_feedback"][1]["review"][0]) == {
         "doc_id",
         "label",
         "page",
         "upload_id",
+        # where a web section lives; still a pointer, never snippet text
+        "source_url",
+        "section",
+        "chunk_ids",
     }
     assert "review" not in feedback["topic_feedback"][1]
     retrieve.assert_not_awaited()
@@ -424,7 +586,15 @@ async def test_solution_documents_never_surface_in_review():
 
     assert decorated is not None
     assert decorated["topic_feedback"][0]["review"] == [
-        {"doc_id": "safe", "label": "[Textbook, p. 12]", "page": 12, "upload_id": None}
+        {
+            "doc_id": "safe",
+            "label": "[Textbook, p. 12]",
+            "page": 12,
+            "upload_id": None,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
     ]
 
 
@@ -460,6 +630,14 @@ async def test_remediation_preserves_the_hoot_assisted_flag(monkeypatch):
     item = decorated["topic_feedback"][0]
     assert item["hoot_assisted"] is True
     assert item["review"] == [
-        {"doc_id": 91, "label": "[Textbook, p. 12]", "page": 12, "upload_id": None}
+        {
+            "doc_id": 91,
+            "label": "[Textbook, p. 12]",
+            "page": 12,
+            "upload_id": None,
+            "source_url": None,
+            "section": None,
+            "chunk_ids": [],
+        }
     ]
     retrieve.assert_not_awaited()

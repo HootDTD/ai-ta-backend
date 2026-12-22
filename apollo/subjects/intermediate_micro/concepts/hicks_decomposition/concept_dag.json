@@ -1,0 +1,103 @@
+{
+  "topic_cluster": "hicks_decomposition",
+  "nodes": [
+    {
+      "id": "initial_optimum",
+      "label": "Bundle A: optimum at the initial prices",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "final_optimum",
+      "label": "Bundle C: optimum at the new prices",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "total_effect",
+      "label": "Total effect (A to C)",
+      "prerequisites": [
+        "initial_optimum",
+        "final_optimum"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "cost_minimization",
+      "label": "Cost minimization at the new prices for the initial utility",
+      "prerequisites": [
+        "initial_optimum"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "decomposition_bundle",
+      "label": "Bundle B: the Hicks decomposition bundle",
+      "prerequisites": [
+        "cost_minimization"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "substitution_effect",
+      "label": "Substitution effect (A to B)",
+      "prerequisites": [
+        "decomposition_bundle"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    },
+    {
+      "id": "income_effect",
+      "label": "Income effect (B to C)",
+      "prerequisites": [
+        "decomposition_bundle",
+        "final_optimum"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "hicks_decomposition"
+    }
+  ],
+  "edges": [
+    {
+      "type": "requires",
+      "from": "total_effect",
+      "to": "initial_optimum"
+    },
+    {
+      "type": "requires",
+      "from": "total_effect",
+      "to": "final_optimum"
+    },
+    {
+      "type": "requires",
+      "from": "cost_minimization",
+      "to": "initial_optimum"
+    },
+    {
+      "type": "requires",
+      "from": "decomposition_bundle",
+      "to": "cost_minimization"
+    },
+    {
+      "type": "requires",
+      "from": "substitution_effect",
+      "to": "decomposition_bundle"
+    },
+    {
+      "type": "requires",
+      "from": "income_effect",
+      "to": "decomposition_bundle"
+    },
+    {
+      "type": "requires",
+      "from": "income_effect",
+      "to": "final_optimum"
+    }
+  ]
+}

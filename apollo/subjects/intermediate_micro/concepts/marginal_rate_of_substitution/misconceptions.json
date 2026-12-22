@@ -1,0 +1,34 @@
+{
+  "misconceptions": [
+    {
+      "key": "misc.mrs_inverted",
+      "display_name": "Inverts the MRS ratio",
+      "description": "Writes the MRS as MU2/MU1 (for u = x1*x2, x1/x2 instead of x2/x1). With good 1 on the horizontal axis the MRS is MU1/MU2: the amount of good 2 the consumer would give up for one more unit of good 1.",
+      "opposes": "eq.mrs_ratio",
+      "trigger_phrases": [
+        "flip the marginal utilities in the MRS",
+        "MRS ratio upside down"
+      ]
+    },
+    {
+      "key": "misc.mrs_is_constant",
+      "display_name": "Treats the MRS as one number for the whole curve",
+      "description": "Believes a utility function has a single MRS. For most preferences the MRS depends on the bundle and changes as the consumer moves along an indifference curve.",
+      "opposes": "cond.mrs_at_bundle",
+      "trigger_phrases": [
+        "the MRS never changes",
+        "same MRS everywhere"
+      ]
+    },
+    {
+      "key": "misc.mrs_is_utility_level",
+      "display_name": "Confuses the MRS with the utility level",
+      "description": "Plugs the bundle into the utility function and reports that number as the MRS. The MRS is a ratio of marginal utilities (a rate of exchange between the goods), not a level of utility.",
+      "opposes": "def.mrs_meaning",
+      "trigger_phrases": [
+        "the bundle's utility is the MRS",
+        "the MRS is how much utility the bundle gives"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ owns:
 related:
   - platform/vendor-openai-client
   - reports/ai-use-routes
-last_verified: 2026-07-25
+last_verified: 2026-12-21
 stub: false
 ---
 
@@ -28,7 +28,7 @@ Pure logic (no DB writes — persistence lives in `ai-use-routes`).
   jsonld generation to `vendors.openai_client.generate_ai_use_markdown` and
   attaches the pack's `tool_calls` + `prompt_hashes`.
 - Redaction/PII helpers: `redact` (sk-keys, bearer tokens, api-key patterns),
-  `excerpt` (1000-char cap), `sha256_hex`/`_sha256_hex16`, `extract_file_refs`
+  `excerpt` (1000-char cap), `sha256_hex`/`_sha256_hex16`, `extract_file_refs` (markers per `citations/formatter.CITATION_MARKER_PATTERN`, so `[Title, §8.2]` counts)
   (parses `[Textbook, p. 12]`-style markers), `_summarize_tool_inputs`,
   `_estimate_tokens` (tiktoken with fallback).
 

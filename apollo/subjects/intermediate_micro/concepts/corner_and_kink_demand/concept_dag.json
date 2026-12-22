@@ -1,0 +1,73 @@
+{
+  "topic_cluster": "corner_and_kink_demand",
+  "nodes": [
+    {
+      "id": "constant_mrs",
+      "label": "Perfect substitutes: constant MRS a/b",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "corner_and_kink_demand"
+    },
+    {
+      "id": "corner_solution",
+      "label": "Corner solution when the MRS never equals the price ratio",
+      "prerequisites": [
+        "constant_mrs"
+      ],
+      "scope_boundary": [
+        "tangency"
+      ],
+      "topic_cluster": "corner_and_kink_demand"
+    },
+    {
+      "id": "fixed_proportions",
+      "label": "Perfect complements: goods used in fixed proportions",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "corner_and_kink_demand"
+    },
+    {
+      "id": "kink_condition",
+      "label": "Optimum at the kink x1/a = x2/b",
+      "prerequisites": [
+        "fixed_proportions"
+      ],
+      "scope_boundary": [
+        "tangency"
+      ],
+      "topic_cluster": "corner_and_kink_demand"
+    },
+    {
+      "id": "piecewise_demand",
+      "label": "Demand that depends on which case holds",
+      "prerequisites": [
+        "corner_solution",
+        "kink_condition"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "corner_and_kink_demand"
+    }
+  ],
+  "edges": [
+    {
+      "type": "requires",
+      "from": "corner_solution",
+      "to": "constant_mrs"
+    },
+    {
+      "type": "requires",
+      "from": "kink_condition",
+      "to": "fixed_proportions"
+    },
+    {
+      "type": "requires",
+      "from": "piecewise_demand",
+      "to": "corner_solution"
+    },
+    {
+      "type": "requires",
+      "from": "piecewise_demand",
+      "to": "kink_condition"
+    }
+  ]
+}

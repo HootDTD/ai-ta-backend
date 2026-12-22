@@ -1,0 +1,36 @@
+{
+  "misconceptions": [
+    {
+      "key": "misc.drops_budget_condition",
+      "display_name": "Forgets the constraint condition",
+      "description": "Uses only the two first-order conditions for the goods. They give only the ratio of the goods (and the multiplier as a function of the quantities); the third condition (the budget constraint) is needed to find the quantities and the value of the multiplier.",
+      "opposes": "eq.foc_budget",
+      "trigger_phrases": [
+        "only need two conditions",
+        "ignore the derivative with respect to lambda",
+        "skip the constraint"
+      ]
+    },
+    {
+      "key": "misc.multiplier_is_a_price",
+      "display_name": "Reads the multiplier as a price or as income",
+      "description": "Interprets the Lagrange multiplier as a price, a quantity, or the consumer's income. It is measured in utils per dollar: the utility gained from one more dollar of income at the optimum.",
+      "opposes": "def.multiplier_meaning",
+      "trigger_phrases": [
+        "lambda equals p1",
+        "lambda measures her income",
+        "lambda is the quantity she buys"
+      ]
+    },
+    {
+      "key": "misc.wrong_sign_on_constraint",
+      "display_name": "Adds spending instead of subtracting it",
+      "description": "Writes the constraint term as m + p1*x1 + p2*x2, adding spending to income instead of subtracting it, so the first-order conditions read MU + lam*p = 0, which positive prices and marginal utilities cannot satisfy. (Writing the term as p1*x1 + p2*x2 - m is a different, valid convention that only flips the sign of the multiplier; this course writes m - p1*x1 - p2*x2, which makes the multiplier positive.)",
+      "opposes": "eq.foc_good_one",
+      "trigger_phrases": [
+        "add spending to income in the Lagrangian",
+        "m plus p1 x1 plus p2 x2"
+      ]
+    }
+  ]
+}

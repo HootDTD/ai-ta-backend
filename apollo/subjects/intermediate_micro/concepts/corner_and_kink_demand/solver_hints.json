@@ -1,0 +1,36 @@
+{
+  "constants": {},
+  "augmented_givens": {},
+  "non_trivial_keywords": [
+    "perfect substitutes",
+    "perfect complements",
+    "corner solution",
+    "kink",
+    "min",
+    "fixed proportions",
+    "only good 1",
+    "only good 2",
+    "price ratio",
+    "budget line",
+    "boundary",
+    "constant mrs"
+  ],
+  "plan_markers": [
+    "first",
+    "then",
+    "next",
+    "after that",
+    "after this",
+    "step 1",
+    "step 2",
+    "solve for",
+    "set",
+    "substitute",
+    "plug in",
+    "plug into",
+    "differentiate",
+    "take the derivative",
+    "compare",
+    "compute"
+  ]
+}

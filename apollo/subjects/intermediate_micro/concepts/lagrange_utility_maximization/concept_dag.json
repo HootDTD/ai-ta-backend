@@ -1,0 +1,86 @@
+{
+  "topic_cluster": "lagrange_utility_maximization",
+  "nodes": [
+    {
+      "id": "constrained_problem",
+      "label": "Maximize utility subject to the budget constraint",
+      "prerequisites": [],
+      "scope_boundary": [],
+      "topic_cluster": "lagrange_utility_maximization"
+    },
+    {
+      "id": "lagrangian",
+      "label": "Lagrangian u + lam*(m - p1*x1 - p2*x2)",
+      "prerequisites": [
+        "constrained_problem"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "lagrange_utility_maximization"
+    },
+    {
+      "id": "first_order_conditions",
+      "label": "First-order conditions",
+      "prerequisites": [
+        "lagrangian"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "lagrange_utility_maximization"
+    },
+    {
+      "id": "bang_for_buck",
+      "label": "Equal marginal utility per dollar",
+      "prerequisites": [
+        "first_order_conditions"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "lagrange_utility_maximization"
+    },
+    {
+      "id": "multiplier_meaning",
+      "label": "The multiplier as the marginal utility of income",
+      "prerequisites": [
+        "bang_for_buck"
+      ],
+      "scope_boundary": [],
+      "topic_cluster": "lagrange_utility_maximization"
+    },
+    {
+      "id": "tangency_from_focs",
+      "label": "The first-order conditions imply MRS = p1/p2",
+      "prerequisites": [
+        "first_order_conditions"
+      ],
+      "scope_boundary": [
+        "corner_solution"
+      ],
+      "topic_cluster": "lagrange_utility_maximization"
+    }
+  ],
+  "edges": [
+    {
+      "type": "requires",
+      "from": "lagrangian",
+      "to": "constrained_problem"
+    },
+    {
+      "type": "requires",
+      "from": "first_order_conditions",
+      "to": "lagrangian"
+    },
+    {
+      "type": "requires",
+      "from": "bang_for_buck",
+      "to": "first_order_conditions"
+    },
+    {
+      "type": "requires",
+      "from": "multiplier_meaning",
+      "to": "bang_for_buck"
+    },
+    {
+      "type": "requires",
+      "from": "tangency_from_focs",
+      "to": "first_order_conditions"
+    }
+  ]
+}

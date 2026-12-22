@@ -15,7 +15,7 @@ related:
   - rag-pipeline/orchestrator
   - platform/config-model-pins
   - platform/config-contracts
-last_verified: 2026-07-31
+last_verified: 2026-12-21
 stub: false
 ---
 
@@ -70,7 +70,8 @@ The tutor call (`solve_with_bundle`) pins `model = config.models.MAIN_MODEL`
 (`platform/config-model-pins`); reasoning models get `reasoning_effort =
 MAIN_REASONING_EFFORT`, others `temperature=0`. `final_answers` is forced to `{}`
 (conceptual-only — no numeric compute). `format_answer` strips zero-width chars
-(gpt-5 emits literal `&#8203;`), regex-matches markers against
+(gpt-5 emits literal `&#8203;`), regex-matches markers with `citations/formatter.CITATION_MARKER_PATTERN` (`[Label, p. N]` or the
+page-less web-section shape `[Label, §8.2]`) against
 `bundle.allowed_markers`, strips unknown markers, rotates allowed markers onto
 uncited prose paragraphs (code / `$$` / headings exempt), and appends a
 `Citations:` trailer. Prompts come from the `.prompts` package.

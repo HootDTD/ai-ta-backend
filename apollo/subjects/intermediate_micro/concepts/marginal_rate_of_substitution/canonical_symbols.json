@@ -1,0 +1,23 @@
+{
+  "symbols": [
+    "x1",
+    "x2",
+    "u",
+    "MU1",
+    "MU2",
+    "MRS",
+    "a",
+    "b"
+  ],
+  "description": {
+    "x1": "quantity of good 1",
+    "x2": "quantity of good 2",
+    "u": "utility",
+    "MU1": "marginal utility of good 1",
+    "MU2": "marginal utility of good 2",
+    "MRS": "marginal rate of substitution (MU1/MU2)",
+    "a": "utility-function parameter on good 1",
+    "b": "utility-function parameter on good 2"
+  },
+  "subscript_convention": "subscripts are written without an underscore: x_1 is x1, p_2 is p2"
+}

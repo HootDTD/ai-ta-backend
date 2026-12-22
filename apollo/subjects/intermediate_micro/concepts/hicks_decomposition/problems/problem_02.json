@@ -1,0 +1,142 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "decomposition_bundle_meaning",
+      "same_utility_new_prices",
+      "tangency_at_b",
+      "utility_constraint",
+      "bundle_b_answer",
+      "set_new_tangency",
+      "substitute_into_utility"
+    ]
+  ],
+  "id": "hicks_decomposition_bundle",
+  "concept_id": "hicks_decomposition",
+  "difficulty": "standard",
+  "problem_text": "A consumer has utility u(x1, x2) = sqrt(x1) + sqrt(x2), which has MRS = sqrt(x2/x1). At the initial prices she chooses bundle A = (36, 36) and reaches utility U = 12. The price of good 1 then rises from 3 to 6 while the price of good 2 stays at p2 = 3. State the two things that define the Hicks decomposition bundle B, then find the quantity of good 1 in it.",
+  "given_values": {
+    "U": 12.0,
+    "p1": 3.0,
+    "p2": 3.0,
+    "x1A": 36.0,
+    "x2A": 36.0,
+    "p1new": 6.0
+  },
+  "target_unknown": "x1B",
+  "reference_solution": [
+    {
+      "id": "decomposition_bundle_meaning",
+      "step": 1,
+      "content": {
+        "concept": "Hicks decomposition bundle B",
+        "meaning": "the bundle that minimizes the cost of reaching the initial utility level at the new prices; it separates the substitution effect (A to B) from the income effect (B to C)"
+      },
+      "depends_on": [],
+      "entity_key": "def.decomposition_bundle_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "same_utility_new_prices",
+      "step": 2,
+      "content": {
+        "label": "Bundle B: initial utility, new prices",
+        "applies_when": "the decomposition bundle lies on the initial indifference curve, so it gives the initial level of utility, but it is tangent to a budget line with the new price ratio"
+      },
+      "depends_on": [
+        "decomposition_bundle_meaning"
+      ],
+      "entity_key": "cond.same_utility_new_prices",
+      "entry_type": "condition"
+    },
+    {
+      "id": "tangency_at_b",
+      "step": 3,
+      "content": {
+        "label": "Tangency at bundle B (new prices)",
+        "symbolic": "sqrt(x2B/x1B) = p1new/p2",
+        "variables": [
+          "x2B",
+          "x1B",
+          "p1new",
+          "p2"
+        ]
+      },
+      "depends_on": [
+        "same_utility_new_prices"
+      ],
+      "entity_key": "eq.tangency_at_b",
+      "entry_type": "equation"
+    },
+    {
+      "id": "utility_constraint",
+      "step": 4,
+      "content": {
+        "label": "Utility constraint: bundle B gives the initial utility",
+        "symbolic": "sqrt(x1B) + sqrt(x2B) = U",
+        "variables": [
+          "x1B",
+          "x2B",
+          "U"
+        ]
+      },
+      "depends_on": [
+        "same_utility_new_prices"
+      ],
+      "entity_key": "eq.utility_constraint",
+      "entry_type": "equation"
+    },
+    {
+      "id": "bundle_b_answer",
+      "step": 5,
+      "content": {
+        "label": "Final answer for good 1 at bundle B",
+        "symbolic": "x1B = 16"
+      },
+      "depends_on": [
+        "tangency_at_b",
+        "utility_constraint"
+      ],
+      "entity_key": "eq.bundle_b_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "set_new_tangency",
+      "step": 6,
+      "content": {
+        "label": "Write the tangency condition at the new prices",
+        "order": 1,
+        "action": "set sqrt(x2/x1) = 6/3 = 2 and square both sides to get x2 = 4*x1",
+        "purpose": "bundle B is a cost-minimizing bundle at the new price ratio",
+        "uses_equations": [
+          "tangency_at_b"
+        ]
+      },
+      "depends_on": [
+        "tangency_at_b"
+      ],
+      "entity_key": "proc.set_new_tangency",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "substitute_into_utility",
+      "step": 7,
+      "content": {
+        "label": "Substitute into the utility constraint and solve",
+        "order": 2,
+        "action": "put x2 = 4*x1 into sqrt(x1) + sqrt(x2) = 12 to get 3*sqrt(x1) = 12, so sqrt(x1) = 4 and x1 = 16 (and x2 = 64)",
+        "purpose": "bundle B must give the same utility as bundle A",
+        "uses_equations": [
+          "utility_constraint",
+          "bundle_b_answer"
+        ]
+      },
+      "depends_on": [
+        "utility_constraint",
+        "decomposition_bundle_meaning"
+      ],
+      "entity_key": "proc.substitute_into_utility",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

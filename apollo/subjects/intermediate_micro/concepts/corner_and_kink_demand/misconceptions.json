@@ -1,0 +1,34 @@
+{
+  "misconceptions": [
+    {
+      "key": "misc.forces_tangency",
+      "display_name": "Forces a tangency where calculus does not apply",
+      "description": "Sets the MRS equal to the price ratio and tries to solve it for the quantities, even when the MRS is constant or undefined at the kink. With perfect substitutes the two rates generally never match, and with perfect complements the optimum is at the kink, not at a tangency.",
+      "opposes": "cond.no_tangency_exists",
+      "trigger_phrases": [
+        "solve the tangency condition for the quantities of perfect substitutes",
+        "differentiate the min function to find the optimum"
+      ]
+    },
+    {
+      "key": "misc.splits_income_evenly",
+      "display_name": "Splits income between perfect substitutes",
+      "description": "Buys some of both perfect substitutes, for example half the income on each. Unless the MRS exactly equals the price ratio, the consumer does best by spending everything on the good with more utility per dollar.",
+      "opposes": "eq.spend_all_on_good_one",
+      "trigger_phrases": [
+        "she buys equal dollar amounts of each substitute",
+        "fifty fifty between the two substitutes"
+      ]
+    },
+    {
+      "key": "misc.complements_equal_quantities",
+      "display_name": "Assumes complements are bought one for one",
+      "description": "Sets x1 = x2 for any perfect-complements utility function. The kink is where x1/a = x2/b, so the goods are bought in the ratio a to b, which is one for one only when a equals b.",
+      "opposes": "eq.kink_condition",
+      "trigger_phrases": [
+        "complements are always bought in equal amounts",
+        "x1 equals x2 for any perfect complements"
+      ]
+    }
+  ]
+}

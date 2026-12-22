@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 
 from openai import OpenAI
 
+from citations.formatter import CITATION_MARKER_PATTERN
 from config import models
 from config.settings import get_subject_name, get_citation_label, get_runtime_dir
 from config.contracts import ParsedTask, ProposedSolution, FinalAnswer, ResearchBundle
@@ -1649,7 +1650,8 @@ def format_answer(
             f"{miss_str}; the answer uses related context where possible."
         )
 
-    marker_pattern = re.compile(r"\[[^,\[\]]+,\s*p\.\s*[^\]]+\]")
+    # "[Label, p. N]" or, for page-less web sections, "[Label, §8.2]".
+    marker_pattern = re.compile(CITATION_MARKER_PATTERN)
     used_markers: List[str] = []
 
     def _record_marker(marker: str) -> None:

@@ -1,0 +1,20 @@
+{
+  "named_laws": [
+    "budget constraint",
+    "budget line equation"
+  ],
+  "forbidden_concepts": [
+    "budget set",
+    "price ratio",
+    "opportunity cost",
+    "intercept",
+    "affordable bundles"
+  ],
+  "forbidden_domains": [
+    "microeconomics",
+    "economics",
+    "consumer theory",
+    "price theory"
+  ],
+  "forbidden_units": []
+}

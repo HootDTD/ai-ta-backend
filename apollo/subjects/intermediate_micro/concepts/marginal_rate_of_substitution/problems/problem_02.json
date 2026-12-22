@@ -1,0 +1,217 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_meaning",
+      "mu1_cobb_douglas",
+      "mu2_cobb_douglas",
+      "mrs_ratio",
+      "powers_cancel",
+      "mrs_formula",
+      "mrs_at_bundle",
+      "mrs_answer",
+      "find_marginal_utilities",
+      "simplify_ratio",
+      "form_ratio_and_evaluate"
+    ]
+  ],
+  "id": "mrs_cobb_douglas_exponents",
+  "concept_id": "marginal_rate_of_substitution",
+  "difficulty": "standard",
+  "problem_text": "A consumer has the Cobb-Douglas utility function u(x1, x2) = x1^a * x2^b Starting from the two marginal utilities, derive the marginal rate of substitution in terms of a, b, x1 and x2. Then evaluate it for a = 2 and b = 1 at the bundle x1 = 3, x2 = 9. Is the MRS the same at every bundle on an indifference curve? Explain.",
+  "given_values": {
+    "a": 2.0,
+    "b": 1.0,
+    "x1": 3.0,
+    "x2": 9.0
+  },
+  "target_unknown": "MRS",
+  "reference_solution": [
+    {
+      "id": "mrs_meaning",
+      "step": 1,
+      "content": {
+        "concept": "marginal rate of substitution",
+        "meaning": "the amount of good 2 the consumer is willing to give up to get one more unit of good 1; it is the magnitude of the slope of the indifference curve through the bundle"
+      },
+      "depends_on": [],
+      "entity_key": "def.mrs_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "mu1_cobb_douglas",
+      "step": 2,
+      "content": {
+        "label": "Marginal utility of good 1 for Cobb-Douglas utility",
+        "symbolic": "MU1 = a*x1**(a - 1)*x2**b",
+        "variables": [
+          "MU1",
+          "a",
+          "b",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mu1_cobb_douglas",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mu2_cobb_douglas",
+      "step": 3,
+      "content": {
+        "label": "Marginal utility of good 2 for Cobb-Douglas utility",
+        "symbolic": "MU2 = b*x1**a*x2**(b - 1)",
+        "variables": [
+          "MU2",
+          "a",
+          "b",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mu2_cobb_douglas",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mrs_ratio",
+      "step": 4,
+      "content": {
+        "label": "MRS as the ratio of marginal utilities",
+        "symbolic": "MRS = MU1/MU2",
+        "variables": [
+          "MRS",
+          "MU1",
+          "MU2"
+        ]
+      },
+      "depends_on": [
+        "mu1_cobb_douglas",
+        "mu2_cobb_douglas"
+      ],
+      "entity_key": "eq.mrs_ratio",
+      "entry_type": "equation"
+    },
+    {
+      "id": "powers_cancel",
+      "step": 5,
+      "content": {
+        "label": "Common powers cancel in the ratio",
+        "applies_when": "both marginal utilities share powers of the two quantities, so dividing one by the other removes them",
+        "transformation": "the shared powers divide out and what remains is the exponent ratio times the quantity ratio, good two over good one"
+      },
+      "depends_on": [
+        "mrs_ratio"
+      ],
+      "entity_key": "simp.powers_cancel",
+      "entry_type": "simplification"
+    },
+    {
+      "id": "mrs_formula",
+      "step": 6,
+      "content": {
+        "label": "Cobb-Douglas MRS formula",
+        "symbolic": "MRS = a*x2/(b*x1)",
+        "variables": [
+          "MRS",
+          "a",
+          "b",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [
+        "mrs_ratio"
+      ],
+      "entity_key": "eq.mrs_formula",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mrs_at_bundle",
+      "step": 7,
+      "content": {
+        "label": "The rate of substitution is evaluated at a specific bundle",
+        "applies_when": "the marginal rate of substitution depends on the bundle, so it must be evaluated at the quantities the consumer currently holds; at a different bundle on the same indifference curve it takes a different value"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "cond.mrs_at_bundle",
+      "entry_type": "condition"
+    },
+    {
+      "id": "mrs_answer",
+      "step": 8,
+      "content": {
+        "label": "Final answer for the MRS at the bundle",
+        "symbolic": "MRS = 6"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "eq.mrs_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "find_marginal_utilities",
+      "step": 9,
+      "content": {
+        "label": "Differentiate the utility function",
+        "order": 1,
+        "action": "use the power rule on u = x1^a * x2^b: MU1 = a*x1^(a-1)*x2^b and MU2 = b*x1^a*x2^(b-1)",
+        "purpose": "the MRS is built from the two marginal utilities",
+        "uses_equations": [
+          "mu1_cobb_douglas",
+          "mu2_cobb_douglas"
+        ]
+      },
+      "depends_on": [
+        "mu1_cobb_douglas",
+        "mu2_cobb_douglas"
+      ],
+      "entity_key": "proc.find_marginal_utilities",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "simplify_ratio",
+      "step": 10,
+      "content": {
+        "label": "Divide and cancel",
+        "order": 2,
+        "action": "divide MU1 by MU2 and cancel the common powers to get MRS = (a*x2)/(b*x1)",
+        "purpose": "a simplified formula shows the MRS depends only on the ratio of the two quantities",
+        "uses_equations": [
+          "mrs_ratio",
+          "mrs_formula"
+        ]
+      },
+      "depends_on": [
+        "mrs_formula",
+        "powers_cancel"
+      ],
+      "entity_key": "proc.simplify_ratio",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "form_ratio_and_evaluate",
+      "step": 11,
+      "content": {
+        "label": "Plug in the exponents and the bundle",
+        "order": 3,
+        "action": "substitute a = 2, b = 1, x1 = 3 and x2 = 9 into (a*x2)/(b*x1) to get MRS = 18/3 = 6",
+        "purpose": "get the rate of exchange at this particular bundle",
+        "uses_equations": [
+          "mrs_formula",
+          "mrs_answer"
+        ]
+      },
+      "depends_on": [
+        "mrs_at_bundle",
+        "mrs_meaning"
+      ],
+      "entity_key": "proc.form_ratio_and_evaluate",
+      "entry_type": "procedure_step"
+    }
+  ]
+}

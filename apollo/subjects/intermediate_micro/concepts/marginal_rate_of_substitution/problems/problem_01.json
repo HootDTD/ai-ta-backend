@@ -1,0 +1,173 @@
+{
+  "layer1_seeded": true,
+  "declared_paths": [
+    [
+      "mrs_meaning",
+      "mu1_product",
+      "mu2_product",
+      "mrs_ratio",
+      "mrs_formula",
+      "mrs_at_bundle",
+      "mrs_answer",
+      "find_marginal_utilities",
+      "form_ratio_and_evaluate"
+    ]
+  ],
+  "id": "mrs_product_utility_at_bundle",
+  "concept_id": "marginal_rate_of_substitution",
+  "difficulty": "intro",
+  "problem_text": "Chuck's preferences over fish (good 1) and coconuts (good 2) are represented by the utility function u(x1, x2) = x1*x2. He currently has the bundle x1 = 4 and x2 = 12. Starting from the two marginal utilities, find his marginal rate of substitution at this bundle and say in words what it means. Would his MRS be the same at a different bundle on the same indifference curve?",
+  "given_values": {
+    "x1": 4.0,
+    "x2": 12.0
+  },
+  "target_unknown": "MRS",
+  "reference_solution": [
+    {
+      "id": "mrs_meaning",
+      "step": 1,
+      "content": {
+        "concept": "marginal rate of substitution",
+        "meaning": "the amount of good 2 the consumer is willing to give up to get one more unit of good 1; it is the magnitude of the slope of the indifference curve through the bundle"
+      },
+      "depends_on": [],
+      "entity_key": "def.mrs_meaning",
+      "entry_type": "definition"
+    },
+    {
+      "id": "mu1_product",
+      "step": 2,
+      "content": {
+        "label": "Marginal utility of good 1 for u = x1*x2",
+        "symbolic": "MU1 = x2",
+        "variables": [
+          "MU1",
+          "x2"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mu1_product",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mu2_product",
+      "step": 3,
+      "content": {
+        "label": "Marginal utility of good 2 for u = x1*x2",
+        "symbolic": "MU2 = x1",
+        "variables": [
+          "MU2",
+          "x1"
+        ]
+      },
+      "depends_on": [],
+      "entity_key": "eq.mu2_product",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mrs_ratio",
+      "step": 4,
+      "content": {
+        "label": "MRS as the ratio of marginal utilities",
+        "symbolic": "MRS = MU1/MU2",
+        "variables": [
+          "MRS",
+          "MU1",
+          "MU2"
+        ]
+      },
+      "depends_on": [
+        "mu1_product",
+        "mu2_product"
+      ],
+      "entity_key": "eq.mrs_ratio",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mrs_formula",
+      "step": 5,
+      "content": {
+        "label": "MRS formula for u = x1*x2",
+        "symbolic": "MRS = x2/x1",
+        "variables": [
+          "MRS",
+          "x1",
+          "x2"
+        ]
+      },
+      "depends_on": [
+        "mrs_ratio"
+      ],
+      "entity_key": "eq.mrs_formula",
+      "entry_type": "equation"
+    },
+    {
+      "id": "mrs_at_bundle",
+      "step": 6,
+      "content": {
+        "label": "The rate of substitution is evaluated at a specific bundle",
+        "applies_when": "the marginal rate of substitution depends on the bundle, so it must be evaluated at the quantities the consumer currently holds; at a different bundle on the same indifference curve it takes a different value"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "cond.mrs_at_bundle",
+      "entry_type": "condition"
+    },
+    {
+      "id": "mrs_answer",
+      "step": 7,
+      "content": {
+        "label": "Final answer for the MRS at the bundle",
+        "symbolic": "MRS = 3"
+      },
+      "depends_on": [
+        "mrs_formula"
+      ],
+      "entity_key": "eq.mrs_answer",
+      "entry_type": "equation"
+    },
+    {
+      "id": "find_marginal_utilities",
+      "step": 8,
+      "content": {
+        "label": "Differentiate the utility function",
+        "order": 1,
+        "action": "take the partial derivative of u = x1*x2 with respect to each good: MU1 = x2 and MU2 = x1",
+        "purpose": "the MRS is built from the two marginal utilities",
+        "uses_equations": [
+          "mu1_product",
+          "mu2_product"
+        ]
+      },
+      "depends_on": [
+        "mu1_product",
+        "mu2_product"
+      ],
+      "entity_key": "proc.find_marginal_utilities",
+      "entry_type": "procedure_step"
+    },
+    {
+      "id": "form_ratio_and_evaluate",
+      "step": 9,
+      "content": {
+        "label": "Form MU1/MU2 and plug in the bundle",
+        "order": 2,
+        "action": "divide MU1 by MU2 to get MRS = x2/x1, then substitute x1 = 4 and x2 = 12 to get MRS = 3: Chuck would give up 3 coconuts for one more fish",
+        "purpose": "turn the general ratio into the rate of exchange at Chuck's current bundle",
+        "uses_equations": [
+          "mrs_ratio",
+          "mrs_formula",
+          "mrs_answer"
+        ]
+      },
+      "depends_on": [
+        "mrs_formula",
+        "mrs_at_bundle",
+        "mrs_meaning"
+      ],
+      "entity_key": "proc.form_ratio_and_evaluate",
+      "entry_type": "procedure_step"
+    }
+  ]
+}
