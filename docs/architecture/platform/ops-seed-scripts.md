@@ -14,7 +14,7 @@ related:
   - apollo/provisioning/concept-match
   - database/models
   - knowledge/web-textbook-ingestion
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 stub: false
 ---
 
@@ -25,18 +25,34 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 ## Interface
 
-- **`seed_apollo_concept_registry.py`** — its bare invocation retains the
-  legacy in-repository registry walk. For real course material, `--pack-dir`
-  reads one external subject folder (`concepts/<concept>/…`) and requires an
-  explicit existing `--course-id`; it never creates a course. The optional
-  `--expect-course-slug` guard prevents targeting a mistaken id. Every external
-  problem passes the production Problem schema, reference-graph validation and
-  all promotion gates before a write can begin. Failures are aggregated, and
-  `--dry-run` validates and prints the plan without upserting. This is **the
-  prerequisite** for the other Apollo seeders. A problem that intentionally
-  omits its graded answer equation may supply the authoring-only top-level
-  `answer_check` object described by the registry schema; the seeder verifies an
-  augmented copy through gate 9 and never persists that object or its equations.
+- **`seed_apollo_concept_registry.py`** — upserts `app.concepts` +
+  `app.problems` (concepts keyed by `(course_id, subject_slug, slug)`, problems by
+  `(course_id, concept_id, problem_code)`). **The prerequisite** for the other
+  Apollo seeders. It never creates a course, and a refused course or pack exits 2
+  with nothing written. Two sources:
+  - **In-repo registry** (`apollo/subjects/<subject>/concepts/…`). A bare run is
+    the legacy walk: every subject that is not course-pinned goes into
+    `MIN(app.courses.id)`. `--subject-slug <dir>` narrows to one subject and
+    `--course-id <id>` names its course (`--course-id` alone is refused).
+  - **External pack**, the only route for real course material. `--pack-dir`
+    reads one subject folder (`concepts/<concept>/…`) outside the checkout and
+    requires an existing `--course-id`; `--subject-slug` sets the stored slug
+    (default: folder name) and `--expect-course-slug` guards against a mistaken
+    id. Every problem passes the production Problem schema, reference-graph
+    validation and all promotion gates before a write can begin. Failures are
+    aggregated, and `--dry-run` validates and prints the plan without upserting.
+    A problem that intentionally omits its graded answer equation may supply the
+    authoring-only top-level `answer_check` object described by the registry
+    schema; the seeder verifies an augmented copy through gate 9 and never
+    persists that object or its equations.
+
+  **Course pins** apply to both sources. A slug in `_COURSE_PINNED_SUBJECTS`
+  (`intermediate_micro` → course slug `econ-50-intermediate-microeconomics`) goes
+  only into that course, and that course takes no other subject
+  (`check_course_pin`, spelling-insensitive via `norm_slug`), so the bare walk is
+  refused when it is the lowest course id. For in-repo subjects, rows of another
+  subject that got there some other way are only logged
+  (`seed_target_course_holds_other_subjects`).
 - **`seed_apollo_learner_model.py`** — layers Layer-1 rows on top: writes
   `apollo_kg_entities` (concept/variable/reference-derived
   equations/conditions/simplifications/procedures, deduped by `canonical_key`) +
@@ -49,7 +65,9 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   `apollo.knowledge_graph.canon_projection.project_canon`.
 - **`seed_premade_concepts.py`** — registers a `concepts.json` into a course
   (reversed provisioning): upserts `app.concepts` by normalized slug
-  (`concept_match.norm_slug`); **never writes problems**.
+  (`concept_match.norm_slug`); **never writes problems**. Runs the same pin
+  check first (`assert_course_accepts_subject`), on the subject and on the
+  `--vocab-from-subject` source, raising `SeedTargetError`.
 - **`seed_andes_classroom.py`** — reads external sanitized
   `andes-node-map/v2` JSON files, validates each converted problem through the
   production Problem + typed-reference-graph validators, and upserts one demo
@@ -98,6 +116,13 @@ git checkout; point it at storage beside the checkout instead.
   promotion gates in the current API). The unmodified problem still passes all
   applicable gates before any authoring-only answer evidence is added to a deep
   copy for solve-and-compare verification.
+- **A course-specific subject must be pinned.** The registry walk's default
+  target is whatever course has the lowest id. Add a new single-course slug to
+  `_COURSE_PINNED_SUBJECTS` (the slug only; its content stays external), then seed
+  all three steps with the explicit id: registry
+  `--pack-dir P --subject-slug S --course-id N`, learner model
+  `--pack-dir P --subject-slug S --search-space-id N`, canon `--search-space-id N`.
+  Course ids differ per environment (look the course up by slug first).
 - **DB-13: `misc.*` misconception entities are NEVER seeded** by the
   learner-model seeder (the app-schema kind CHECK has no `misconception` kind).
 - The canon projection is **always course-scoped** — with neither `--concept-id`

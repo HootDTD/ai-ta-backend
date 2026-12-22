@@ -4,11 +4,14 @@ Walks `apollo/subjects/<subject>/concepts/<concept>/...` and writes target
 ``app.concepts`` and ``app.problems`` rows. Subject directory labels are folded
 directly into each concept.
 
-Idempotent: re-running updates existing rows by (subject_slug) /
-(subject_id, concept_slug) / (concept_id, problem_code) keys.
+Idempotent: re-running updates existing rows, concepts keyed by
+(course_id, subject_slug, slug) and problems by (course_id, concept_id,
+problem_code).
 
 Usage:
     python -m scripts.seed_apollo_concept_registry [--dry-run]
+    python -m scripts.seed_apollo_concept_registry \
+        --subject-slug calculus_2 --course-id <id> [--dry-run]
     python -m scripts.seed_apollo_concept_registry \
         --pack-dir /path/to/subject --course-id 123 [--dry-run]
 
@@ -16,6 +19,12 @@ Usage:
 subject folder whose children start at ``concepts/`` and always requires an
 explicit, already-existing course. Course packs must live outside this public
 git checkout.
+
+Target course. A bare run is the legacy whole-registry walk: every in-repo
+subject that is NOT course-pinned goes into ``MIN(app.courses.id)``. A subject
+listed in ``_COURSE_PINNED_SUBJECTS`` belongs to exactly one course, whether it
+is read from the registry or from ``--pack-dir``, and that course takes no other
+subject. The seeder never creates a course.
 
 This is a one-shot data-import tool. It IS allowed to know specific
 subject/concept slugs because it's reading them off disk; the runtime
@@ -44,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from apollo.persistence.learner_model_seed import validate_reference_graph  # noqa: E402
 from apollo.persistence.models import Concept, Problem  # noqa: E402
+from apollo.provisioning.concept_match import norm_slug  # noqa: E402
 from apollo.provisioning.problem_hash import problem_dup_hash  # noqa: E402
 from apollo.provisioning.promotion_lint import (  # noqa: E402
     ALL_PROMOTION_GATES,
@@ -58,12 +68,133 @@ _REGISTRY_ROOT = Path(__file__).resolve().parents[1] / "apollo" / "subjects"
 _CHECKOUT_ROOT = Path(__file__).resolve().parents[1]
 
 
+# subject slug -> slug of the ONE course it may be seeded into. A pinned
+# subject is never part of the legacy MIN(course id) walk: that walk would put
+# it into whatever course happens to have the lowest id.
+_COURSE_PINNED_SUBJECTS: dict[str, str] = {
+    "intermediate_micro": "econ-50-intermediate-microeconomics",
+}
+
+
 class SeedInputError(RuntimeError):
     """The requested external pack or target course is unsafe or invalid."""
 
 
 class PackValidationError(SeedInputError):
     """One or more external-pack problems failed pre-write validation."""
+
+
+class SeedTargetError(SeedInputError):
+    """The requested subject/course combination must not be seeded."""
+
+
+def check_course_pin(*, subject_slug: str | None, course_id: int, course_slug: str | None) -> None:
+    """Raise ``SeedTargetError`` unless the course may take the subject.
+
+    The pin works both ways: a pinned subject goes only into its course, and a
+    course that a subject is pinned to takes nothing else from the seed scripts
+    (``subject_slug=None`` stands for the legacy walk's unpinned subjects).
+    """
+    # Spelling-insensitive, like the premade seeder's own slug matching:
+    # "Intermediate-Micro" must not walk past the pin.
+    pinned_slug = _COURSE_PINNED_SUBJECTS.get(norm_slug(subject_slug)) if subject_slug else None
+    if pinned_slug is not None:
+        if course_slug != pinned_slug:
+            raise SeedTargetError(
+                f"subject '{subject_slug}' is pinned to course '{pinned_slug}', "
+                f"but course id {course_id} is '{course_slug}'"
+            )
+        return
+    reserved = sorted(s for s, c in _COURSE_PINNED_SUBJECTS.items() if c == course_slug)
+    if reserved:
+        raise SeedTargetError(
+            f"course id {course_id} ('{course_slug}') is reserved for subject "
+            f"{', '.join(reserved)}; refusing to seed "
+            f"{subject_slug or 'the unpinned registry'} into it"
+        )
+
+
+async def assert_course_accepts_subject(
+    session: AsyncSession, *, subject_slug: str, course_id: int
+) -> None:
+    """The pin check for seed scripts that are handed a course id.
+
+    A course that does not exist is left to the caller's own write to reject.
+    """
+    course_slug = (
+        await session.execute(select(Course.slug).where(Course.id == course_id))
+    ).scalar_one_or_none()
+    check_course_pin(subject_slug=subject_slug, course_id=course_id, course_slug=course_slug)
+
+
+async def _resolve_target_course(
+    session: AsyncSession,
+    *,
+    subject_slug: str | None,
+    course_id: int | None,
+) -> int:
+    """Return the course id to seed into, or raise ``SeedTargetError``.
+
+    Never creates a course. ``subject_slug=None`` is the legacy whole-registry
+    walk (course-pinned subjects are filtered out by the caller) and resolves
+    ``MIN(app.courses.id)``; it refuses an explicit ``course_id`` so the whole
+    registry cannot be poured into an arbitrary course, and it refuses a lowest
+    course that is reserved for a pinned subject.
+    """
+    if subject_slug is None:
+        if course_id is not None:
+            raise SeedTargetError("--course-id needs --subject-slug")
+        bootstrap = (await session.execute(select(func.min(Course.id)))).scalar_one_or_none()
+        if bootstrap is None:
+            raise SeedTargetError("seed a course before the concept registry")
+        lowest_slug = (
+            await session.execute(select(Course.slug).where(Course.id == bootstrap))
+        ).scalar_one_or_none()
+        check_course_pin(subject_slug=None, course_id=int(bootstrap), course_slug=lowest_slug)
+        return int(bootstrap)
+
+    pinned_slug = _COURSE_PINNED_SUBJECTS.get(norm_slug(subject_slug))
+    if course_id is None:
+        if pinned_slug is not None:
+            raise SeedTargetError(
+                f"subject '{subject_slug}' is pinned to course '{pinned_slug}'; "
+                "pass that course's id with --course-id"
+            )
+        lowest = await _resolve_target_course(session, subject_slug=None, course_id=None)
+        _LOG.info("subject=%s defaults to the lowest course id=%s", subject_slug, lowest)
+        return lowest
+
+    found_slug = (
+        await session.execute(select(Course.slug).where(Course.id == course_id))
+    ).scalar_one_or_none()
+    if found_slug is None:
+        raise SeedTargetError(
+            f"course id {course_id} does not exist; create the course first "
+            "(this seeder never creates one)"
+        )
+    check_course_pin(subject_slug=subject_slug, course_id=course_id, course_slug=found_slug)
+    if pinned_slug is not None:
+        # The pin stops the seed scripts adding another subject here; it cannot
+        # see rows that got in some other way, so say so and carry on.
+        others = sorted(
+            (
+                await session.execute(
+                    select(Concept.subject_slug)
+                    .where(Concept.course_id == course_id)
+                    .where(Concept.subject_slug != subject_slug)
+                    .distinct()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if others:
+            _LOG.warning(
+                "seed_target_course_holds_other_subjects course_id=%s subjects=%s",
+                course_id,
+                others,
+            )
+    return int(course_id)
 
 
 def _read_json(path: Path) -> Any:
@@ -409,31 +540,68 @@ def _validate_pack(
     return {"problems": problem_count, "gates_run": len(ALL_PROMOTION_GATES), "gates_skipped": 0}
 
 
-async def seed(database_url: str, *, dry_run: bool = False) -> dict[str, int]:
-    """Run the seeder. Returns a small stats dict for logging."""
+def _select_subjects(
+    discovered: list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]],
+    subject_slug: str | None,
+) -> list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]]:
+    """Narrow the registry walk: one subject when named, else every subject
+    that is not course-pinned."""
+    if subject_slug is None:
+        skipped = sorted({s for s, *_ in discovered if s in _COURSE_PINNED_SUBJECTS})
+        if skipped:
+            _LOG.info("seed_skipped_course_pinned_subjects subjects=%s", skipped)
+        return [entry for entry in discovered if entry[0] not in _COURSE_PINNED_SUBJECTS]
+    selected = [entry for entry in discovered if entry[0] == subject_slug]
+    if not selected:
+        raise SeedTargetError(f"no concepts on disk for subject '{subject_slug}'")
+    return selected
+
+
+async def seed(
+    database_url: str,
+    *,
+    dry_run: bool = False,
+    subject_slug: str | None = None,
+    course_id: int | None = None,
+) -> dict[str, int]:
+    """Run the seeder. Returns a small stats dict for logging.
+
+    A bare call is the legacy walk (every non-pinned subject into the lowest
+    course id). ``subject_slug`` narrows to one subject; ``course_id`` names its
+    course and is required for a course-pinned subject.
+    """
     engine_options = (
         {"execution_options": {"schema_translate_map": {"app": None, "internal": None}}}
         if database_url.startswith("sqlite")
         else {}
     )
+    # Before the engine exists, so an unknown subject leaves nothing to dispose.
+    discovered = _select_subjects(_scan_registry(), subject_slug)
     engine = create_async_engine(database_url, **engine_options)
     Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
     stats = {"subjects": 0, "concepts": 0, "problems": 0}
-    discovered = _scan_registry()
 
     async with Session() as session:
-        bootstrap_space_id = (
-            await session.execute(select(func.min(Course.id)))
-        ).scalar_one_or_none()
-        if bootstrap_space_id is None:
-            raise RuntimeError("seed a course before the concept registry")
-        for subject_slug, concept_slug, payloads, problems in discovered:
+        try:
+            bootstrap_space_id = await _resolve_target_course(
+                session, subject_slug=subject_slug, course_id=course_id
+            )
+        except SeedTargetError:
+            await engine.dispose()
+            raise
+        _LOG.info(
+            "seed_target course_id=%s subject=%s concepts=%s",
+            bootstrap_space_id,
+            subject_slug or "<all unpinned>",
+            len(discovered),
+        )
+        for found_subject, concept_slug, payloads, problems in discovered:
             stats["subjects"] += 1
             concept_id = await _upsert_concept(
                 session,
                 course_id=int(bootstrap_space_id),
-                subject_slug=subject_slug,
+                subject_slug=found_subject,
                 slug=concept_slug,
                 payloads=payloads,
             )
@@ -507,6 +675,11 @@ async def seed_external_pack(
                     f"course id {course_id} has slug {course.slug!r}, "
                     f"expected {expect_course_slug!r}; wrote nothing"
                 )
+            check_course_pin(
+                subject_slug=resolved_subject,
+                course_id=course_id,
+                course_slug=cast("str | None", course.slug),
+            )
             _LOG.info(
                 "seed_target course_id=%s course_name=%r course_slug=%s",
                 course.id,
@@ -564,12 +737,14 @@ def main(argv: list[str] | None = None) -> int:
         "--course-id",
         type=int,
         default=None,
-        help="existing target course id (required with --pack-dir)",
+        help="existing target course id; required with --pack-dir and for a "
+        "course-pinned subject, otherwise needs --subject-slug",
     )
     parser.add_argument(
         "--subject-slug",
         default=None,
-        help="external subject slug (default: --pack-dir folder name)",
+        help="with --pack-dir, the slug to store (default: its folder name); "
+        "without it, seed only this in-repo subject",
     )
     parser.add_argument(
         "--expect-course-slug", default=None, help="abort unless --course-id has this slug"
@@ -592,17 +767,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.pack_dir is not None and args.course_id is None:
         print("ERROR: --pack-dir requires --course-id", file=sys.stderr)
         return 2
-    if args.pack_dir is None and any(
-        value is not None for value in (args.course_id, args.subject_slug, args.expect_course_slug)
-    ):
-        print(
-            "ERROR: --course-id, --subject-slug and --expect-course-slug require --pack-dir",
-            file=sys.stderr,
-        )
+    if args.pack_dir is None and args.expect_course_slug is not None:
+        print("ERROR: --expect-course-slug requires --pack-dir", file=sys.stderr)
         return 2
     try:
         if args.pack_dir is None:
-            stats = asyncio.run(seed(db_url, dry_run=args.dry_run))
+            stats = asyncio.run(
+                seed(
+                    db_url,
+                    dry_run=args.dry_run,
+                    subject_slug=args.subject_slug,
+                    course_id=args.course_id,
+                )
+            )
         else:
             stats = asyncio.run(
                 seed_external_pack(

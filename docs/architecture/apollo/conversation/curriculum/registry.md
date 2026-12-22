@@ -10,7 +10,7 @@ related:
   - apollo/conversation/curriculum/db
   - apollo/conversation/parser/parser-llm
   - apollo/persistence/models
-last_verified: 2026-12-21
+last_verified: 2026-12-22
 stub: false
 ---
 
@@ -65,6 +65,11 @@ to `app.problems`; packs without it retain the existing validation behavior.
   textbook text, fetched pages and other course-specific authoring data belong
   in external packs. Only generic schemas, loaders, seeders and synthetic test
   fixtures belong here.
+- **`intermediate_micro` is a course-pinned slug with no directory here.** Its
+  pack lives outside the repository. The seed scripts put that slug only into
+  the course `econ-50-intermediate-microeconomics` and refuse any other subject
+  there (`platform/ops-seed-scripts`), so an external pack for that course must be
+  seeded with `--subject-slug intermediate_micro`.
 - `ForbiddenNamedLaws.all_terms()` unions four lowercased lists (named laws,
   concepts, domains, units) — consumed by the now-vestigial output-filter pre-filter.
 

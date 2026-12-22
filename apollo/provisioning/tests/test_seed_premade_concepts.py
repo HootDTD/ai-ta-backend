@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from apollo.persistence.models import Concept
 from apollo.provisioning.concept_match import norm_slug
 from database.models import Course
+from scripts.seed_apollo_concept_registry import SeedTargetError
 from scripts.seed_premade_concepts import seed_premade_concepts
 
 _CONCEPTS = [
@@ -159,3 +160,73 @@ async def test_seed_backfills_vocab_and_name_on_existing_row(db_session, tmp_pat
     ).scalar_one()
     assert row.display_name == "Integration by Parts"  # empty name backfilled
     assert list(row.canonical_symbols) == ["x", "u"]  # empty vocab filled
+
+
+@pytest.mark.asyncio
+async def test_course_pinned_subject_is_refused_outside_its_course(db_session):
+    other = await _space(db_session, "pin-other")
+    with pytest.raises(SeedTargetError, match="pinned to course"):
+        await seed_premade_concepts(
+            db_session,
+            search_space_id=other,
+            subject_slug="intermediate_micro",
+            subject_display_name="Intermediate Micro",
+            concepts=[{"slug": "budget-line", "name": "Budget Line", "desc": "m = p1x1 + p2x2"}],
+        )
+    seeded = await db_session.execute(
+        select(func.count()).select_from(Concept).where(Concept.course_id == other)
+    )
+    assert seeded.scalar_one() == 0
+
+
+@pytest.mark.asyncio
+async def test_pinned_course_takes_only_its_own_subject(db_session):
+    econ = Course(
+        name="ECON 50", slug="econ-50-intermediate-microeconomics", subject_name="Economics"
+    )
+    db_session.add(econ)
+    await db_session.flush()
+    with pytest.raises(SeedTargetError, match="reserved for subject intermediate_micro"):
+        await seed_premade_concepts(
+            db_session,
+            search_space_id=int(econ.id),
+            subject_slug="calculus_2",
+            subject_display_name="Calculus 2",
+            concepts=_CONCEPTS,
+        )
+    report = await seed_premade_concepts(
+        db_session,
+        search_space_id=int(econ.id),
+        subject_slug="intermediate_micro",
+        subject_display_name="Intermediate Micro",
+        concepts=[{"slug": "budget-line", "name": "Budget Line", "desc": "m = p1x1 + p2x2"}],
+    )
+    assert report.created == 1
+
+
+@pytest.mark.asyncio
+async def test_pin_ignores_spelling_and_covers_the_vocabulary_source(db_session, tmp_path):
+    other = await _space(db_session, "pin-spelling")
+    concepts = [{"slug": "budget-line", "name": "Budget Line", "desc": "m = p1x1 + p2x2"}]
+    with pytest.raises(SeedTargetError, match="pinned to course"):
+        await seed_premade_concepts(
+            db_session,
+            search_space_id=other,
+            subject_slug="Intermediate-Micro",
+            subject_display_name="Intermediate Micro",
+            concepts=concepts,
+        )
+    # Another subject's rows must not be given the pinned subject's vocabulary either.
+    with pytest.raises(SeedTargetError, match="pinned to course"):
+        await seed_premade_concepts(
+            db_session,
+            search_space_id=other,
+            subject_slug="econ_notes",
+            subject_display_name="Econ notes",
+            concepts=concepts,
+            vocab_dir=tmp_path / "intermediate_micro" / "concepts",
+        )
+    seeded = await db_session.execute(
+        select(func.count()).select_from(Concept).where(Concept.course_id == other)
+    )
+    assert seeded.scalar_one() == 0

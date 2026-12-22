@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from apollo.persistence.models import Concept
 from apollo.provisioning.concept_match import norm_slug
+from scripts.seed_apollo_concept_registry import assert_course_accepts_subject
 
 _SUBJECTS_ROOT = Path(__file__).resolve().parent.parent / "apollo" / "subjects"
 
@@ -69,6 +70,15 @@ async def seed_premade_concepts(
     concepts: list[dict],
     vocab_dir: Path | None = None,
 ) -> PremadeSeedReport:
+    # Raises SeedTargetError before any write: a course-pinned subject goes only
+    # into its course, and that course takes no other subject from a seed script.
+    await assert_course_accepts_subject(db, subject_slug=subject_slug, course_id=search_space_id)
+    if vocab_dir is not None:
+        # The vocabulary source is <subjects>/<subject>/concepts: a pinned
+        # subject's vocabulary must not be copied into another course either.
+        await assert_course_accepts_subject(
+            db, subject_slug=vocab_dir.parent.name, course_id=search_space_id
+        )
     existing = (
         (
             await db.execute(

@@ -168,13 +168,13 @@ def test_structured_citations_maps_only_used_markers():
     entries, id_to_row, store_meta = formatter.call_args.args
     assert entries == [{"id": "used", "snippet": used}]
     assert id_to_row["used"] == {
-        "store_key": "55",
+        "store_key": "upload:55",
         "store_kind": "other",
         "source_path": "document-10.pdf",
         "page": 1,
         "bbox": [1, 2, 3, 4],
     }
-    assert store_meta["55"] == {
+    assert store_meta["upload:55"] == {
         "kind": "other",
         "week": 3,
         "average_confidence": 0.98,
@@ -182,7 +182,129 @@ def test_structured_citations_maps_only_used_markers():
         "teacher_upload_id": 55,
         "page_asset": "page-1.png",
         "raw_latex": "x^2",
+        "source_url": None,
+        "section_locator": None,
+        "document_id": 10,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Web-textbook sections: no page number, marker "[Label, §8.2]"
+# --------------------------------------------------------------------------- #
+_SECTION_URL = "https://book.example/textbooks/micro/consumer/demand/cobb_douglas"
+_WEB_MARKER = "[Demand Functions for Cobb-Doug, §8.2]"
+
+
+def _web_chunk(chunk_id: int, *, document_id: int = 31) -> dict:
+    return {
+        "chunk_id": chunk_id,
+        "content": "8.2 Demand Functions\n\nSpend a fixed share of income on each good.",
+        "page_number": None,
+        "section_path": "Chapter 8 > 8.2 Demand Functions",
+        "chunk_type": "body",
+        "figure_id": None,
+        "doc_title": "8.2 Demand Functions for Cobb-Douglas Utility Functions",
+        "material_kind": "textbook",
+        "week": None,
+        "source_path": "",
+        "final_score": 0.9,
+        "metadata": {
+            "source_kind": "web",
+            "source_url": _SECTION_URL,
+            "section_locator": "8.2",
+            "document_id": document_id,
+            "material_kind": "textbook",
+        },
+    }
+
+
+def _pdf_chunk(chunk_id: int, *, upload_id: str) -> dict:
+    return {
+        "chunk_id": chunk_id,
+        "content": "Budget sets from the slides.",
+        "page_number": 4,
+        "section_path": "",
+        "chunk_type": "body",
+        "figure_id": None,
+        "doc_title": "Budget Slides",
+        "material_kind": "slides",
+        "week": None,
+        "source_path": "",
+        "final_score": 0.5,
+        "metadata": {"material_kind": "slides", "teacher_upload_id": upload_id, "document_id": 77},
+    }
+
+
+def test_structured_citations_carry_the_section_link_for_a_web_textbook():
+    from retrieval.context_packer import pack_context
+
+    snippets = pack_context([_web_chunk(7), _web_chunk(8)], token_budget=800)
+    assert {sn.citation_marker for sn in snippets} == {_WEB_MARKER}
+    assert {sn.page for sn in snippets} == {0}  # a web section has no page
+
+    structured = _structured_citations(SimpleNamespace(snippets=snippets), [_WEB_MARKER])
+
+    assert len(structured) == 1
+    citation = structured[0]
+    assert citation["label"] == _WEB_MARKER
+    assert citation["source_url"] == _SECTION_URL
+    assert citation["section"] == "8.2"
+    assert citation["doc_id"] == 31
+    assert citation["chunk_ids"] == [7, 8]
+    assert not citation["page"]
+
+
+def test_structured_citations_keep_a_web_document_and_an_upload_with_one_number_apart():
+    from retrieval.context_packer import pack_context
+
+    for order in (
+        [_web_chunk(7, document_id=412), _pdf_chunk(9, upload_id="412")],
+        [_pdf_chunk(9, upload_id="412"), _web_chunk(7, document_id=412)],
+    ):
+        snippets = pack_context(order, token_budget=2000)
+        markers = [sn.citation_marker for sn in snippets]
+
+        structured = _structured_citations(SimpleNamespace(snippets=snippets), markers)
+
+        by_label = {c["label"]: c for c in structured}
+        assert set(by_label) == {_WEB_MARKER, "[Budget Slides, p. 4]"}
+        web_out, pdf_out = by_label[_WEB_MARKER], by_label["[Budget Slides, p. 4]"]
+        assert (web_out["source_url"], web_out["doc_id"], web_out["teacher_upload_id"]) == (
+            _SECTION_URL,
+            412,
+            None,
+        )
+        assert (pdf_out["source_url"], pdf_out["doc_id"], pdf_out["section"]) == (None, None, None)
+        assert str(pdf_out["teacher_upload_id"]) == "412"
+
+
+def test_structured_citations_match_the_main_ask_endpoint():
+    """The Ask Hoot aside and /ask must describe one source the same way."""
+    from retrieval.context_packer import pack_context
+    from server import _structured_citations_from_bundle
+
+    snippets = pack_context(
+        [_web_chunk(7), _web_chunk(8), _pdf_chunk(9, upload_id="412")], token_budget=2000
+    )
+    bundle = SimpleNamespace(snippets=snippets)
+    markers = [sn.citation_marker for sn in snippets]
+
+    assert _structured_citations(bundle, markers) == _structured_citations_from_bundle(
+        bundle, markers
+    )
+
+
+def test_structured_citations_key_a_source_with_no_ids_by_its_title():
+    untracked = _snippet(snippet_id="loose", document_id=10, marker="[Handout p. 1]")
+    untracked.metadata.pop("document_id")
+    formatter = MagicMock(return_value=("formatted", []))
+
+    with patch("citations.formatter.format_citations", new=formatter):
+        _structured_citations(SimpleNamespace(snippets=[untracked]), ["[Handout p. 1]"])
+
+    _, id_to_row, store_meta = formatter.call_args.args
+    assert id_to_row["loose"]["store_key"] == "Document 10"
+    assert store_meta["Document 10"]["document_id"] is None
 
 
 def test_structured_citations_ignores_non_string_markers():

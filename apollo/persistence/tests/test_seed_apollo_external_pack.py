@@ -412,10 +412,10 @@ async def test_answer_check_is_stripped_from_insert_and_update(
 
 
 def test_cli_rejects_external_only_options_without_pack(capsys: pytest.CaptureFixture[str]) -> None:
-    result = registry.main(["--database-url", "unused", "--course-id", "17"])
+    result = registry.main(["--database-url", "unused", "--expect-course-slug", "invented"])
 
     assert result == 2
-    assert "require --pack-dir" in capsys.readouterr().err
+    assert "requires --pack-dir" in capsys.readouterr().err
 
 
 def test_cli_dispatches_legacy_and_external_paths(
@@ -423,7 +423,8 @@ def test_cli_dispatches_legacy_and_external_paths(
 ) -> None:
     pack = _make_pack(tmp_path, [])
 
-    async def fake_legacy(database_url: str, *, dry_run: bool):
+    async def fake_legacy(database_url: str, **kwargs):
+        assert kwargs == {"dry_run": False, "subject_slug": None, "course_id": None}
         return {"subjects": 1, "concepts": 1, "problems": 0}
 
     async def fake_external(database_url: str, **kwargs):
@@ -568,6 +569,23 @@ async def test_external_seed_rejects_unknown_and_mismatched_courses_then_writes(
 
     assert stats == {"subjects": 1, "concepts": 1, "problems": 1}
     assert (state["concepts"], state["problems"], state["commits"]) == (1, 1, 1)
+
+    pinned_slug = registry._COURSE_PINNED_SUBJECTS["intermediate_micro"]
+    state["course"] = SimpleNamespace(id=17, name="Pinned Course", slug=pinned_slug)
+    with pytest.raises(registry.SeedInputError, match="reserved for subject"):
+        await registry.seed_external_pack("unused", pack_dir=pack, course_id=17)
+    assert state["commits"] == 1
+    await registry.seed_external_pack(
+        "unused", pack_dir=pack, course_id=17, subject_slug="intermediate_micro"
+    )
+    assert state["commits"] == 2
+
+    state["course"] = SimpleNamespace(id=17, name="Invented Course", slug="invented-course")
+    with pytest.raises(registry.SeedInputError, match="pinned to course"):
+        await registry.seed_external_pack(
+            "unused", pack_dir=pack, course_id=17, subject_slug="intermediate_micro"
+        )
+    assert state["commits"] == 2
 
 
 @pytest.mark.asyncio
