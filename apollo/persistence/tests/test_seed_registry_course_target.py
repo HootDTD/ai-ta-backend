@@ -8,6 +8,7 @@ create a course.
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -33,7 +34,22 @@ from scripts.seed_apollo_concept_registry import (
 _ECON_SLUG = "econ-50-intermediate-microeconomics"
 _OTHER_ID = 1
 _ECON_ID = 7
+_REAL_REGISTRY = registry_seed._REGISTRY_ROOT
+_PINNED_CONCEPTS = 2
+_PINNED_PROBLEMS = 5
 _SCHEMA_MAP = {"schema_translate_map": {"app": None, "internal": None}}
+
+
+@pytest.fixture(autouse=True)
+def _registry_with_a_pinned_subject(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real pinned pack is private, so a demo subject stands in for it."""
+    root = tmp_path_factory.mktemp("registry")
+    for name in ("calculus_2", "fluid_mechanics", "macroeconomics"):
+        shutil.copytree(_REAL_REGISTRY / name, root / name)
+    shutil.copytree(_REAL_REGISTRY / "macroeconomics", root / "intermediate_micro")
+    monkeypatch.setattr(registry_seed, "_REGISTRY_ROOT", root)
 
 
 @pytest_asyncio.fixture
@@ -244,8 +260,8 @@ def test_bare_walk_leaves_pinned_subjects_out():
 def test_named_subject_selects_only_that_subject():
     selected = _select_subjects(_scan_registry(), "intermediate_micro")
     assert {entry[0] for entry in selected} == {"intermediate_micro"}
-    assert len(selected) == 8
-    assert sum(len(entry[3]) for entry in selected) == 24
+    assert len(selected) == _PINNED_CONCEPTS
+    assert sum(len(entry[3]) for entry in selected) == _PINNED_PROBLEMS
 
 
 def test_unknown_subject_is_refused():
@@ -259,12 +275,12 @@ def test_unknown_subject_is_refused():
 @pytest.mark.asyncio
 async def test_pinned_subject_lands_only_in_its_course(db_url: str, session: AsyncSession):
     stats = await seed(db_url, subject_slug="intermediate_micro", course_id=_ECON_ID)
-    assert stats["concepts"] == 8
-    assert stats["problems"] == 24
+    assert stats["concepts"] == _PINNED_CONCEPTS
+    assert stats["problems"] == _PINNED_PROBLEMS
 
-    assert await _counts(session) == {(_ECON_ID, "intermediate_micro"): 8}
+    assert await _counts(session) == {(_ECON_ID, "intermediate_micro"): _PINNED_CONCEPTS}
     problems = (await session.execute(select(Problem))).scalars().all()
-    assert len(problems) == 24
+    assert len(problems) == _PINNED_PROBLEMS
     assert {int(p.course_id) for p in problems} == {_ECON_ID}
     assert {int(p.tier) for p in problems} == {2}
     concepts = (await session.execute(select(Concept))).scalars().all()
@@ -277,8 +293,10 @@ async def test_pinned_subject_lands_only_in_its_course(db_url: str, session: Asy
 async def test_reseeding_the_pinned_subject_adds_no_rows(db_url: str, session: AsyncSession):
     await seed(db_url, subject_slug="intermediate_micro", course_id=_ECON_ID)
     await seed(db_url, subject_slug="intermediate_micro", course_id=_ECON_ID)
-    assert await _counts(session) == {(_ECON_ID, "intermediate_micro"): 8}
-    assert (await session.execute(select(func.count()).select_from(Problem))).scalar_one() == 24
+    assert await _counts(session) == {(_ECON_ID, "intermediate_micro"): _PINNED_CONCEPTS}
+    assert (
+        await session.execute(select(func.count()).select_from(Problem))
+    ).scalar_one() == _PINNED_PROBLEMS
 
 
 @pytest.mark.asyncio
@@ -300,7 +318,7 @@ async def test_bare_walk_never_seeds_the_pinned_subject(db_url: str, session: As
 @pytest.mark.asyncio
 async def test_dry_run_rolls_back(db_url: str, session: AsyncSession):
     stats = await seed(db_url, dry_run=True, subject_slug="intermediate_micro", course_id=_ECON_ID)
-    assert stats["problems"] == 24
+    assert stats["problems"] == _PINNED_PROBLEMS
     assert await _counts(session) == {}
 
 
@@ -329,3 +347,8 @@ def test_cli_reports_a_refused_target_with_exit_code_two(db_url: str, capsys):
     )
     assert code == 2
     assert "pinned to course" in capsys.readouterr().err
+
+
+def test_no_pinned_course_pack_is_in_the_public_repository():
+    for slug in registry_seed._COURSE_PINNED_SUBJECTS:
+        assert not (_REAL_REGISTRY / slug).exists()

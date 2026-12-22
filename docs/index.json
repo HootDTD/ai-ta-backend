@@ -198,7 +198,6 @@
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
     "apollo/subjects/fluid_mechanics/__init__.py": "apollo/conversation/curriculum/registry",
-    "apollo/subjects/intermediate_micro/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/macroeconomics/__init__.py": "apollo/conversation/curriculum/registry",
     "auth.py": "platform/auth",
     "campaign/README.md": "campaign/transcript-replay",
@@ -441,7 +440,6 @@
         "apollo/subjects/__init__.py",
         "apollo/subjects/calculus_2/__init__.py",
         "apollo/subjects/fluid_mechanics/__init__.py",
-        "apollo/subjects/intermediate_micro/__init__.py",
         "apollo/subjects/macroeconomics/__init__.py"
       ]
     },

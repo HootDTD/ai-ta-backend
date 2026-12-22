@@ -95,9 +95,10 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _concept_dir(subject_slug: str, concept_slug: str) -> Path:
+def _concept_dir(subject_slug: str, concept_slug: str, pack_dir: Path | None = None) -> Path:
     """On-disk source dir for one concept: ``.../subjects/<s>/concepts/<c>/``."""
-    return _SUBJECTS_ROOT / subject_slug / "concepts" / concept_slug
+    subject_dir = pack_dir if pack_dir is not None else _SUBJECTS_ROOT / subject_slug
+    return subject_dir / "concepts" / concept_slug
 
 
 @dataclass(frozen=True)
@@ -183,9 +184,7 @@ def _node_key_index(problems: list[dict]) -> dict[str, dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-async def _resolve_search_space_id(
-    session: AsyncSession, search_space_id: int | None
-) -> int:
+async def _resolve_search_space_id(session: AsyncSession, search_space_id: int | None) -> int:
     """Resolve the course id, defaulting to the smallest course."""
     if search_space_id is not None:
         return search_space_id
@@ -202,6 +201,7 @@ async def _resolve_concepts(
     concept_slug: str | None,
     search_space_id: int | None,
     source_subject_slug: str,
+    pack_dir: Path | None = None,
 ) -> list[_ConceptTarget]:
     """Resolve the target concept(s) for one course generically (D7).
 
@@ -238,7 +238,7 @@ async def _resolve_concepts(
             concept_id=row_id,
             course_id=space_id,
             slug=row_slug,
-            source_dir=_concept_dir(source_subject_slug, row_slug),
+            source_dir=_concept_dir(source_subject_slug, row_slug, pack_dir),
         )
         for row_id, row_slug in rows
     ]
@@ -339,9 +339,7 @@ async def _insert_prereqs(
         if existing is not None:
             skipped += 1
             continue
-        session.add(
-            EntityPrereq(course_id=course_id, from_entity_id=from_id, to_entity_id=to_id)
-        )
+        session.add(EntityPrereq(course_id=course_id, from_entity_id=from_id, to_entity_id=to_id))
         inserted += 1
     await session.flush()
     return inserted, skipped
@@ -466,12 +464,13 @@ async def _seed_concept(
 async def seed(
     database_url: str,
     *,
-    subject_slug: str = _DEFAULT_SUBJECT_SLUG,
+    subject_slug: str | None = None,
     concept_slug: str | None = None,
     search_space_id: int | None = None,
     source_subject_slug: str | None = None,
     dry_run: bool = False,
     write_disk: bool = True,
+    pack_dir: str | Path | None = None,
 ) -> dict[str, int]:
     """Run the Layer-1 seed for a subject's concept(s) of one course.
 
@@ -487,6 +486,15 @@ async def seed(
          "prereqs_skipped", "misconceptions_linked", "problems_annotated",
          "concepts_seeded"}
     """
+    resolved_pack = None
+    if pack_dir is not None:
+        if search_space_id is None:
+            raise ValueError("--pack-dir requires --search-space-id (never the lowest course)")
+        from scripts.seed_apollo_concept_registry import _external_pack_dir
+
+        resolved_pack = _external_pack_dir(pack_dir)
+    subject_slug = subject_slug or (resolved_pack.name if resolved_pack else _DEFAULT_SUBJECT_SLUG)
+
     engine_options = (
         {"execution_options": {"schema_translate_map": {"app": None, "internal": None}}}
         if database_url.startswith("sqlite")
@@ -513,6 +521,7 @@ async def seed(
                 concept_slug=concept_slug,
                 search_space_id=search_space_id,
                 source_subject_slug=source_subject_slug or subject_slug,
+                pack_dir=resolved_pack,
             )
 
             for target in targets:
@@ -541,9 +550,17 @@ def main(argv: list[str] | None = None) -> int:
         help="async PostgreSQL URL (defaults to env DATABASE_URL)",
     )
     parser.add_argument(
+        "--pack-dir",
+        default=None,
+        help="external subject folder containing concepts/",
+    )
+    parser.add_argument(
         "--subject-slug",
-        default=_DEFAULT_SUBJECT_SLUG,
-        help=f"subject slug to seed (default: {_DEFAULT_SUBJECT_SLUG})",
+        default=None,
+        help=(
+            "subject slug to seed (default: --pack-dir folder name, otherwise "
+            f"{_DEFAULT_SUBJECT_SLUG})"
+        ),
     )
     parser.add_argument(
         "--concept-slug",
@@ -586,11 +603,13 @@ def main(argv: list[str] | None = None) -> int:
     stats = asyncio.run(
         seed(
             db_url,
-            subject_slug=args.subject_slug,
+            subject_slug=args.subject_slug
+            or (None if args.pack_dir is not None else _DEFAULT_SUBJECT_SLUG),
             concept_slug=args.concept_slug,
             search_space_id=args.search_space_id,
             dry_run=args.dry_run,
             write_disk=args.write_disk,
+            pack_dir=args.pack_dir,
         )
     )
     print(f"seeded: {stats}")
