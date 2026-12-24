@@ -6,6 +6,7 @@ owns:
 related:
   - rag-pipeline/main-ai
   - apollo/stages/structured-llm
+  - apollo/stages/authoring/compare
 last_verified: 2026-12-24
 stub: false
 ---
@@ -38,6 +39,10 @@ design. Per-surface overrides still layer on top from the environment
 - Do not reintroduce `MAIN_MODEL`/`MAIN_REASONING_EFFORT` as env vars — the
   hardcode is the fix for the pre-reset drift. (Per D15 this doc names the
   constants but not their current values, which are volatile.)
+- The authoring rows (`problem_writer`, `cold_solve`, `idea_compare`,
+  `leak_judge`) are sized from the writer comparison
+  (`apollo/stages/authoring/compare`). A truncated check reply throws the
+  problem away, so re-measure before lowering a cap.
 - The stage tables have no env override. Every `STAGE_CALLS` row must be in the
   ceiling and have a price (`apollo/stages/tests/test_model_pins.py`).
 

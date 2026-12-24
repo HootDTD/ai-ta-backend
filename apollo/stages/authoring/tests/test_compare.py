@@ -198,7 +198,7 @@ async def test_a_problem_stopped_by_the_budget_keeps_its_charges(tmp_path: Path)
     client = _Models(full=True)
 
     results = await run_comparison(
-        (_SOL,), _BRIEFS, max_usd=Decimal("0.5"), out=tmp_path / "out.jsonl", client=client
+        (_SOL,), _BRIEFS, max_usd=Decimal("0.4"), out=tmp_path / "out.jsonl", client=client
     )
 
     assert [(r["status"], r["reason"]) for r in results] == [("unfinished", "budget")]
