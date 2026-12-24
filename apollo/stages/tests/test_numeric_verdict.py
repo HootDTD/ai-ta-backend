@@ -314,6 +314,12 @@ def test_numeric_miss_only_created_by_code() -> None:
     assert constructors == {"apollo/stages/numeric_verdict.py"}
 
 
+def test_a_wrong_answer_is_judged_without_the_inputs() -> None:
+    """``inputs`` is optional: leaving it out only means no carried slip is looked for."""
+    check = _check("162555", "Pa", symbol="P2", expression="P1 + rho")
+    assert judge_numeric("103695 Pa", check).outcome == "wrong"
+
+
 @pytest.mark.parametrize(("expected", "texts"), [("0.5", "1 0"), ("0.8", "1 0"), ("0.9", "1")])
 def test_short_expected_values_need_their_digits(expected: str, texts: str) -> None:
     """Rule 10: "1" is 0.5 rounded to units, and is still not an answer to credit."""

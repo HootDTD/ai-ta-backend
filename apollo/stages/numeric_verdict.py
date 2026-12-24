@@ -336,6 +336,8 @@ def _carried(
     check: StoredNumericCheck, inputs: Mapping[str, Decimal], reported: Mapping[str, Decimal]
 ) -> tuple[Decimal, tuple[str, ...]] | None:
     """The expression over the student's own earlier values, and which of them differ."""
+    if not inputs:
+        return None
     checked = check_expression(check.expression, names=inputs, bound=check.bound)
     changed = tuple(sorted(n for n in checked.names if n in reported and reported[n] != inputs[n]))
     if checked.uses_calculus or not changed:

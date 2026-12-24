@@ -29,7 +29,8 @@ stub: false
 - `CARRY_SIG_FIGS = 3` (owner decision).
 - `judge_numeric(message, check, *, inputs, reported, later) -> NumericVerdict`.
   `inputs` is `script_schema.evaluation_inputs`; `reported` is the student's own
-  values by check symbol; `later` are the checks not reached.
+  values by check symbol; `later` are the checks not reached. Without `inputs`
+  no carried slip is looked for.
 - `judge_symbolic(message, check) -> "correct" | "wrong" | "unreadable"`.
 
 `NumericVerdict(outcome, rounded, cause, part, value, written, unit,
