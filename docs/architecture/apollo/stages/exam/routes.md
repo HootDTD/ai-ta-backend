@@ -90,9 +90,9 @@ stub: false
   transcript or refused: the grading claim updates the same row.
 - The session row is locked, never updated: a stale grading claim is recognised
   by its `updated_at`.
-- Accepted gap: if the process dies, or the write fails, between the grade commit
-  and the `report` UPDATE, every replay of that attempt has no `topics` or
-  `feedback`. The same holds for a replay served before that UPDATE lands.
+- Accepted gap: a process death or failed write between the grade commit and the
+  `report` UPDATE leaves every replay without `topics` or `feedback`; so does a
+  replay served before that UPDATE lands.
 - Logs carry ids, turn index and length, never the text.
 
 ## Env flags

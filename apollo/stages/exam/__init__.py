@@ -1,1 +1,1 @@
-SERVED_STAGES: tuple[int, ...] = ()
+SERVED_STAGES: tuple[int, ...] = (5,)

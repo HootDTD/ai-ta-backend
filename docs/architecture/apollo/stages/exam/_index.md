@@ -15,8 +15,8 @@ stub: false
 
 **Parent router:** [`stages/_index`](../_index.md).
 
-The package `__init__.py` holds only `SERVED_STAGES`, `()` until stage 5 is
-served; `implemented_stages()` reads it at call time.
+The package `__init__.py` holds only `SERVED_STAGES`, `(5,)`: stage 5 is served.
+`implemented_stages()` reads it at call time.
 
 ## Leaf docs
 
