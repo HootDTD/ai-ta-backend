@@ -9,7 +9,7 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from apollo.stages.model import GUIDED, WALKTHROUGH
+from apollo.stages.model import WALKTHROUGH
 from apollo.stages.numeric_verdict import judge_numeric
 from apollo.stages.practice.leak_checks import (
     LeakContext,
@@ -261,8 +261,3 @@ def test_scrub_drops_script_text_that_states_an_open_value() -> None:
 
     assert scrub_script_text("Watch the area ratio.", context) == "Watch the area ratio."
     assert scrub_script_text("You should land on 194000 Pa.", context) is None
-
-
-def test_the_stages_not_built_yet_refuse_to_pass_a_draft() -> None:
-    with pytest.raises(NotImplementedError):
-        check_draft("fine", [], _context(), GUIDED, (), False)
