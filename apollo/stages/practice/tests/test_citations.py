@@ -172,7 +172,8 @@ def test_retrieval_failure_gives_no_sources_and_no_error(
     db = _Db()
 
     assert _find(db) == StepSources()
-    assert db.rollbacks == 1
+    # The failure was the lookup session's: the turn's transaction is left alone.
+    assert db.rollbacks == 0
 
 
 def test_a_slow_retrieval_is_given_up(
@@ -186,7 +187,7 @@ def test_a_slow_retrieval_is_given_up(
     db = _Db()
 
     assert _find(db) == StepSources()
-    assert db.rollbacks == 1
+    assert db.rollbacks == 0
 
 
 def test_a_step_with_no_stored_source_is_reloaded_without_a_query() -> None:

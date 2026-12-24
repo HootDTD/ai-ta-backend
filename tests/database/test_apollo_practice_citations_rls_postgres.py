@@ -8,9 +8,10 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -22,7 +23,7 @@ from apollo.stages.practice import citations
 from apollo.stages.practice.state import PracticeState, StepSources
 from apollo.stages.practice.tests import _builders, _seed
 from apollo.stages.tests import factories
-from database.models import EMBEDDING_DIM, Document, DocumentChunk
+from database.models import EMBEDDING_DIM, Document, DocumentChunk, Upload
 from tests.conftest import PGVECTOR_CONNECT_ARGS
 from tests.database import _stages_runtime_db
 
@@ -71,16 +72,38 @@ async def _practice() -> _Practice:
 
 async def _textbook(course_id: int, title: str) -> tuple[int, int]:
     """(document id, chunk id) of an unweeked document with one chunk."""
+    return await _material(course_id, title, "textbook", week=None)
+
+
+async def _weekly_notes(course_id: int, title: str, week: int) -> tuple[int, int]:
+    return await _material(course_id, title, "notes", week=week)
+
+
+async def _material(course_id: int, title: str, kind: str, *, week: int | None) -> tuple[int, int]:
+    """One document and chunk; a weekly one has its upload row."""
     async with database.session.get_async_session() as db:
         document = Document(
             title=title,
-            material_kind="textbook",
+            material_kind=kind,
             content=title,
             content_hash=uuid.uuid4().hex,
+            week=week,
             course_id=course_id,
         )
         db.add(document)
         await db.flush()
+        if week is not None:
+            db.add(
+                Upload(
+                    course_id=course_id,
+                    document_id=document.id,
+                    week=week,
+                    kind=kind,
+                    title=title,
+                    status="ready",
+                    is_latest=True,
+                )
+            )
         chunk = DocumentChunk(
             course_id=course_id,
             document_id=document.id,
@@ -162,3 +185,63 @@ async def test_registered_solution_document_is_never_a_source_for_a_student() ->
         ["[Course text, p. 2]"],
         ["[Course text, p. 2]"],
     )
+
+
+async def test_released_weekly_notes_are_cited_and_an_unreleased_week_is_not() -> None:
+    practice = await _practice()
+    _, released = await _weekly_notes(practice.context.course_id, "Week two", 2)
+    _, unreleased = await _weekly_notes(practice.context.course_id, "Week nine", 9)
+
+    found = await _find(practice)
+
+    assert found == StepSources(chunk_ids=[released], markers=["[Week two, p. 2]"])
+    assert await _reload(practice, unreleased, released) == (
+        ["[Week two, p. 2]"],
+        ["[Week two, p. 2]"],
+    )
+
+
+async def test_another_courses_material_never_comes_back() -> None:
+    """The owner session has no row security, so the course filter is all there is."""
+    practice, other = await _practice(), await _practice()
+    _, own = await _textbook(practice.context.course_id, "Course text")
+    _, foreign_text = await _textbook(other.context.course_id, "Other text")
+    _, foreign_notes = await _weekly_notes(other.context.course_id, "Other week", 2)
+
+    found = await _find(practice)
+
+    assert found.chunk_ids == [own]
+    assert await _reload(practice, foreign_text, own, foreign_notes) == (
+        ["[Course text, p. 2]"],
+        ["[Course text, p. 2]"],
+    )
+    assert await _reload(practice, foreign_text, foreign_notes) == ([], [])
+
+
+async def test_a_failed_lookup_leaves_the_turns_transaction_alone(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The failure here is a write, which the read-only lookup session refuses."""
+    practice = await _practice()
+    document, _ = await _textbook(practice.context.course_id, "Course text")
+
+    async def writes(**kwargs: Any) -> None:
+        await kwargs["db_session"].execute(
+            update(Document).where(Document.id == document).values(title="changed")
+        )
+        await kwargs["db_session"].commit()
+
+    monkeypatch.setattr(citations, "retrieve_for_question", writes)
+    async with _turn_session(practice.student) as db:
+        await db.execute(text("SELECT set_config('apollo.turn', 'kept', true)"))
+
+        found = await citations.find_step_sources(
+            db, context=practice.context, script=_builders.fluid(), step_index=0, state=_state()
+        )
+
+        assert found == StepSources()
+        assert await db.scalar(text("SELECT current_setting('apollo.turn', true)")) == "kept"
+    failures = [r for r in caplog.records if r.message.startswith("apollo_practice_sources_failed")]
+    assert len(failures) == 1
+    async with database.session.get_async_session() as db:
+        assert (await db.get_one(Document, document)).title == "Course text"

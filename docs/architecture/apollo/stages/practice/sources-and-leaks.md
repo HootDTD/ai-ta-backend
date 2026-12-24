@@ -49,8 +49,8 @@ outside a math span or an `=` clause.
 ### Sources (`citations.py`)
 
 - `find_step_sources(db, *, context, script, step_index, state) -> StepSources`:
-  one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure rolls `db` back and
-  gives no sources, so call it before loading rows to change.
+  one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure gives no sources and one
+  log line, and leaves `db`'s transaction alone.
 - `reload_step_sources(...) -> SourceBundle`: re-reads the stored chunk ids
   through `active_document_conditions`, so week gating applies on every turn.
 - `render_sources(reply, cited, bundle) -> (content, chips)`: `[S1]` becomes the
@@ -60,9 +60,12 @@ outside a math span or an `=` clause.
   inputs or a surviving document, else `WITHHELD_NOTE`.
 
 A turn runs as `app_runtime` with the student's claims, which cannot read
-`app.provisioning_runs` (teacher-only). The solution-document ids are therefore
-read on a read-only owner session (`_lookup_session`). That session bypasses row
-security, so every query on it filters by the attempt's `course_id`.
+`app.provisioning_runs` or `app.uploads` (both teacher-only): the solution
+exclusion would be empty and no weekly notes or slides visible. The exclusion,
+the lookup and the reload therefore run on a read-only owner session
+(`_lookup_session`). That session bypasses row security, so the attempt's
+`course_id` on every query is the only wall between courses. `db` only reads the
+problem row.
 
 Survivors (both entry points): not a solution document, solution-kind snippet or
 the problem's own source document; no value or expression of an open step or of

@@ -80,9 +80,9 @@ class _Filters:
 
 @asynccontextmanager
 async def _lookup_session() -> AsyncIterator[AsyncSession]:
-    """A read-only owner session, for what a student's session cannot see:
-    provisioning runs and uploads are teacher-only. It bypasses row security, so
-    every query on it must filter by the attempt's course.
+    """A read-only owner session for source lookups: a student's session cannot read
+    provisioning runs or uploads, which are teacher-only. It bypasses row security,
+    so every query on it must filter by the attempt's course.
     """
     async with get_async_session() as lookup:
         await lookup.execute(text("SET TRANSACTION READ ONLY"))
@@ -90,7 +90,11 @@ async def _lookup_session() -> AsyncIterator[AsyncSession]:
 
 
 async def _filters(
-    db: AsyncSession, context: StageContext, script: StoredScript, state: PracticeState
+    db: AsyncSession,
+    lookup: AsyncSession,
+    context: StageContext,
+    script: StoredScript,
+    state: PracticeState,
 ) -> _Filters:
     problem_id = cast(int, context.problem_id)
     problem = await db.get(Problem, problem_id)
@@ -98,15 +102,13 @@ async def _filters(
         raise LookupError(f"no problem {problem_id}")
     facts = ProblemFacts.from_row(problem)
     own_document = cast("dict[str, Any]", problem.provenance or {}).get("document_id")
-    # The filter reads ``database_id``, which the ORM row does not have.
-    async with _lookup_session() as lookup:
-        # Without a problem id it reads no problem row, which would not be
-        # filtered by course; the course-wide set holds the paired solution too.
-        excluded = await _excluded_document_ids(
-            lookup,
-            course_id=context.course_id,
-            problem=cast(Any, SimpleNamespace(database_id=None)),
-        )
+    # No problem id: with one it reads the problem row without a course filter,
+    # and the paired solution it then adds is already in the course-wide set.
+    excluded = await _excluded_document_ids(
+        lookup,
+        course_id=context.course_id,
+        problem=cast(Any, SimpleNamespace(database_id=None)),
+    )
     if own_document is not None:
         excluded.add(int(own_document))
     leaks = leak_context(script, state, stage=context.stage, problem=facts, withhold_answer=True)
@@ -133,23 +135,21 @@ async def find_step_sources(
     step_index: int,
     state: PracticeState,
 ) -> StepSources:
-    """Look the step's sources up once. A failure means no sources, never a failed turn.
-
-    A failed lookup rolls ``db`` back, so call this before loading rows to change.
-    """
+    """Look the step's sources up once. A failure means no sources, never a failed turn."""
     try:
-        filters = await _filters(db, context, script, state)
-        snippets, _ = await asyncio.wait_for(
-            retrieve_for_question(
-                query=script.steps[step_index].retrieval_query,
-                keywords=[],
-                search_space_id=context.course_id,
-                db_session=db,
-                top_k=_TOP_K,
-                token_budget=_TOKEN_BUDGET,
-            ),
-            _LOOKUP_TIMEOUT_S,
-        )
+        async with _lookup_session() as lookup:
+            filters = await _filters(db, lookup, context, script, state)
+            snippets, _ = await asyncio.wait_for(
+                retrieve_for_question(
+                    query=script.steps[step_index].retrieval_query,
+                    keywords=[],
+                    search_space_id=context.course_id,
+                    db_session=lookup,
+                    top_k=_TOP_K,
+                    token_budget=_TOKEN_BUDGET,
+                ),
+                _LOOKUP_TIMEOUT_S,
+            )
         kept = _survivors(snippets, filters)
         sources = StepSources(
             chunk_ids=[int(snippet.id) for snippet in kept],
@@ -162,7 +162,6 @@ async def find_step_sources(
             step_index,
             exc_info=True,
         )
-        await db.rollback()
         return StepSources()
     _LOG.info(
         "apollo_practice_sources stage=lookup step=%s retrieved=%s survivors=%s",
@@ -186,24 +185,27 @@ async def reload_step_sources(
     if stored is None or not stored.chunk_ids:
         return SourceBundle()
     try:
-        filters = await _filters(db, context, script, state)
-        result = await db.execute(
-            select(DocumentChunk, Document)
-            .join(Document, Document.id == DocumentChunk.document_id)
-            .where(
-                DocumentChunk.id.in_(stored.chunk_ids),
-                DocumentChunk.course_id == context.course_id,
-                *active_document_conditions(context.course_id),
+        async with _lookup_session() as lookup:
+            filters = await _filters(db, lookup, context, script, state)
+            result = await lookup.execute(
+                select(DocumentChunk, Document)
+                .join(Document, Document.id == DocumentChunk.document_id)
+                .where(
+                    DocumentChunk.id.in_(stored.chunk_ids),
+                    DocumentChunk.course_id == context.course_id,
+                    *active_document_conditions(context.course_id),
+                )
+                .options(
+                    defer(DocumentChunk.embedding),
+                    defer(DocumentChunk.embedding_halfvec),
+                    defer(Document.embedding),
+                    defer(Document.content),
+                    defer(Document.source_markdown),
+                )
             )
-            .options(
-                defer(DocumentChunk.embedding),
-                defer(DocumentChunk.embedding_halfvec),
-                defer(Document.embedding),
-                defer(Document.content),
-                defer(Document.source_markdown),
-            )
-        )
-        chunks = {int(chunk.id): _chunk_dict(chunk, document) for chunk, document in result.all()}
+            chunks = {
+                int(chunk.id): _chunk_dict(chunk, document) for chunk, document in result.all()
+            }
         packed = pack_context(
             [chunks[chunk_id] for chunk_id in stored.chunk_ids if chunk_id in chunks],
             token_budget=_TOKEN_BUDGET,
@@ -216,7 +218,6 @@ async def reload_step_sources(
             step_index,
             exc_info=True,
         )
-        await db.rollback()
         return SourceBundle()
     _LOG.info(
         "apollo_practice_sources stage=reload step=%s stored=%s survivors=%s",
