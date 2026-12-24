@@ -77,6 +77,9 @@ from apollo.projections.performance import class_performance
 from apollo.provisioning.authored_sets.api import router as authored_sets_router
 from apollo.provisioning.concepts_api import router as teacher_concepts_router
 from apollo.provisioning.problem_generation.api import router as problem_generation_router
+from apollo.stages.errors import StageError
+from apollo.stages.exam.routes import router as exam_router
+from apollo.stages.practice.routes import router as practice_router
 from apollo.subjects.curriculum_db import list_course_concepts
 from auth import AuthContext
 from database.session import get_db_session
@@ -135,6 +138,8 @@ router = APIRouter(prefix="/apollo", tags=["apollo"])
 router.include_router(authored_sets_router)
 router.include_router(problem_generation_router)
 router.include_router(teacher_concepts_router)
+router.include_router(practice_router)
+router.include_router(exam_router)
 
 
 class FromHootRequest(BaseModel):
@@ -754,6 +759,13 @@ async def context_overflow_handler(request: Request, exc) -> JSONResponse:
     )
 
 
+async def stage_error_handler(request: Request, exc: StageError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_err_payload(exc.error_code, exc.message, **exc.extras),
+    )
+
+
 def register_exception_handlers(app) -> None:
     """Register all Apollo exception handlers onto the FastAPI app."""
     app.add_exception_handler(ParserCouldNotExtractError, parser_could_not_extract_handler)
@@ -778,3 +790,5 @@ def register_exception_handlers(app) -> None:
     app.add_exception_handler(ResolutionUnavailableError, resolution_unavailable_handler)
     app.add_exception_handler(TranscriptAuditUnavailableError, transcript_audit_unavailable_handler)
     app.add_exception_handler(ResolutionInvalidOutputError, resolution_invalid_output_handler)
+    # One handler for every stage refusal (apollo/stages/errors.py).
+    app.add_exception_handler(StageError, stage_error_handler)
