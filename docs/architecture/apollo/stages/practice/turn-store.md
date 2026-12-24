@@ -32,7 +32,8 @@ No model call here, and no transaction stays open for one.
   Reply(content, step, action, citations, usage, fallback), completion=None) ->
   FinishedTurn(reply_id, rev, progress, recap)`: stores the state, sets
   `opened_at` once, inserts Hoot's row, commits. `completion` is the script,
-  passed on the turn that finishes the problem.
+  passed on the turn that finishes the problem. `stage` is the claimed stage or
+  the one below it; anything else raises `ValueError` before any write.
 - `turn_store.release_turn(db, *, attempt_id, token)`: rolls back and clears
   the claim. Never raises. The turn runner calls it for any failure between
   accept and finish.
@@ -57,6 +58,10 @@ No model call here, and no transaction stays open for one.
   `hoot_tutor` and `metadata.tutor {step (1-based), action, citations, usage,
   fallback}`. `apollo/handlers/chat.py` persistence helpers are not used.
 
+- The recorded stage is the lowest one used (rule 21): `stage` is written in the
+  same guarded update as the state, so a drop and a finishing answer sent with
+  one rev cannot both land, and XP and the repeat rule read what was recorded.
+
 ## Completion (contracts 6.6)
 
 One commit holds: `practice_completed_at`, `xp_awarded`, the state with the
@@ -76,7 +81,8 @@ recap, the reply row, `apply_xp(commit=False)` and the session phase `REPORT`.
 
 `practice/tests/test_turn_store.py`, `test_finish.py`, `test_coached_recap.py`,
 `test_snapshot.py` (SQLite); `tests/database/test_apollo_practice_turn_store_postgres.py`
-(concurrency) and `test_apollo_practice_runtime_postgres.py` (row security).
+(concurrency), `test_apollo_practice_drop_down_postgres.py` (the lowest stage
+used) and `test_apollo_practice_runtime_postgres.py` (row security).
 
 ## Env flags
 
