@@ -210,6 +210,7 @@
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
+    "apollo/stages/selection.py": "apollo/stages/selection",
     "apollo/stages/topup_hook.py": "apollo/stages/topup",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
@@ -1518,6 +1519,14 @@
         "apollo/stages/scripts.py"
       ]
     },
+    "apollo/stages/selection": {
+      "path": "docs/architecture/apollo/stages/selection.md",
+      "kind": "leaf",
+      "description": "Which problem a stage may offer and start - per-stage offers, why a list is empty, and what Teach Apollo must skip.",
+      "owns": [
+        "apollo/stages/selection.py"
+      ]
+    },
     "apollo/stages/topup": {
       "path": "docs/architecture/apollo/stages/topup.md",
       "kind": "leaf",
@@ -2439,6 +2448,7 @@
         "apollo/stages/practice/_index",
         "apollo/stages/recommendation",
         "apollo/stages/scripts",
+        "apollo/stages/selection",
         "apollo/stages/topup"
       ]
     },

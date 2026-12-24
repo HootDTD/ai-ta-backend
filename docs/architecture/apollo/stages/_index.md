@@ -23,6 +23,7 @@ session routes already refuse a stage session.
 | [errors](errors.md) | Every stage refusal, one class per wire code | `apollo/stages/errors.py` |
 | [guards](guards.md) | Route guards, `StageContext`, stored-grade replay | `apollo/stages/guards.py`, `replay.py` |
 | [history](history.md) | What a student has done, stage by stage, and what is resumable | `apollo/stages/history.py` |
+| [selection](selection.md) | Which problem a stage may offer and start | `apollo/stages/selection.py` |
 | [recommendation](recommendation.md) | Which stage the picker preselects, and why | `apollo/stages/recommendation.py` |
 | [topup](topup.md) | Request for more model-written problems (stub) | `apollo/stages/topup_hook.py` |
 | [practice/_index](practice/_index.md) | sub-router: stages 1 to 3 | `apollo/stages/practice/` |
