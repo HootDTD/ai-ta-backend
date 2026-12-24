@@ -20,7 +20,8 @@ stub: false
 
 - `WALKTHROUGH, GUIDED, COACHED, TEACH_APOLLO, EXAM` = 1..5, the wire `stage`.
 - `PRACTICE_STAGES` (1,2,3), `GRADED_STAGES` (4,5), `ROW_STAGES` (1,2,3,5).
-- `SCRIPT_STATUSES`, `DIFFICULTIES`, `JOB_KINDS`, `JOB_STATES`.
+- `SCRIPT_STATUSES`, `DIFFICULTIES`, `JOB_KINDS`, `JOB_STATES`. `DIFFICULTIES`
+  is derived from `apollo.schemas.problem.Difficulty`.
 - `implemented_stages()` → stage 4 plus `practice.SERVED_STAGES` plus
   `exam.SERVED_STAGES`, sorted. Both are empty today.
 

@@ -45,11 +45,3 @@ def _check_values(constraint: str) -> set[str]:
 )
 def test_python_tuple_matches_sql_check(constraint: str, allowed: tuple[int | str, ...]) -> None:
     assert _check_values(constraint) == {str(value) for value in allowed}
-
-
-def test_job_difficulties_are_the_problem_schema_difficulties() -> None:
-    from typing import get_args
-
-    from apollo.schemas.problem import Difficulty
-
-    assert model.DIFFICULTIES == get_args(Difficulty)
