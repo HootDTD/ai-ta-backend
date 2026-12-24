@@ -10,6 +10,7 @@ related:
   - apollo/stages/authoring/writer
   - apollo/stages/authoring/checks
   - apollo/stages/authoring/pipeline
+  - apollo/stages/authoring/pull
   - apollo/persistence/stage-models
 last_verified: 2026-12-24
 stub: false
@@ -31,6 +32,7 @@ imported or copied.
 | [writer](writer.md) | Reply format, paid-call record and the one `problem_writer` call | `problem_draft.py`, `paid.py`, `writer.py` |
 | [checks](checks.md) | The five checks: format, numbers, near-copy, blind solve, answer leak | `checks.py` |
 | [pipeline](pipeline.md) | Brief to verdict, the one-transaction insert and the worker job step | `pipeline.py`, `worker.py` |
+| [pull](pull.md) | Pull, restore, retire a course; the operator CLI's preflight and listings | `pull.py`, `preflight.py` |
 | [../topup](../topup.md) | The request-path top-up | `topup.py`, `apollo/stages/topup_hook.py` |
 
 ## Cross-cutting invariants

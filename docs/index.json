@@ -203,7 +203,9 @@
     "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/paid.py": "apollo/stages/authoring/writer",
     "apollo/stages/authoring/pipeline.py": "apollo/stages/authoring/pipeline",
+    "apollo/stages/authoring/preflight.py": "apollo/stages/authoring/pull",
     "apollo/stages/authoring/problem_draft.py": "apollo/stages/authoring/writer",
+    "apollo/stages/authoring/pull.py": "apollo/stages/authoring/pull",
     "apollo/stages/authoring/spend.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/topup.py": "apollo/stages/topup",
     "apollo/stages/authoring/worker.py": "apollo/stages/authoring/pipeline",
@@ -382,6 +384,7 @@
     "retrieval/reranker.py": "rag-pipeline/reranker",
     "retrieval/store_bias.py": "rag-pipeline/store-bias",
     "ruff.toml": "platform/ci-workflows",
+    "scripts/apollo_stage_problems.py": "platform/ops-seed-scripts",
     "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
@@ -1498,6 +1501,15 @@
         "apollo/stages/authoring/worker.py"
       ]
     },
+    "apollo/stages/authoring/pull": {
+      "path": "docs/architecture/apollo/stages/authoring/pull.md",
+      "kind": "leaf",
+      "description": "Pulling and restoring model-written problems, retiring a course, and the operator CLI's preflight and listings.",
+      "owns": [
+        "apollo/stages/authoring/pull.py",
+        "apollo/stages/authoring/preflight.py"
+      ]
+    },
     "apollo/stages/authoring/queue": {
       "path": "docs/architecture/apollo/stages/authoring/queue.md",
       "kind": "leaf",
@@ -2169,7 +2181,7 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>",
+      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI, the step-script writer CLI and the model-written-problem CLI, run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
@@ -2177,7 +2189,8 @@
         "scripts/seed_premade_concepts.py",
         "scripts/seed_andes_classroom.py",
         "scripts/ingest_web_textbook.py",
-        "scripts/apollo_write_step_scripts.py"
+        "scripts/apollo_write_step_scripts.py",
+        "scripts/apollo_stage_problems.py"
       ]
     },
     "platform/vendor-openai-client": {
@@ -2666,6 +2679,7 @@
       "children": [
         "apollo/stages/authoring/checks",
         "apollo/stages/authoring/pipeline",
+        "apollo/stages/authoring/pull",
         "apollo/stages/authoring/queue",
         "apollo/stages/authoring/writer"
       ]
