@@ -25,6 +25,7 @@ def test_stage_groups() -> None:
 
 
 def test_wave_zero_serves_only_teach_apollo() -> None:
+    """No stage is offered before its routes exist. A module adding one updates this."""
     assert practice.SERVED_STAGES == ()
     assert exam.SERVED_STAGES == ()
     assert model.implemented_stages() == (4,)

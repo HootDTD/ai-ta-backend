@@ -18,6 +18,7 @@ from apollo.stages.tests.test_env_scrub import (  # noqa: F401
     test_ambient_stage_switches_are_scrubbed,
 )
 from config import settings
+from tests.gates_p32.conftest import _LADDER_ENV
 
 pytestmark = pytest.mark.unit
 
@@ -42,6 +43,11 @@ def test_every_switch_is_in_the_scrub_list():
         _CAP,
         _REASONING,
     }
+
+
+def test_the_gate_suites_own_scrub_list_has_every_switch():
+    """``tests/gates_p32`` and ``tests/gates_bands`` promise to clear what a gate could read."""
+    assert set(settings.APOLLO_STAGES_ENV_NAMES) <= set(_LADDER_ENV)
 
 
 def test_every_switch_is_off_when_unset():
@@ -99,6 +105,8 @@ def test_independent_course_switches_do_not_wait_for_the_latch(monkeypatch, env_
     assert helper(7) is True
     assert helper(8) is False
     assert helper(None) is False
+    monkeypatch.setenv(env_name, "8")
+    assert helper(7) is False
 
 
 @pytest.mark.parametrize(
@@ -111,6 +119,7 @@ def test_independent_course_switches_do_not_wait_for_the_latch(monkeypatch, env_
 def test_course_lists_drop_junk_and_are_read_on_every_call(monkeypatch, env_name, helper):
     monkeypatch.setenv(env_name, " 7, ,x,-2,0,3.5,9 ")
     assert helper() == frozenset({7, 9})
+    assert isinstance(helper(), frozenset)
     monkeypatch.setenv(env_name, "11")
     assert helper() == frozenset({11})
 
@@ -122,10 +131,18 @@ def test_course_list_never_yields_a_non_positive_id(raw):
         assert all(course_id > 0 for course_id in settings.apollo_stages_course_ids())
 
 
-@pytest.mark.parametrize(("raw", "expected"), [("12.50", "12.50"), (" 0 ", "0"), ("7", "7")])
-def test_daily_cap_is_read_on_every_call(monkeypatch, raw, expected):
+def test_daily_cap_is_read_on_every_call(monkeypatch):
+    for raw, expected in [("12.50", "12.50"), (" 0 ", "0"), ("7", "7")]:
+        monkeypatch.setenv(_CAP, raw)
+        assert settings.apollo_stages_authoring_daily_usd_cap() == Decimal(expected)
+
+
+@pytest.mark.parametrize("raw", ["", "   "])
+def test_blank_daily_cap_is_the_default_and_is_not_reported(monkeypatch, caplog, raw):
+    settings._warn_bad_daily_cap.cache_clear()
     monkeypatch.setenv(_CAP, raw)
-    assert settings.apollo_stages_authoring_daily_usd_cap() == Decimal(expected)
+    assert settings.apollo_stages_authoring_daily_usd_cap() == Decimal("5.00")
+    assert caplog.records == []
 
 
 @pytest.mark.parametrize("raw", ["-1", "free", "NaN", "sNaN", "Infinity"])
@@ -135,7 +152,16 @@ def test_bad_daily_cap_falls_back_to_the_default_and_logs_once(monkeypatch, capl
     for _ in range(3):
         assert settings.apollo_stages_authoring_daily_usd_cap() == Decimal("5.00")
     assert [record.levelname for record in caplog.records] == ["WARNING"]
-    assert _CAP in caplog.text
+    assert f"{_CAP}={raw!r}" in caplog.text
+
+
+def test_each_new_bad_daily_cap_is_reported(monkeypatch, caplog):
+    """Logging once is per value: a second mistake must not be silent."""
+    settings._warn_bad_daily_cap.cache_clear()
+    for raw in ("free", "-1"):
+        monkeypatch.setenv(_CAP, raw)
+        settings.apollo_stages_authoring_daily_usd_cap()
+    assert len(caplog.records) == 2
 
 
 @given(raw=_ENV_TEXT)

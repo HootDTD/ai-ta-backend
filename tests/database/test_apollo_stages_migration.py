@@ -21,6 +21,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, text, update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -376,13 +377,16 @@ async def test_columns_types_nullability_and_defaults(conn, schema, table):
 async def test_orm_maps_exactly_the_migration_columns(conn, model):
     """A column on one side only breaks every ORM select, or is never written."""
     rows = await conn.fetch(
-        "SELECT column_name, is_nullable FROM information_schema.columns "
+        "SELECT column_name, is_nullable, upper(data_type) || CASE data_type "
+        "WHEN 'numeric' THEN format('(%s, %s)', numeric_precision, numeric_scale) "
+        "ELSE '' END AS sql_type FROM information_schema.columns "
         "WHERE table_schema = $1 AND table_name = $2",
         model.__table__.schema,
         model.__table__.name,
     )
-    assert {r["column_name"]: r["is_nullable"] == "YES" for r in rows} == {
-        c.name: bool(c.nullable) for c in model.__table__.columns
+    assert {r["column_name"]: (r["sql_type"], r["is_nullable"] == "YES") for r in rows} == {
+        c.name: (c.type.compile(dialect=postgresql.dialect()), bool(c.nullable))
+        for c in model.__table__.columns
     }
 
 

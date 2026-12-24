@@ -65,6 +65,29 @@ def test_fingerprint_does_not_modify_the_problem() -> None:
     assert problem.reference_solution["steps"][0]["entity_key"] == "eq.x"
 
 
+@pytest.mark.parametrize(
+    "missing",
+    [
+        {"reference_solution": None},
+        {"reference_solution": {"steps": None}},
+        {"given_values": None},
+        {"target_unknown": None},
+    ],
+    ids=["solution", "steps", "given values", "target"],
+)
+def test_fingerprint_reads_a_missing_part_as_empty(missing: dict[str, Any]) -> None:
+    """A JSON null in the problem row must not break the reads or change the hash."""
+    empty: dict[str, Any] = {
+        "reference_solution": {"steps": []},
+        "given_values": {},
+        "target_unknown": "",
+    }
+    part = next(iter(missing))
+    assert solution_fingerprint(_problem(**missing)) == solution_fingerprint(
+        _problem(**{part: empty[part]})
+    )
+
+
 def _edited_step_content() -> Problem:
     problem = _problem()
     problem.reference_solution["steps"][0]["content"]["symbolic"] = "x + a"
