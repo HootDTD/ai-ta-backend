@@ -203,6 +203,7 @@
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
     "apollo/stages/rounding.py": "apollo/stages/rounding",
+    "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/units.py": "apollo/stages/numparse",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
@@ -1463,6 +1464,14 @@
         "apollo/stages/rounding.py"
       ]
     },
+    "apollo/stages/safe_expr": {
+      "path": "docs/architecture/apollo/stages/safe-expr.md",
+      "kind": "leaf",
+      "description": "The AST allowlist every model-written expression passes, and the SymPy-free evaluator and perturbations over it.",
+      "owns": [
+        "apollo/stages/safe_expr.py"
+      ]
+    },
     "apollo/stages/scripts": {
       "path": "docs/architecture/apollo/stages/scripts.md",
       "kind": "leaf",
@@ -2388,6 +2397,7 @@
         "apollo/stages/model",
         "apollo/stages/numparse",
         "apollo/stages/rounding",
+        "apollo/stages/safe_expr",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm"
       ]

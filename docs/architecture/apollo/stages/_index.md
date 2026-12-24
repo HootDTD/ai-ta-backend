@@ -22,6 +22,7 @@ storage exist; no stage other than 4 is served.
 | [numparse](numparse.md) | Reading a student's numbers and units | `apollo/stages/numparse.py`, `units.py` |
 | [rounding](rounding.md) | Rule 10: rounded, too coarse, and the value Hoot shows | `apollo/stages/rounding.py` |
 | [exprread](exprread.md) | A student's expression or closed form, never evaluated | `apollo/stages/exprread.py` |
+| [safe-expr](safe-expr.md) | Allowlist, exact evaluator and perturbations for model-written expressions | `apollo/stages/safe_expr.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is
