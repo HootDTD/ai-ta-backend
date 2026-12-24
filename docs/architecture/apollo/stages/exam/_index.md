@@ -15,11 +15,11 @@ stub: false
 
 **Parent router:** [`stages/_index`](../_index.md).
 
-The package `__init__.py` holds only `SERVED_STAGES`, empty until stage 5 is
-served; `implemented_stages()` reads it at call time.
+The package `__init__.py` holds only `SERVED_STAGES`, `(5,)`: stage 5 is served.
+`implemented_stages()` reads it at call time.
 
 ## Leaf docs
 
 | Doc | One-liner | Owns |
 |---|---|---|
-| [routes](routes.md) | Router, snapshot additions, submit (stubs) | `routes.py`, `snapshot.py`, `submit.py` |
+| [routes](routes.md) | Message route, verdict check, submit and snapshot keys | `message.py`, `routes.py`, `snapshot.py`, `submit.py`, `verdicts.py` |

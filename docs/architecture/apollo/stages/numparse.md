@@ -31,12 +31,14 @@ stub: false
 - `unit_stops(rest)`: nothing after a unit could still belong to it.
 - `join_unit_words(text)` (same length), `is_unit_word`, `UNIT_CONNECTORS`.
 - `parse_unit(text) -> Unit | None`, `conversion_factor(from_unit, to_unit)`,
+  `scales_of(dims)` (every table scale of a dimension),
   `KNOWN_UNIT_TEXTS` (the units a step script may name), `NO_DIMS`,
   `CURRENCY_DIMS`.
 
 `NumberReading(readings, raw, start, end, exact, percent, unit, unit_text,
 unit_unknown, unit_open)`. `unit_open`: the message goes on after the unit
-(anything but the end, punctuation, a bracket or `=`). `readings` holds `(value, quantum)` pairs, most likely first.
+(anything but the end, punctuation, a bracket or `=`); for a plain currency
+(`$`, `dollars`, `USD`) any later word, bracketed or not. `readings` holds `(value, quantum)` pairs, most likely first.
 
 ## Invariants & gotchas
 
@@ -51,7 +53,9 @@ unit_unknown, unit_open)`. `unit_open`: the message goes on after the unit
   after a lone 0 (`0,697` is a decimal). `numeric_verdict` asks again when the
   decimal reading of `1,500` would not be a miss.
 - Rule for misses (stated in `numeric_verdict._only_if_understood`): the reader
-  must say when it has not read all of a unit. `.`, `·` or `-` between unit
+  must say when it has not read all of a unit. A unit or scale it does not see
+  at all (`in kPa: 194`, `194 kilo pascals`) is caught there by the scale-match
+  gate (`apollo/stages/rounding`), not by more words here. `.`, `·` or `-` between unit
   words, `per`, `square`, `cubic`, `squared`, `cubed` and signed exponents are
   read. Any other unit-like text after a unit (`m.p.s`, `meters a second`,
   `m s -1`, `m persecond`) makes the whole run `unit_unknown`, so none of its

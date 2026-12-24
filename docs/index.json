@@ -214,9 +214,11 @@
     "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
+    "apollo/stages/exam/message.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/routes.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/snapshot.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/submit.py": "apollo/stages/exam/routes",
+    "apollo/stages/exam/verdicts.py": "apollo/stages/exam/routes",
     "apollo/stages/exprread.py": "apollo/stages/exprread",
     "apollo/stages/guards.py": "apollo/stages/guards",
     "apollo/stages/history.py": "apollo/stages/history",
@@ -1557,11 +1559,13 @@
     "apollo/stages/exam/routes": {
       "path": "docs/architecture/apollo/stages/exam/routes.md",
       "kind": "leaf",
-      "description": "The Exam (stage 5), its router and what it adds to the session snapshot, stubs today.",
+      "description": "The Exam (stage 5), its message route, verdict check, submit and snapshot keys.",
       "owns": [
+        "apollo/stages/exam/message.py",
         "apollo/stages/exam/routes.py",
         "apollo/stages/exam/snapshot.py",
-        "apollo/stages/exam/submit.py"
+        "apollo/stages/exam/submit.py",
+        "apollo/stages/exam/verdicts.py"
       ]
     },
     "apollo/stages/exprread": {
