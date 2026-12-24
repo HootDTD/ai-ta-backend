@@ -138,8 +138,10 @@ async def write_reply(
     deadline: float,
     usage: Sequence[LLMUsage] = (),
     student_row: dict[str, Any] | None = None,
+    on_draft: Callable[[], None] = lambda: None,
 ) -> TutorReply:
-    """Hoot's reply for ``transition``. ``usage`` is what the turn has spent so far.
+    """Hoot's reply for ``transition``. ``usage`` is what the turn has spent so far,
+    and ``on_draft`` is called as each draft arrives, before it is checked.
 
     ``deadline`` is a ``time.monotonic`` value. A first call that fails raises
     ``TutorUnavailableError``; every later problem ends in the code-written reply.
@@ -168,6 +170,7 @@ async def write_reply(
                 spent.append(exc.usage)
             break
         spent.append(result.usage)
+        on_draft()
         text = result.data["reply"]
         content, chips = render_sources(text, result.data.get("cited", []), turn.sources)
         violations = check_draft(

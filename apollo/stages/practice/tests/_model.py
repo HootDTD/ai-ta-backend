@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -64,3 +64,35 @@ def turn_context(
     return tutor.TurnContext(
         script=script, problem=_builders.facts_of(script), student_message=message, **extra
     )
+
+
+@dataclass
+class TurnModel:
+    """Both calls of a turn, answered by purpose. With nothing queued the judge
+    reads a plain answer and the writer writes a reply that reveals nothing."""
+
+    judged: list[dict[str, Any] | BaseException] = field(default_factory=list)
+    replies: list[dict[str, Any] | BaseException] = field(default_factory=list)
+    calls: list[dict[str, Any]] = field(default_factory=list)
+    on_call: Callable[[], None] = lambda: None
+
+    def __call__(
+        self,
+        *,
+        purpose: str,
+        system: str,
+        payload: Mapping[str, Any],
+        schema_name: str,
+        schema: Mapping[str, Any],
+    ) -> StructuredResult:
+        self.calls.append({"purpose": purpose, "payload": dict(payload), "schema": schema})
+        self.on_call()
+        queued = self.judged if purpose == "tutor_judge" else self.replies
+        plain = {"kind": "answer"} if purpose == "tutor_judge" else written("Keep going.")
+        answer = queued.pop(0) if queued else plain
+        if isinstance(answer, BaseException):
+            raise answer
+        return StructuredResult(data=answer, raw="", usage=USAGE)
+
+    def purposes(self) -> list[str]:
+        return [call["purpose"] for call in self.calls]

@@ -26,8 +26,9 @@ time so tests and a spend meter can wrap it.
   bundle of the step the reply teaches.
 - `judge_message(turn, state, stage, readings, *, deadline, student_row) ->
   (JudgeResult, usage)`; the result has been through `engine.verify_quotes`.
-- `write_reply(transition, turn, *, deadline, usage, student_row) ->
-  TutorReply(content, citations, usage, fallback)`; `usage` in is the judge's.
+- `write_reply(transition, turn, *, deadline, usage, student_row, on_draft) ->
+  TutorReply(content, citations, usage, fallback)`; `usage` in is the judge's;
+  `on_draft` is called as each draft arrives, before it is checked.
 - `build_writer_payload`, `fallback_reply`, `decline_reply`, `usage_totals`.
 
 ## Invariants

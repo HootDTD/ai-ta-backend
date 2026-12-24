@@ -221,6 +221,8 @@
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/stream.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/turn.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/turn_store.py": "apollo/stages/practice/turn-store",
     "apollo/stages/practice/tutor.py": "apollo/stages/practice/tutor",
     "apollo/stages/practice/tutor_prompt.py": "apollo/stages/practice/tutor",
@@ -1574,9 +1576,11 @@
     "apollo/stages/practice/routes": {
       "path": "docs/architecture/apollo/stages/practice/routes.md",
       "kind": "leaf",
-      "description": "The practice stages (1 Walkthrough, 2 Guided, 3 Coached), its router (still empty) and what it adds to the session snapshot.",
+      "description": "The practice turn API (JSON and SSE), the order one turn runs in, and what a practice session adds to the session snapshot.",
       "owns": [
         "apollo/stages/practice/routes.py",
+        "apollo/stages/practice/turn.py",
+        "apollo/stages/practice/stream.py",
         "apollo/stages/practice/snapshot.py"
       ]
     },

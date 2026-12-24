@@ -58,7 +58,7 @@ def test_student_text_never_reaches_sympy() -> None:
         for name in checked
     }
 
-    assert {"engine", "tutor", "citations", "leak_checks", "turn_store"} <= set(checked)
+    assert {"engine", "tutor", "citations", "leak_checks", "turn_store", "turn"} <= set(checked)
     for name, process in running.items():
         out, err = process.communicate(timeout=120)
         assert process.returncode == 0, f"{name}: {err}"

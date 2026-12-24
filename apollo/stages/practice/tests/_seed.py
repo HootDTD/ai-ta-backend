@@ -6,11 +6,14 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.persistence.models import Problem
+from apollo.persistence.stage_models import ProblemStepScript
 from apollo.stages.guards import StageContext, load_stage_context
 from apollo.stages.practice import turn_store
 from apollo.stages.practice.engine import Action, Transition
 from apollo.stages.practice.tests import _builders
-from apollo.stages.script_schema import StoredScript
+from apollo.stages.script_schema import StoredScript, script_sha
+from apollo.stages.scripts import solution_fingerprint
 from apollo.stages.tests import factories
 
 
@@ -42,6 +45,51 @@ async def seed(
     attempt = await factories.make_attempt(db, session, problem)
     await factories.make_stage_row(db, attempt, stage, opened=opened)
     await factories.make_usable_script(db, problem)
+    seeded = Seeded(
+        user_id=user_id,
+        course_id=course_id,
+        concept_id=int(concept.id),
+        session_id=int(session.id),
+        attempt_id=int(attempt.id),
+        problem_id=int(problem.id),
+    )
+    await db.commit()
+    return seeded
+
+
+async def seed_scripted(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    course_id: int,
+    written: StoredScript | None = None,
+    name: str = "fluid_bernoulli_01",
+    stage: int = 1,
+) -> Seeded:
+    """Commits: a practice session on a packaged problem with its real step script,
+    so the turn path can run on it. ``written`` defaults to the two numeric steps."""
+    written = written or script()
+    concept = await factories.make_concept(db, course_id)
+    problem = Problem.from_pydantic_payload(
+        _builders.problem_payload(name), course_id=course_id, concept_id=int(concept.id), tier=2
+    )
+    db.add(problem)
+    await db.flush()
+    session = await factories.make_session(
+        db, user_id=user_id, course_id=course_id, concept_id=int(concept.id)
+    )
+    attempt = await factories.make_attempt(db, session, problem)
+    await factories.make_stage_row(db, attempt, stage)
+    db.add(
+        ProblemStepScript(
+            problem_id=problem.id,
+            course_id=course_id,
+            status="usable",
+            script=written.model_dump(mode="json"),
+            script_sha=script_sha(written),
+            solution_fingerprint=solution_fingerprint(problem),
+        )
+    )
     seeded = Seeded(
         user_id=user_id,
         course_id=course_id,

@@ -43,6 +43,13 @@ def _load(name: str) -> tuple[dict[str, Any], ProblemFacts]:
     return document["draft"], ProblemFacts.from_payload(payload)
 
 
+def problem_payload(name: str) -> dict[str, Any]:
+    """The packaged problem behind one of the drafts, as it is stored in the repo."""
+    document = json.loads((_DRAFTS / f"{name}.json").read_text())
+    payload: dict[str, Any] = json.loads((_REPO / document["problem_file"]).read_text())
+    return payload
+
+
 def fluid_facts() -> ProblemFacts:
     return _load("fluid_bernoulli_01")[1]
 
