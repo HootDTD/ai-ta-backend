@@ -40,7 +40,8 @@ Pure. Called by [picker](picker.md).
 - A stage not in `available` falls to the nearest one below, else above.
   `available` must hold 4. The recommendation never removes a stage.
 - `reason` never names the recommended stage, only the practice stage the
-  student just finished cleanly.
+  student just finished cleanly. The `clean_run` sentence covers no help and
+  one hint or retry alike.
 - `harder` is set for `exam_advanced` only; it is a display flag.
 
 ## Env flags

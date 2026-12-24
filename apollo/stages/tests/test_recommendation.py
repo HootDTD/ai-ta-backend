@@ -114,9 +114,16 @@ def test_reason_never_names_the_target_stage(
     assert "level" not in result.reason.lower()
 
 
+@pytest.mark.parametrize("hinted_or_retried", [0, 1])
+def test_clean_run_reason_is_true_with_or_without_a_hint(hinted_or_retried: int) -> None:
+    clean = recommend(_finished(1, summary=_summary(4, 0, hinted_or_retried)), _ALL)
+
+    assert clean.reason == "You finished Walkthrough with little or no help."
+
+
 def test_reason_says_what_the_student_did() -> None:
     clean = recommend(_finished(1, summary=_summary(4, 0, 0)), _ALL)
     graded = recommend(_finished(4, band="beginner"), _ALL)
 
-    assert clean.reason == "You finished Walkthrough without help."
+    assert clean.reason == "You finished Walkthrough with little or no help."
     assert graded.reason == "You got Beginner on your last problem."
