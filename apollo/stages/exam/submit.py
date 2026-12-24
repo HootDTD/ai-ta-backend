@@ -21,12 +21,13 @@ from apollo.stages.errors import (
 )
 from apollo.stages.guards import StageContext, refuse
 from apollo.stages.model import EXAM
+from apollo.stages.number_note import NOTE_KEY
 from apollo.stages.replay import replay_stored_grade
 
 _LOG = logging.getLogger(__name__)
 
 # The parts of a first grade's response that a replay cannot rebuild.
-REPORT_KEYS = ("topics", "feedback")
+REPORT_KEYS = ("topics", "feedback", NOTE_KEY)
 
 
 class EmptyExamError(StageError):

@@ -33,6 +33,7 @@ snapshot, and the
 | [script-checks](script-checks.md) | The residual check against reference equations and the wrong-answer diagnostics | `apollo/stages/residual.py`, `diagnostics.py` |
 | [script-eval](script-eval.md) | From a draft to a stored script or the reasons it is not usable | `apollo/stages/script_eval.py` |
 | [script-writer](script-writer.md) | Excerpts, the writing prompt, one call and at most one repair; storing and the course run | `apollo/stages/script_writer.py`, `script_store.py` |
+| [number-note](number-note.md) | The wrong-number note of a graded report | `apollo/stages/number_reader.py`, `number_note.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 | [errors](errors.md) | Every stage refusal, one class per wire code | `apollo/stages/errors.py` |
 | [guards](guards.md) | Route guards, `StageContext`, stored-grade replay | `apollo/stages/guards.py`, `replay.py` |

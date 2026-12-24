@@ -16,7 +16,8 @@ related:
   - apollo/knowledge-graph/store
   - apollo/overseer/problem-selector
   - apollo/persistence/neo4j-client
-last_verified: 2026-08-23
+  - apollo/stages/number-note
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -127,6 +128,8 @@ every other in-flight Apollo request on that worker.
   lazily to break the `handle_done ← store ← chat` import cycle. The auto-done
   branch swallows `GradingInProgressError` (log + no `intent_executed` key) —
   an engine-decided Done must never 409 a turn the student did not initiate.
+  With the stages latch on, both hand the Done result to `with_number_note`
+  (`stages/number-note`); latch off, only the env read is new.
 - `_find_problem` now runs unconditionally near the top of `handle_chat`
   (previously resolved later, only on the teaching path) because an explicit
   Ask Hoot request needs it before intent classification.
