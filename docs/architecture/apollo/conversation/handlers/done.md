@@ -55,12 +55,16 @@ Ordered grade assembly (each step delegates to the owner doc):
 
 ## The Exam (`stage=5`)
 
-`handle_done` forwards `stage` only when given. With `EXAM`, `_grade_claimed_attempt` differs in these ways, each an added `if stage == EXAM` branch or keyword:
+`handle_done` forwards `stage` only when given. With `EXAM`, `_grade_claimed_attempt` differs in these ways, each an explicit branch or keyword on `stage`:
 
 - Step 5 gets `asked_node_ids=None`, so no idea leaves the grade as unasked.
 - After either judge (before the Hoot cap) `require_every_verdict` (`apollo/stages/exam/routes`) runs a second pass for graded nodes without a verdict, with the same arguments as the first (a `partial` beside each call: a new keyword goes on both). Still missing → `CoverageGradingError(stage="exam_missing_verdict")`.
 - A soft-failed topic score raises `CoverageGradingError(stage="exam_topic_score")`; an Exam never falls back to the legacy rubric.
 - `generate_diagnostic` gets `exam=True`.
+- XP is `compute_exam_xp` (`overseer/xp`), and `has_prior_graded_attempt` gets `exam_only=True`: only an earlier Exam makes it a repeat.
+- **One commit for grade and XP (rule 20):** the commit before `apply_xp` is skipped, so `apply_xp`'s single commit at its end lands the fence, the grade and the XP together. If `apply_xp` raises, the claim release rolls all of it back and the retry grades and pays once. This needs `apply_xp` to keep committing by default. Without `stage`, the grade still commits first.
+
+A Done without a stage differs in one way while the stage-tables latch (`apollo_stages_tables_ready`) is on: the repeat check passes `exclude_exam=True`, so an earlier Exam does not quarter it.
 
 The payload, report and artifacts carry no stage marker.
 

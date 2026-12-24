@@ -234,3 +234,84 @@ async def test_exam_payload_and_report_carry_no_stage_marker() -> None:
 
     assert exam.out == teach.out
     assert exam.attempt.diagnostic_report == teach.attempt.diagnostic_report
+
+
+def _apply_xp(commits_so_far: list[int] | None = None) -> AsyncMock:
+    """A progress write that can note how often Done had committed before it."""
+
+    async def _award(*, db: MagicMock, **_kwargs: object) -> dict[str, int]:
+        if commits_so_far is not None:
+            commits_so_far.append(db.commit.await_count)
+        return {"xp_before": 0, "xp_after": 10}
+
+    return AsyncMock(side_effect=_award)
+
+
+async def test_exam_uses_exam_xp_and_the_exam_repeat_rule() -> None:
+    exam_xp = MagicMock(return_value=12)
+    teach_xp = MagicMock()
+    apply_xp = _apply_xp()
+
+    done = await _run(
+        overrides={
+            _ADJUDICATOR: AsyncMock(return_value=_verdict()),
+            "compute_exam_xp": exam_xp,
+            "compute_xp_earned": teach_xp,
+            "apply_xp": apply_xp,
+        },
+        stage=EXAM,
+    )
+
+    assert done.mocks["has_prior_graded_attempt"].await_args_list == [
+        call(
+            db=done.db,
+            user_id=_USER_ID,
+            course_id=7,
+            problem_id=42,
+            exclude_attempt_id=99,
+            exam_only=True,
+        )
+    ]
+    assert exam_xp.call_args_list == [
+        call(overall_score=80, difficulty="intro", is_reattempt=False)
+    ]
+    teach_xp.assert_not_called()
+    assert apply_xp.await_args_list == [
+        call(db=done.db, user_id=_USER_ID, course_id=7, xp_delta=12)
+    ]
+
+
+@pytest.mark.parametrize(("stage", "expected"), [(EXAM, 0), (None, 1)])
+async def test_exam_does_not_commit_before_apply_xp(stage: int | None, expected: int) -> None:
+    """Rule 20: apply_xp's commit lands an Exam's grade; Teach Apollo commits first."""
+    commits: list[int] = []
+
+    await _run(
+        overrides={
+            _ADJUDICATOR: AsyncMock(return_value=_verdict()),
+            "apply_xp": _apply_xp(commits),
+        },
+        stage=stage,
+    )
+
+    assert commits == [expected]
+
+
+@pytest.mark.parametrize(("latch", "added"), [("1", {"exclude_exam": True}), ("", {})])
+async def test_teach_done_excludes_exams_only_when_the_latch_is_on(
+    monkeypatch: pytest.MonkeyPatch, latch: str, added: dict[str, bool]
+) -> None:
+    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", latch)
+
+    done = await _run()
+
+    assert done.mocks["has_prior_graded_attempt"].await_args_list == [
+        call(
+            db=done.db,
+            user_id=_USER_ID,
+            course_id=7,
+            problem_id=42,
+            exclude_attempt_id=99,
+            **added,
+        )
+    ]

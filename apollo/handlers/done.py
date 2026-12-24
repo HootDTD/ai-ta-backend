@@ -69,6 +69,7 @@ from apollo.overseer.transcript_coverage import (
     compute_transcript_coverage_with_spans,
 )
 from apollo.overseer.xp import (
+    compute_exam_xp,
     compute_misconception_bonus,
     compute_progress_envelope,
     compute_xp_earned,
@@ -97,6 +98,7 @@ from config.settings import (
     NODE_JUDGE_JEV,
     apollo_node_judge_for_course,
     apollo_reasoning_grading_for_course,
+    apollo_stages_tables_ready,
     interaction2_enabled,
     interaction3_enabled,
     interaction5_enabled,
@@ -1550,12 +1552,19 @@ async def _grade_claimed_attempt(
 
     # Re-attempt detection (unchanged from V2).
     is_reattempt_in_session = attempt.result is not None
+    # An Exam repeats only an Exam; Teach Apollo does not count one.
+    history_kwargs: dict[str, Any] = {}
+    if stage == EXAM:
+        history_kwargs = {"exam_only": True}
+    elif apollo_stages_tables_ready():
+        history_kwargs = {"exclude_exam": True}
     is_reattempt_cross_session = await has_prior_graded_attempt(
         db=db,
         user_id=sess.user_id,
         course_id=sess.course_id,
         problem_id=problem.database_id,
         exclude_attempt_id=attempt.id,
+        **history_kwargs,
     )
     is_reattempt = is_reattempt_in_session or is_reattempt_cross_session
 
@@ -1564,7 +1573,8 @@ async def _grade_claimed_attempt(
     # this point, so XP is earned against the topic score, not the axis blend
     # — this line MUST stay after the `served_rubric` assignment above and
     # before any use of `xp_earned`.
-    xp_earned = compute_xp_earned(
+    xp_formula = compute_exam_xp if stage == EXAM else compute_xp_earned
+    xp_earned = xp_formula(
         overall_score=served_rubric["overall"]["score"],
         difficulty=attempt.difficulty,
         is_reattempt=is_reattempt,
@@ -1646,7 +1656,10 @@ async def _grade_claimed_attempt(
     # unguarded `UPDATE ... SET phase='REPORT'` on THIS commit, duplicating
     # exactly the write the fence CAS above already protected.
     set_committed_value(sess, "phase", SessionPhase.REPORT.value)
-    await db.commit()
+    # An Exam does not commit here: apply_xp's one commit lands the fence, the
+    # grade and the XP together, so a failed award leaves no grade behind.
+    if stage != EXAM:
+        await db.commit()
 
     progress = await apply_xp(
         db=db,
