@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend-stages-E",
+  "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -199,6 +199,7 @@
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/authoring/__init__.py": "apollo/stages/authoring/_index",
+    "apollo/stages/authoring/checks.py": "apollo/stages/authoring/checks",
     "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/paid.py": "apollo/stages/authoring/writer",
     "apollo/stages/authoring/problem_draft.py": "apollo/stages/authoring/writer",
@@ -1478,6 +1479,14 @@
         "apollo/stages/authoring/__init__.py"
       ]
     },
+    "apollo/stages/authoring/checks": {
+      "path": "docs/architecture/apollo/stages/authoring/checks.md",
+      "kind": "leaf",
+      "description": "The five checks a model-written problem passes before it is stored, what each failure means and which one may be repaired.",
+      "owns": [
+        "apollo/stages/authoring/checks.py"
+      ]
+    },
     "apollo/stages/authoring/queue": {
       "path": "docs/architecture/apollo/stages/authoring/queue.md",
       "kind": "leaf",
@@ -2644,6 +2653,7 @@
     "apollo/stages/authoring/_index": {
       "path": "docs/architecture/apollo/stages/authoring/_index.md",
       "children": [
+        "apollo/stages/authoring/checks",
         "apollo/stages/authoring/queue",
         "apollo/stages/authoring/writer"
       ]
