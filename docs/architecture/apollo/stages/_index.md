@@ -10,8 +10,8 @@ stub: false
 # apollo / stages
 
 Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
-4 Teach Apollo (the existing flow), 5 Exam. So far only the stage numbers and the
-storage exist; no stage other than 4 is served.
+4 Teach Apollo (the existing flow), 5 Exam. So far the stage numbers, the storage
+and the step scripts exist; no stage other than 4 is served.
 
 ## Leaf docs
 

@@ -285,7 +285,6 @@ class _Walker:
             raise ExpressionError(f"{type(node).__name__} is not allowed")
 
     def _constant(self, value: object) -> None:
-        # type(), not isinstance: True is an int.
         # bool is an int.
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise ExpressionError(f"literal {value!r} is not allowed")
