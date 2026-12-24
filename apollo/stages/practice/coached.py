@@ -28,11 +28,12 @@ from apollo.stages.practice.engine import (
     Readings,
     Transition,
     TransitionKind,
+    _closed,
     _is_miss,
+    _keep_wrong,
     _mark_step,
     _Marks,
     _names,
-    _reported,
     _student_values,
     _with_hint,
     _written,
@@ -43,7 +44,6 @@ from apollo.stages.practice.state import (
     HINT_LIMIT,
     Plan,
     PracticeState,
-    StepState,
     build_summary,
 )
 from apollo.stages.script_schema import (
@@ -270,7 +270,7 @@ def _charge(
             charged[check.symbol] = reading
         elif held:
             unbacked.append(index)
-    symbolic = any("correct" == v for r in readings.by_step.values() for v in r.symbolic.values())
+    symbolic = any(v == "correct" for r in readings.by_step.values() for v in r.symbolic.values())
     marks = replace(
         marks,
         wrong_numbers=charged,
@@ -400,10 +400,7 @@ def _answer(
         assert target is not None and charge is not None
         own = steps[target]
         reported = dict(own.reported)
-        for symbol, wrong in charge.marks.wrong_numbers.items():
-            # A carried slip is charged once; a wrong unit has no usable value.
-            if wrong.outcome != "wrong_unit":
-                reported[symbol] = _reported(wrong)
+        _keep_wrong(reported, charge.marks.wrong_numbers)
         say_mistake = None if own.mistake_said else target
         steps[target] = own.model_copy(
             update={"misses": own.misses + 1, "reported": reported, "mistake_said": True}
@@ -495,15 +492,4 @@ def _answer(
         plan=said,
         plan_failing_quote=quote,
         step=focus,
-    )
-
-
-def _closed(step: StepState, *, own_route: bool = False) -> StepState:
-    return step.model_copy(
-        update={
-            "outcome": "hint" if step.hints else "own",
-            "retried": step.retried or step.misses > 0,
-            "needs_reason": False,
-            "own_route": own_route,
-        }
     )

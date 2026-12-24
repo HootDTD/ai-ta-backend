@@ -787,6 +787,25 @@ def _reported(verdict: NumericVerdict) -> ReportedValue:
     return ReportedValue(text=_written(verdict), value=value, unit=verdict.unit)
 
 
+def _keep_wrong(reported: dict[str, ReportedValue], wrong: Mapping[str, NumericVerdict]) -> None:
+    """A carried slip is charged once; a wrong unit has no usable value."""
+    for symbol, verdict in wrong.items():
+        if verdict.outcome != "wrong_unit":
+            reported[symbol] = _reported(verdict)
+
+
+def _closed(step: StepState, *, own_route: bool = False) -> StepState:
+    """``step`` finished by the student, never shown."""
+    return step.model_copy(
+        update={
+            "outcome": "hint" if step.hints else "own",
+            "retried": step.retried or step.misses > 0,
+            "needs_reason": False,
+            "own_route": own_route,
+        }
+    )
+
+
 def _is_miss(kind: JudgeKind, marks: _Marks, *, progress: bool) -> bool:
     half_read = any(ask.what in _UNSETTLED for ask in marks.asks)
     if marks.wrong_numbers:
@@ -846,10 +865,7 @@ def _answer_in_order(
     closing = reason_ok and len(met) == len(checks)  # the step is complete: nothing to charge
     miss = not (declined or closing) and _is_miss(kind, marks, progress=progress)
     if not declined:
-        for symbol, verdict in marks.wrong_numbers.items():
-            # A carried slip is charged once; a wrong unit has no usable value.
-            if verdict.outcome != "wrong_unit":
-                marks.reported[symbol] = _reported(verdict)
+        _keep_wrong(marks.reported, marks.wrong_numbers)
 
     misses = own.misses + miss
     all_met = len(met) == len(checks)
@@ -981,9 +997,7 @@ def _enter_next(
             "needs_reason": all_met and not closes,
         }
         if closes:
-            update["outcome"] = "hint" if own.hints else "own"
-            update["retried"] = own.retried or own.misses > 0
-            steps[position] = own.model_copy(update=update)
+            steps[position] = _closed(own.model_copy(update=update))
             done.append(position)
             covered.append(position)
             continue
