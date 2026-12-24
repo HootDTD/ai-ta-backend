@@ -22,7 +22,7 @@ stub: false
   magnitude, `-(tol + quantum) < d <= tol + quantum/2`: rounded or truncated at
   the writer's own precision. `quantum == 0` (exact fraction, closed form):
   `|written - expected| <= tol + 1e-9*|expected|`.
-- `is_too_coarse(expected, written, quantum)`.
+- `is_too_coarse(expected, written, quantum)`; never within `1e-9*|expected|`.
 - `needed_sig_figs(x, cap=6)`, `written_sig_figs(value, quantum)` (99 when
   exact), `half_unit(x, sig)` (0 when `sig` figures hold `x` exactly).
 - `format_value(x, sig=6) -> str`: the text Hoot shows.
@@ -64,8 +64,8 @@ understood. Otherwise the outcome is:
 Scale-match gate: where the check has a unit, a number that rule 10 accepts at
 any *other* scale of that unit's dimension is `unit_unknown`, read unit or not
 (`194, in kPa`, `14.4 (km/h)`, a bare `162.555` for 162555 Pa). Other scales:
-table units of the same dimension, powers of ten for SI prefixes and scale
-words (not deca or deci, so `19400` for 194000 stays wrong) and, where time is
+table units of the same dimension, powers of ten for SI prefixes (squared and
+cubed ones too, up to 4) and scale words (not deca or deci, so `19400` for 194000 stays wrong) and, where time is
 in the dimension, 60, 3600 and 86400 either way. The check's own scale is not
 one, so `4 kg` for 4 m/s stays a miss. Exception (owner decision): a bare
 fraction where a percentage is asked stays `wrong_unit`. A unit of no listed

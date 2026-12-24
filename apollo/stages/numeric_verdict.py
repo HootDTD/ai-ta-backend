@@ -69,7 +69,7 @@ _COMMA_EITHER_WAY = re.compile(r"\D*[1-9]\d{0,2},\d{3}(?![\d.,])[^\d,]*")
 _SMALLEST_SCALE_WORD = 1000
 # Powers of ten an SI prefix or a scale word can stand for. Not deca or deci:
 # nobody writes them, and they would excuse a dropped digit.
-_SCALE_POWERS = (-12, -9, -6, -3, -2, 0, 2, 3, 6, 9, 12)
+_SCALE_POWERS = (-12, -9, -6, -4, -3, -2, 0, 2, 3, 4, 6, 9, 12)
 _TIME_STEPS = (1, 60, 3600, 86400)
 
 # A stretch of text that can be one closed form, and what tells it from a number.

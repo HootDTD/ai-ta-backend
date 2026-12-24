@@ -908,3 +908,34 @@ def test_the_value_at_another_scale_is_never_a_miss() -> None:
                 if (verdict := judge_numeric(text, check)).is_miss:
                     missed.append((check.symbol, text, verdict.outcome))
     assert not missed, (len(missed), missed[:10])
+
+
+_KMH = _plain("v", "20", "m/s")
+_AREA = _plain("A", "0.005", "m^2")
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        (_KMH, "72 (km/h)"),
+        (_KMH, "v (km/h) = 72"),
+        (_plain("Q", "0.002", "m^3/s"), "7.2 (m^3/h)"),
+        (_AREA, "50 (cm^2)"),
+        (_AREA, "A (cm^2) = 50"),
+        (_PRESSURE, "19.4 (N/cm^2)"),
+        # 1e5 is no listed power of ten: only the units table reaches it.
+        (_PRESSURE, "1.94 (bar)"),
+    ],
+)
+def test_an_exact_answer_at_another_scale_is_never_a_miss(
+    check: StoredNumericCheck, text: str
+) -> None:
+    """Rule 9: scale gate, including factors no Decimal holds exactly and area prefixes."""
+    verdict = judge_numeric(text, check)
+    assert not verdict.is_miss, verdict
+
+
+def test_an_exact_answer_through_an_inexact_factor_is_correct() -> None:
+    """Rule 10: km/h to m/s is 5/18; the division's residue is not the student's rounding."""
+    verdict = judge_numeric("72 km/h", _KMH)
+    assert (verdict.outcome, verdict.rounded) == ("correct", False), verdict

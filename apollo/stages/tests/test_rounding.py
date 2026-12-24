@@ -123,6 +123,8 @@ def test_coarse_rounding_of_a_short_value_is_too_coarse(
         ("0.5", "0.50", "0.01"),
         ("13", "13.0", "0.1"),
         ("0.5", "0.5", "0"),
+        # 20 m/s in km/h, through a factor no Decimal holds exactly.
+        ("71.99999999999999999999999999", "72", "1"),
     ],
 )
 def test_three_figures_or_every_digit_is_fine_enough(
