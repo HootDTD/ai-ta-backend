@@ -74,8 +74,8 @@ def test_integer_primary_keys_are_sqlite_integers() -> None:
         assert key.type.compile(dialect=sqlite.dialect()) == "INTEGER"
 
 
-async def test_new_rows_carry_their_defaults_without_a_reload(db: AsyncSession) -> None:
-    """A default only the database knows would need a lazy load, which async cannot do."""
+async def test_new_rows_are_complete_on_sqlite(db: AsyncSession) -> None:
+    """Defaults, UTC timestamps, a numbered job and SQL NULL for an absent report."""
     attempt, script, job = _rows()
     db.add_all([attempt, script, job])
     await db.commit()

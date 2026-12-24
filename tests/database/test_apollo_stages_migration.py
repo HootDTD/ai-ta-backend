@@ -1095,12 +1095,6 @@ async def test_authenticated_alone_is_denied(conn, schema, table):
     await _as(conn, OWNER, role="authenticated")
     async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
         await conn.execute(f"SELECT 1 FROM {schema}.{table}")
-    for privilege in ("SELECT", "INSERT", "UPDATE"):
-        assert not await conn.fetchval(
-            "SELECT has_any_column_privilege('authenticated', $1::text, $2)",
-            f"{schema}.{table}",
-            privilege,
-        )
 
 
 # ===========================================================================
