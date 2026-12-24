@@ -24,6 +24,11 @@ from apollo.persistence.stage_models import (
     StageAttempt,
 )
 from database.models import Course
+from tests.database.test_apollo_stages_migration import (
+    COLUMN_DEFAULTS,
+    FOREIGN_KEY_ACTIONS,
+    FOREIGN_KEY_ACTIONS_SQL,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -163,6 +168,25 @@ async def test_enqueue_is_deduplicated_on_one_connection(db_session, kind):
     # A finished job frees its slot.
     await db_session.execute(update(ProblemAuthoringJob).values(state="completed"))
     assert (await db_session.execute(statement)).rowcount == 1
+
+
+async def test_create_all_builds_the_migrations_delete_actions_and_defaults(db_session):
+    """Later modules test against this harness, not against the migration."""
+    actions = await db_session.execute(text(FOREIGN_KEY_ACTIONS_SQL))
+    # The ORM declares no FK on user_id.
+    assert {tuple(row) for row in actions} == {
+        fk for fk in FOREIGN_KEY_ACTIONS if fk[1] != "user_id"
+    }
+    # ``id`` is a serial here and an identity column in the migration.
+    defaults = await db_session.execute(
+        text(
+            "SELECT table_name, column_name, column_default FROM information_schema.columns "
+            "WHERE table_name IN "
+            "('stage_attempts', 'problem_step_scripts', 'problem_authoring_jobs') "
+            "AND column_default IS NOT NULL AND column_name <> 'id'"
+        )
+    )
+    assert {tuple(row) for row in defaults} == COLUMN_DEFAULTS
 
 
 @pytest.mark.parametrize(

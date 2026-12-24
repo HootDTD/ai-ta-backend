@@ -84,6 +84,8 @@ CREATE INDEX IF NOT EXISTS stage_attempts__user_course__idx
     ON app.stage_attempts (user_id, course_id);
 CREATE INDEX IF NOT EXISTS stage_attempts__problem_user_stage__idx
     ON app.stage_attempts (problem_id, user_id, stage);
+CREATE INDEX IF NOT EXISTS stage_attempts__course_id__idx
+    ON app.stage_attempts (course_id);
 
 ALTER TABLE app.stage_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.stage_attempts FORCE ROW LEVEL SECURITY;

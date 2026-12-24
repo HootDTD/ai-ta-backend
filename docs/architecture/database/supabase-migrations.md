@@ -92,6 +92,8 @@ order). `database/models.py` ORM MUST track it.
     `app_runtime` only, column-level UPDATE, no DELETE; INSERT bound to the
     caller's own parent attempt), `internal.problem_step_scripts`
     (`app_runtime` SELECT) and `internal.problem_authoring_jobs` (owner only).
+    Every foreign-key column of the three tables leads an index (the DB-17 rule),
+    including `stage_attempts__course_id__idx`.
     Brings the schema to 19 `app` + 12 `internal` tables. Re-runnable.
     Coverage: `tests/database/test_apollo_stages_migration.py`.
 

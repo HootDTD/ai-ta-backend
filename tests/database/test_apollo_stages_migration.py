@@ -31,6 +31,7 @@ from apollo.persistence.stage_models import (
     ProblemStepScript,
     StageAttempt,
 )
+from tests.database.test_db17_index_allowlist import _FK_QUERY, _INDEX_QUERY
 
 pytestmark = pytest.mark.integration
 
@@ -82,6 +83,12 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
 $$;
 GRANT USAGE ON SCHEMA auth TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
+"""
+
+# Supabase projects can grant new tables to these roles by default; without this
+# the stages file's REVOKE lines would have nothing to remove here.
+_DEFAULT_GRANTS = """
+ALTER DEFAULT PRIVILEGES IN SCHEMA app, internal GRANT ALL ON TABLES TO anon, authenticated;
 """
 
 
@@ -186,10 +193,11 @@ def stages_db(request: pytest.FixtureRequest):
                 _GROUNDING_BUNDLE,
                 _INLINE_POLICIES,
                 _PR4,
-                _STAGES,
-                _STAGES,
             ):
                 await conn.execute(migration.read_text(encoding="utf-8"))
+            await conn.execute(_DEFAULT_GRANTS)
+            for _ in range(2):
+                await conn.execute(_STAGES.read_text(encoding="utf-8"))
             return await _seed(conn)
         finally:
             await conn.close()
@@ -393,26 +401,70 @@ async def test_job_id_is_identity_by_default_and_cost_keeps_six_decimals(conn):
     assert tuple(row) == (12, 6)
 
 
-async def test_indexes_exist(conn):
-    rows = await conn.fetch(
-        "SELECT indexname FROM pg_indexes WHERE schemaname IN ('app', 'internal') "
-        "AND tablename = ANY ($1::text[])",
-        [table for _, table in _TABLES],
-    )
-    assert {r["indexname"] for r in rows} == {
-        "stage_attempts_pkey",
-        "stage_attempts__user_course__idx",
-        "stage_attempts__problem_user_stage__idx",
-        "problem_step_scripts_pkey",
-        "problem_step_scripts__course_status__idx",
-        "problem_authoring_jobs_pkey",
-        "problem_authoring_jobs__open_slot__uidx",
-        "problem_authoring_jobs__dequeue__idx",
-        "problem_authoring_jobs__concept_finished__idx",
-        "problem_authoring_jobs__course_created__idx",
-        "problem_authoring_jobs__problem_id__idx",
-        "problem_authoring_jobs__result_problem_id__idx",
-    }
+_OPEN_STATES = "(state = ANY (ARRAY['queued'::text, 'processing'::text]))"
+# name: (unique, key columns or expressions, partial predicate)
+_EXPECTED_INDEXES: dict[str, tuple[bool, tuple[str, ...], str | None]] = {
+    "stage_attempts_pkey": (True, ("attempt_id",), None),
+    "stage_attempts__user_course__idx": (False, ("user_id", "course_id"), None),
+    "stage_attempts__problem_user_stage__idx": (False, ("problem_id", "user_id", "stage"), None),
+    "stage_attempts__course_id__idx": (False, ("course_id",), None),
+    "problem_step_scripts_pkey": (True, ("problem_id",), None),
+    "problem_step_scripts__course_status__idx": (False, ("course_id", "status"), None),
+    "problem_authoring_jobs_pkey": (True, ("id",), None),
+    "problem_authoring_jobs__open_slot__uidx": (
+        True,
+        (
+            "course_id",
+            "concept_id",
+            "difficulty",
+            "kind",
+            "COALESCE(problem_id, 0::bigint)",
+            "slot",
+        ),
+        _OPEN_STATES,
+    ),
+    "problem_authoring_jobs__dequeue__idx": (
+        False,
+        ("state", "next_attempt_at", "created_at"),
+        None,
+    ),
+    "problem_authoring_jobs__concept_finished__idx": (False, ("concept_id", "finished_at"), None),
+    "problem_authoring_jobs__course_created__idx": (False, ("course_id", "created_at"), None),
+    "problem_authoring_jobs__problem_id__idx": (False, ("problem_id",), "(problem_id IS NOT NULL)"),
+    "problem_authoring_jobs__result_problem_id__idx": (
+        False,
+        ("result_problem_id",),
+        "(result_problem_id IS NOT NULL)",
+    ),
+}
+
+
+async def _stage_catalog(conn: asyncpg.Connection, query: str) -> list[asyncpg.Record]:
+    return [
+        row for row in await conn.fetch(query) if (row["schema_name"], row["table_name"]) in _TABLES
+    ]
+
+
+async def test_indexes_keep_their_columns_and_predicates(conn):
+    assert {
+        r["index_name"]: (r["is_unique"], tuple(r["key_defs"]), r["predicate"])
+        for r in await _stage_catalog(conn, _INDEX_QUERY)
+    } == _EXPECTED_INDEXES
+
+
+async def test_every_foreign_key_column_leads_an_index(conn):
+    """The DB-17 house rule; a partial index counts, as it does there."""
+    indexes = await _stage_catalog(conn, _INDEX_QUERY)
+    uncovered = [
+        fk["constraint_name"]
+        for fk in await _stage_catalog(conn, _FK_QUERY)
+        if not any(
+            index["table_name"] == fk["table_name"]
+            and index["key_defs"][: len(fk["fk_columns"])] == fk["fk_columns"]
+            for index in indexes
+        )
+    ]
+    assert uncovered == []
 
 
 # ===========================================================================
@@ -492,6 +544,11 @@ async def test_step_script_checks_reject_bad_rows(conn, ids, overrides, constrai
         ({"kind": "rubric"}, "kind"),
         ({"state": "done"}, "state"),
         ({"kind": "step_script"}, "step_script_problem"),
+        ({"slot": -1}, "counts"),
+        ({"attempt_count": -1}, "counts"),
+        ({"llm_calls": -1}, "counts"),
+        ({"llm_tokens_in": -1}, "counts"),
+        ({"llm_tokens_out": -1}, "counts"),
         ({"llm_cost_usd": Decimal("-1")}, "counts"),
     ],
 )
@@ -619,6 +676,13 @@ async def test_insert_is_bound_to_the_callers_own_attempt(conn, ids, overrides):
         await _insert(conn, "app.stage_attempts", _stage_row(ids, **values))
 
 
+async def test_insert_cannot_name_someone_else_as_the_rows_user(conn, ids):
+    """The attempt, course and problem are the caller's own; only user_id lies."""
+    await _as(conn, CLASSMATE)
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids, "classmate_p1", user_id=OWNER))
+
+
 async def test_insert_rejects_a_problem_that_is_not_the_attempts(conn, ids):
     await _as(conn, OWNER)
     async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
@@ -684,6 +748,44 @@ async def test_identity_columns_cannot_be_updated(conn, ids, assignment):
         await conn.execute(f"UPDATE app.stage_attempts SET {assignment}")
 
 
+_EXAM_ROW = {"stage": 5, "started_stage": 5}
+_COMPLETED_ROW = {"practice_completed_at": _AT, "xp_awarded": 5}
+# column: (the row it is written on, the new value), legal under every CHECK.
+_UPDATABLE: dict[str, tuple[dict[str, Any], Any]] = {
+    "stage": ({"stage": 2, "started_stage": 2}, 1),
+    "opened_at": ({}, _AT),
+    "practice_state": ({}, '{"steps": []}'),
+    "practice_rev": ({}, 1),
+    "turn_claimed_at": ({}, _AT),
+    "practice_completed_at": (_COMPLETED_ROW, datetime(2026, 12, 24, tzinfo=UTC)),
+    "xp_awarded": (_COMPLETED_ROW, 10),
+    "report": (_EXAM_ROW, '{"score": 1}'),
+    "updated_at": ({}, _AT),
+}
+
+
+async def test_app_runtime_can_update_exactly_these_columns(conn):
+    rows = await conn.fetch(
+        "SELECT attname FROM pg_attribute WHERE attrelid = 'app.stage_attempts'::regclass "
+        "AND attnum > 0 AND NOT attisdropped "
+        "AND has_column_privilege('app_runtime', attrelid, attnum, 'UPDATE')"
+    )
+    assert {r["attname"] for r in rows} == set(_UPDATABLE)
+
+
+@pytest.mark.parametrize("column", _UPDATABLE)
+async def test_owner_can_write_each_updatable_column(conn, ids, column):
+    row, value = _UPDATABLE[column]
+    await _insert(conn, "app.stage_attempts", _stage_row(ids, **row))
+    await _as(conn, OWNER)
+    status = await conn.execute(
+        f"UPDATE app.stage_attempts SET {column} = $1 WHERE attempt_id = $2",
+        value,
+        ids["owner_p1"],
+    )
+    assert status == "UPDATE 1"
+
+
 async def test_delete_is_denied_to_the_owner(conn, ids):
     await _insert(conn, "app.stage_attempts", _stage_row(ids))
     await _as(conn, OWNER)
@@ -737,6 +839,17 @@ async def test_app_runtime_cannot_touch_jobs(conn, ids):
         await _insert(conn, "internal.problem_authoring_jobs", _job_row(ids))
 
 
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+@pytest.mark.parametrize(("schema", "table"), _TABLES)
+async def test_default_grants_to_client_roles_are_revoked(conn, schema, table, role):
+    assert not await conn.fetchval(
+        "SELECT has_any_column_privilege($1::text, $2::text, 'SELECT, INSERT, UPDATE, REFERENCES') "
+        "OR has_table_privilege($1::text, $2::text, 'DELETE, TRUNCATE, TRIGGER')",
+        role,
+        f"{schema}.{table}",
+    )
+
+
 @pytest.mark.parametrize(("schema", "table"), _TABLES)
 async def test_authenticated_alone_is_denied(conn, schema, table):
     """A stage row decides whether a problem counts as practised."""
@@ -773,39 +886,50 @@ async def test_deleting_a_course_removes_all_stage_data(conn, ids):
 
 
 async def test_a_problem_with_a_stage_row_cannot_be_deleted(conn, ids):
-    await _insert(conn, "app.stage_attempts", _stage_row(ids))
-    assert (
-        await conn.fetchval(
-            "SELECT confdeltype::text FROM pg_constraint WHERE conrelid = "
-            "'app.stage_attempts'::regclass AND confrelid = 'app.problems'::regclass"
-        )
-        == "r"
-    )
+    problem = ids["unused_problem"]
+    await _insert(conn, "app.stage_attempts", _stage_row(ids, problem_id=problem))
+    async with _rejected(conn, asyncpg.ForeignKeyViolationError) as caught:
+        await conn.execute("DELETE FROM app.problems WHERE id = $1", problem)
+    assert caught.value.constraint_name == "stage_attempts_problem_id_fkey"
+
+
+# Shared with test_apollo_stage_models_postgres.py, which checks create_all.
+# c = CASCADE, r = RESTRICT, n = SET NULL.
+FOREIGN_KEY_ACTIONS_SQL = """
+SELECT c.conrelid::regclass::text AS source, a.attname,
+       c.confrelid::regclass::text AS target, c.confdeltype::text AS action
+  FROM pg_constraint AS c
+  JOIN pg_attribute AS a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+ WHERE c.contype = 'f' AND c.conrelid IN (
+       'app.stage_attempts'::regclass,
+       'internal.problem_step_scripts'::regclass,
+       'internal.problem_authoring_jobs'::regclass)
+"""
+_STAGE, _SCRIPT, _JOB = (f"{schema}.{table}" for schema, table in _TABLES)
+FOREIGN_KEY_ACTIONS = {
+    (_STAGE, "attempt_id", "app.problem_attempts", "c"),
+    (_STAGE, "course_id", "app.courses", "c"),
+    (_STAGE, "user_id", "auth.users", "c"),
+    (_STAGE, "problem_id", "app.problems", "r"),
+    (_SCRIPT, "problem_id", "app.problems", "c"),
+    (_SCRIPT, "course_id", "app.courses", "c"),
+    (_JOB, "course_id", "app.courses", "c"),
+    (_JOB, "concept_id", "app.concepts", "c"),
+    (_JOB, "problem_id", "app.problems", "c"),
+    (_JOB, "result_problem_id", "app.problems", "n"),
+}
+# Column defaults other than the timestamps, which the ORM fills client-side.
+COLUMN_DEFAULTS = {
+    (table, column, default)
+    for table, columns in _EXPECTED_COLUMNS.items()
+    for column, (_type, _nullable, default) in columns.items()
+    if default not in (None, _NOW)
+}
 
 
 async def test_every_foreign_key_has_its_delete_action(conn):
-    """c = CASCADE, r = RESTRICT, n = SET NULL."""
-    rows = await conn.fetch(
-        "SELECT c.conrelid::regclass::text AS source, a.attname, "
-        "c.confrelid::regclass::text AS target, c.confdeltype::text AS action "
-        "FROM pg_constraint AS c JOIN pg_attribute AS a "
-        "ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] "
-        "WHERE c.contype = 'f' AND c.conrelid = ANY ($1::regclass[])",
-        [f"{schema}.{table}" for schema, table in _TABLES],
-    )
-    stage, script, job = (f"{schema}.{table}" for schema, table in _TABLES)
-    assert {tuple(row) for row in rows} == {
-        (stage, "attempt_id", "app.problem_attempts", "c"),
-        (stage, "course_id", "app.courses", "c"),
-        (stage, "user_id", "auth.users", "c"),
-        (stage, "problem_id", "app.problems", "r"),
-        (script, "problem_id", "app.problems", "c"),
-        (script, "course_id", "app.courses", "c"),
-        (job, "course_id", "app.courses", "c"),
-        (job, "concept_id", "app.concepts", "c"),
-        (job, "problem_id", "app.problems", "c"),
-        (job, "result_problem_id", "app.problems", "n"),
-    }
+    rows = await conn.fetch(FOREIGN_KEY_ACTIONS_SQL)
+    assert {tuple(row) for row in rows} == FOREIGN_KEY_ACTIONS
 
 
 async def test_teacher_deletes_still_work_with_job_rows(conn, ids):
