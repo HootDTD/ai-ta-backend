@@ -15,9 +15,8 @@ stub: false
 
 **Parent router:** [`stages/_index`](../_index.md).
 
-The package `__init__.py` holds only `SERVED_STAGES`: `(1,)`, Walkthrough. Guided
-and Coached are not served yet. `implemented_stages()` and the turn read it at
-call time.
+The package `__init__.py` holds only `SERVED_STAGES`: `(1, 2, 3)`, Walkthrough,
+Guided and Coached. `implemented_stages()` and the turn read it at call time.
 
 ## Leaf docs
 

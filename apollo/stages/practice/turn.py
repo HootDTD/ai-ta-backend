@@ -30,6 +30,7 @@ from apollo.stages.errors import (
     StepScriptUnavailableError,
 )
 from apollo.stages.guards import StageContext
+from apollo.stages.model import COACHED
 from apollo.stages.practice import citations, engine, finish, turn_store, tutor
 from apollo.stages.practice.state import PracticeState, load_state, new_state
 from apollo.stages.practice.view import practice_view
@@ -168,11 +169,13 @@ async def _play(
     state = accepted.state or new_state(script.stored, script.sha)
     student = accepted.student_message
     assert context.attempt_id is not None
+    history, attempt_text = await _history(db, context.attempt_id, state, accepted.stage, student)
     turn = tutor.TurnContext(
         script=script.stored,
         problem=script.problem,
         student_message=student["content"] if student else "",
-        history=await _step_history(db, context.attempt_id, state, student),
+        history=history,
+        attempt_text=attempt_text,
     )
     await db.rollback()
 
@@ -197,12 +200,17 @@ async def _play(
             made.cell,
         )
 
-    # The step the reply teaches: the one in play, or the last one when none is left.
-    position = transition.state.current
-    if position is None:
-        position = transition.closed_steps[0]
-    if transition.kind != "decline":
-        transition, bundle = await _sources(db, context, script.stored, transition, position, emit)
+    position = _turn_step(transition)
+    if transition.kind != "decline" and position is not None:
+        transition, bundle = await _sources(
+            db,
+            # The claim's context holds the stage from before a drop.
+            dataclasses.replace(context, stage=transition.stage),
+            script.stored,
+            transition,
+            position,
+            emit,
+        )
         turn = dataclasses.replace(turn, sources=bundle)
     await db.rollback()
 
@@ -223,7 +231,7 @@ async def _play(
         stage=transition.stage,
         reply=turn_store.Reply(
             content=written.content,
-            step=position + 1,
+            step=_stored_step(transition, position),
             action=action,
             citations=written.citations,
             usage=written.usage,
@@ -238,14 +246,19 @@ def _working(emit: Emit, stage: str) -> None:
     emit("working", {"stage": stage, "message": _WORKING[stage]})
 
 
-async def _step_history(
+async def _history(
     db: AsyncSession,
     attempt_id: int,
     state: PracticeState,
+    stage: int,
     student: Mapping[str, Any] | None,
-) -> list[dict[str, str]]:
-    """The messages since Hoot entered the step in play, without this turn's own."""
-    assert state.current is not None
+) -> tuple[list[dict[str, str]], str]:
+    """(the messages the calls are sent, without this turn's own, and every
+    message the student typed in the attempt).
+
+    With a step in play they are those since Hoot entered it; Coached has none,
+    so there they are the last few of the attempt.
+    """
     result: Result[Any] = await db.execute(
         select(
             TutoringMessage.id,
@@ -257,13 +270,39 @@ async def _step_history(
         .order_by(TutoringMessage.turn_index)
     )
     lines: list[dict[str, str]] = []
-    entered = False
+    typed: list[str] = []
+    entered = stage == COACHED
     for row in result:
         hoot = row.role == "apollo"
-        entered = entered or (hoot and row.message_metadata["tutor"]["step"] == state.current + 1)
+        if not hoot:
+            typed.append(str(row.content))
+        if not entered and hoot:
+            assert state.current is not None
+            entered = row.message_metadata["tutor"]["step"] == state.current + 1
         if entered and (student is None or row.id != student["id"]):
             lines.append({"role": "hoot" if hoot else "student", "text": str(row.content)})
-    return lines
+    if stage == COACHED:  # also on the turn that drops out of it
+        lines = lines[-tutor.COACHED_HISTORY :]
+    return lines, "\n".join(typed)
+
+
+def _turn_step(transition: engine.Transition) -> int | None:
+    """The step this turn's reply is about, or ``None`` when Coached names none."""
+    if transition.stage == COACHED:
+        return transition.step if transition.hint_step is None else transition.hint_step
+    # The step in play, or the one just closed when none is left.
+    current = transition.state.current
+    return transition.closed_steps[0] if current is None else current
+
+
+def _stored_step(transition: engine.Transition, position: int | None) -> int | None:
+    """The 1-based step kept on the reply row, which the snapshot sends to the
+    browser: in Coached only one that is done or that a hint has named."""
+    if position is None:
+        return None
+    state = transition.state
+    named = position in state.done_steps or state.steps[position].hints
+    return position + 1 if transition.stage != COACHED or named else None
 
 
 async def _sources(
@@ -274,9 +313,11 @@ async def _sources(
     position: int,
     emit: Emit,
 ) -> tuple[engine.Transition, citations.SourceBundle]:
-    """The step's sources, looked up and kept in the state the first time it is taught."""
+    """The step's sources, looked up and kept in the state the first time it is
+    taught. Coached teaches a step only by hinting at it."""
     state = transition.state
-    if state.steps[position].sources is None:
+    teaches = transition.stage != COACHED or transition.hint_step is not None
+    if teaches and state.steps[position].sources is None:
         _working(emit, "sources")
         found = await citations.find_step_sources(
             db, context=context, script=script, step_index=position, state=state

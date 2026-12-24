@@ -1,7 +1,12 @@
-"""Guided and Coached turns for the tutor tests, made by the engine itself."""
+"""Guided and Coached turns for the tutor tests, made by the engine itself, and a
+fake model for turns run at those stages."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
+from apollo.agent.structured_llm import StructuredResult
 from apollo.stages.model import COACHED, GUIDED
 from apollo.stages.practice.engine import (
     Action,
@@ -15,6 +20,7 @@ from apollo.stages.practice.engine import (
 from apollo.stages.practice.state import PracticeState
 from apollo.stages.practice.tests import _builders
 from apollo.stages.practice.tests._builders import Turn
+from apollo.stages.practice.tests._model import USAGE, TurnModel
 from apollo.stages.script_schema import StoredScript
 
 
@@ -106,3 +112,29 @@ def turns(script: StoredScript, stage: int) -> list[Transition]:
     if stage == COACHED and not made[-1].completes:
         made.append(act(state, script, stage, "hint"))
     return made
+
+
+class StageModel(TurnModel):
+    """``TurnModel`` that also passes the draft check of stages 2 and 3."""
+
+    def __call__(
+        self,
+        *,
+        purpose: str,
+        system: str,
+        payload: Mapping[str, Any],
+        schema_name: str,
+        schema: Mapping[str, Any],
+    ) -> StructuredResult:
+        if purpose != "leak_judge":
+            return super().__call__(
+                purpose=purpose,
+                system=system,
+                payload=payload,
+                schema_name=schema_name,
+                schema=schema,
+            )
+        self.calls.append({"purpose": purpose, "payload": dict(payload), "schema": schema})
+        self.on_call()
+        clean = {"gives_formula": False, "gives_next_step": False}
+        return StructuredResult(data=clean, raw="", usage=USAGE)
