@@ -19,6 +19,7 @@ storage exist; no stage other than 4 is served.
 |---|---|---|
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py`, `practice/__init__.py`, `exam/__init__.py` |
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
+| [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is
 [apollo/persistence/stage-models](../persistence/stage-models.md); the DDL is in

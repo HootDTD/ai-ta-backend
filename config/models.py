@@ -9,5 +9,38 @@ these constants (``APOLLO_MODEL``, ``APOLLO_CHEAP_MODEL``,
 are unchanged and still resolve from the environment.
 """
 
+from decimal import Decimal
+
 MAIN_MODEL: str = "gpt-5.1"
 MAIN_REASONING_EFFORT: str = "low"
+
+# Model calls of the Apollo stages, made only through
+# apollo/agent/structured_llm.py. Code constants, no env override.
+# purpose: (model, reasoning_effort, max_completion_tokens, timeout_s)
+# Module E re-measures the other authoring rows (problem_writer, cold_solve,
+# idea_compare, leak_judge).
+STAGE_CALLS: dict[str, tuple[str, str, int, float]] = {
+    "tutor_writer": ("gpt-6.2-sol", "medium", 1500, 20.0),
+    "tutor_judge": ("gpt-6.2-sol", "low", 800, 15.0),
+    "script_writer": ("gpt-6.2-sol", "high", 24000, 300.0),
+    "problem_writer": ("gpt-6.2-sol", "high", 32000, 420.0),
+    "cold_solve": ("gpt-6.2-sol", "high", 16000, 240.0),
+    "idea_compare": ("gpt-6.2-sol", "low", 4000, 60.0),
+    "leak_judge": ("gpt-6.2-sol", "low", 1500, 30.0),
+}
+
+STAGE_CALL_CEILING: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("gpt-6.2-sol", "low"),
+        ("gpt-6.2-sol", "medium"),
+        ("gpt-6.2-sol", "high"),
+        ("gpt-6.3-astra", "low"),
+        ("gpt-6.3-astra", "medium"),
+    }
+)
+
+# (input, cached input, output) USD per million tokens, OpenAI pricing page 2026-12-23
+STAGE_MODEL_PRICES_USD_PER_MTOK: dict[str, tuple[Decimal, Decimal, Decimal]] = {
+    "gpt-6.2-sol": (Decimal("2"), Decimal("0.10"), Decimal("10")),
+    "gpt-6.3-astra": (Decimal("8"), Decimal("0.40"), Decimal("40")),
+}

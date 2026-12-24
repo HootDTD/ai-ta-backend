@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-23",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-S",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -46,6 +46,7 @@
     "apollo/agent/apollo_llm.py": "apollo/conversation/agent/persona-reply",
     "apollo/agent/leakage_judge.py": "apollo/conversation/agent/output-filter",
     "apollo/agent/output_filter.py": "apollo/conversation/agent/output-filter",
+    "apollo/agent/structured_llm.py": "apollo/stages/structured-llm",
     "apollo/api.py": "apollo/conversation/routing/router",
     "apollo/auth_deps.py": "apollo/conversation/routing/auth-deps",
     "apollo/errors.py": "apollo/conversation/routing/errors",
@@ -1441,6 +1442,14 @@
         "apollo/stages/scripts.py"
       ]
     },
+    "apollo/stages/structured-llm": {
+      "path": "docs/architecture/apollo/stages/structured-llm.md",
+      "kind": "leaf",
+      "description": "call_structured, the one way new code calls a chat model \u2014 pinned per purpose, strict JSON in and checked JSON out, with usage and cost.",
+      "owns": [
+        "apollo/agent/structured_llm.py"
+      ]
+    },
     "campaign/_index": {
       "path": "docs/architecture/campaign/_index.md",
       "kind": "router",
@@ -1812,7 +1821,7 @@
     "platform/config-model-pins": {
       "path": "docs/architecture/platform/config-model-pins.md",
       "kind": "leaf",
-      "description": "config/models.py \u2014 the hardcoded served solver-model constants (MAIN_MODEL, MAIN_REASONING_EFFORT) introduced by the 2026-07 flag reset",
+      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the Apollo stages call, ceiling and price tables",
       "owns": [
         "config/models.py"
       ]
@@ -2347,7 +2356,8 @@
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
         "apollo/stages/model",
-        "apollo/stages/scripts"
+        "apollo/stages/scripts",
+        "apollo/stages/structured-llm"
       ]
     },
     "campaign/_index": {
