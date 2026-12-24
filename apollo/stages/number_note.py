@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.persistence.models import Problem, ProblemAttempt
 from apollo.persistence.stage_models import StageAttempt
-from apollo.stages.exam.message import MAX_ATTEMPT_CHARS
 from apollo.stages.model import EXAM, TEACH_APOLLO
 from apollo.stages.number_reader import (
     PURPOSE,
@@ -93,6 +92,9 @@ async def _new_note(
     problem_id: int,
 ) -> str | None:
     """Read what the student stated, build the note and store it."""
+    # A cycle at module level: exam.message leads to exam.submit, which imports this.
+    from apollo.stages.exam.message import MAX_ATTEMPT_CHARS  # noqa: PLC0415
+
     texts = [m["content"] for m in payload.get("transcript") or [] if m["role"] == "student"]
     if not texts or sum(map(len, texts)) > MAX_ATTEMPT_CHARS:
         return None
