@@ -82,6 +82,11 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands.add_parser("preflight", parents=[common], help="Check the course's setup.")
+    commands.add_parser(
+        "documents",
+        parents=[common],
+        help="Titles to tick before switching a course on, likely answer keys marked.",
+    )
     compared = commands.add_parser("compare", help="Compare problem writers (paid calls).")
     compared.add_argument(
         "--candidate",
@@ -170,6 +175,13 @@ async def _preflight(db: AsyncSession, args: argparse.Namespace) -> int:
     return 1 if any(finding.status == "fail" for finding in findings) else 0
 
 
+async def _documents(db: AsyncSession, args: argparse.Namespace) -> int:
+    for document_id, title, suspect in await preflight.list_documents(db, course_id=args.course_id):
+        print(f"[ ] {'LOOKS LIKE KEY' if suspect else '':<14} {document_id:>3} {title}")
+    print("Tick each one a student may be quoted. Only titles and upload roles were checked.")
+    return 0
+
+
 async def _compare(args: argparse.Namespace) -> int:
     briefs = compare.SMOKE_BRIEFS if args.smoke else compare.COMPARISON_BRIEFS
     results = await compare.run_comparison(
@@ -186,6 +198,7 @@ _COMMANDS = {
     "restore": _restore,
     "retire-course": _retire,
     "preflight": _preflight,
+    "documents": _documents,
 }
 
 

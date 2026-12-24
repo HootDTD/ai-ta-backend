@@ -102,7 +102,8 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   model or embedding call; `--max-usd` (default 5) stops the run; exit 1 when a
   problem ended in error. Selection and storage: `apollo/stages/script_writer`.
 - **`apollo_stage_problems.py`** — `enqueue`, `list`, `pull`, `restore`,
-  `retire-course`, `preflight` over one course, with the same course guard.
+  `retire-course`, `preflight`, `documents` over one course, with the same course
+  guard.
   Order for retiring a course and the queries: `apollo/stages/authoring/pull`.
   `compare` takes no course or database and makes paid calls:
   `apollo/stages/authoring/compare`.

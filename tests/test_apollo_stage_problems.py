@@ -100,6 +100,7 @@ def _args(url: str, command: str, slug: str = "fluids", course: int = _COURSE) -
         ("restore", ["--reason", "x"]),
         ("retire-course", []),
         ("preflight", []),
+        ("documents", []),
     ],
 )
 @pytest.mark.parametrize(
@@ -357,3 +358,39 @@ def test_compare_runs_the_named_writers_without_a_database(
     assert "briefs were finished by both" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main([*argv, "--candidate", "gpt-6.2-sol:high"])
+
+
+async def _course_documents(db: AsyncSession) -> None:
+    # Only the columns read: the model's JSONB default does not compile on SQLite.
+    conn = await db.connection()
+    await conn.exec_driver_sql(
+        "CREATE TABLE documents (id INTEGER PRIMARY KEY, course_id INTEGER, title TEXT, "
+        "metadata JSON)"
+    )
+    for row in (
+        (1, _COURSE, "Lecture 3: the Bernoulli equation", "{}"),
+        (2, _COURSE, "hw2_sols.pdf", "{}"),
+        (3, _COURSE, "Midterm Answer Key", "{}"),
+        (4, _COURSE, "Problem set 4", '{"authored_role": "solution"}'),
+        (5, _COURSE, "Keystone species and solvents", "{}"),
+        (9, 2, "Other answers", "{}"),
+    ):
+        await conn.exec_driver_sql("INSERT INTO documents VALUES (?, ?, ?, ?)", row)
+
+
+def test_documents_lists_every_title_and_marks_the_likely_answer_keys(
+    db_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An answer key uploaded as an ordinary document can be quoted to students."""
+    _run(db_url, _course_documents)
+
+    assert main(_args(db_url, "documents")) == 0
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[ ]")]
+    assert lines == [
+        "[ ]                  1 Lecture 3: the Bernoulli equation",
+        "[ ] LOOKS LIKE KEY   2 hw2_sols.pdf",
+        "[ ] LOOKS LIKE KEY   3 Midterm Answer Key",
+        "[ ] LOOKS LIKE KEY   4 Problem set 4",
+        "[ ]                  5 Keystone species and solvents",
+    ]

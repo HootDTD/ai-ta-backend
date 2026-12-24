@@ -6,6 +6,7 @@ daily cap and the two course lists.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from sqlalchemy import Result, ScalarResult, Table, inspect, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.overseer.grounding import is_solution_bearing
 from apollo.persistence.models import Concept, Problem
 from apollo.persistence.stage_models import (
     ProblemAuthoringJob,
@@ -33,12 +35,17 @@ from config.settings import (
     apollo_stages_course_ids,
     apollo_stages_tables_ready,
 )
+from database.models import Document
 
 _STAGE_TABLES = cast(
     "tuple[Table, ...]",
     (StageAttempt.__table__, ProblemStepScript.__table__, ProblemAuthoringJob.__table__),
 )
 _WANTED_EXAMPLES = 2
+# Short words only when nothing but letters would extend them: "hw2_sols" but not "solvents".
+_KEY_TITLE = re.compile(
+    r"(?i)solution|answer|mark(ing)? scheme|(?<![a-z])(sol|soln|key)s?(?![a-z])"
+)
 
 
 @dataclass(frozen=True)
@@ -55,6 +62,23 @@ class ModelWritten:
     concept_id: int
     difficulty: str
     state: str  # "live", or why it is out of the pool
+
+
+async def list_documents(db: AsyncSession, *, course_id: int) -> list[tuple[int, str, bool]]:
+    """Each document of the course, and whether it looks like it holds solutions."""
+    rows: Result[Any] = await db.execute(
+        select(Document.id, Document.title, Document.metadata_)
+        .where(Document.course_id == course_id)
+        .order_by(Document.id)
+    )
+    return [
+        (
+            row.id,
+            row.title,
+            bool(_KEY_TITLE.search(row.title)) or is_solution_bearing({"metadata": row.metadata_}),
+        )
+        for row in rows
+    ]
 
 
 async def concept_in_course(db: AsyncSession, *, course_id: int, concept_id: int) -> bool:

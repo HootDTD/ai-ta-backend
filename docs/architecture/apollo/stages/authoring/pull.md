@@ -29,7 +29,14 @@ function returns `Counts(problems, sessions, jobs)`.
 - `retire_course(db, *, course_id)`.
 
 `preflight.py` only reads: `run_preflight(db, *, course_id) -> list[Finding]`,
-`list_model_written`, `recent_jobs`, `concept_in_course`.
+`list_model_written`, `list_documents`, `recent_jobs`, `concept_in_course`.
+
+## Before a course is switched on
+
+Run `documents` and have a person tick every title. It marks the likely answer
+keys (title words, or an authored set's `solution` role). An unmarked answer key
+uploaded as ordinary material can be quoted to students, and nothing reads file
+contents to find one.
 
 ## Retiring a course
 
