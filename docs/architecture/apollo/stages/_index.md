@@ -11,10 +11,11 @@ stub: false
 
 Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
 4 Teach Apollo (the existing flow), 5 Exam. No stage other than 4 is served yet:
-the routers, snapshot builders, Exam submit and top-up hook are stubs. In place
+the routers, snapshot builders and Exam submit are stubs. In place
 around them: the step scripts, stage errors and route guards, session start at a
 stage, history, selection, the recommendation, the picker block, the stage
-snapshot, and the
+snapshot, the top-up with the
+[authoring queue](authoring/_index.md) behind it, and the
 [practice filter](../projections/practice-filter.md) on the teacher readers.
 
 ## Leaf docs
@@ -40,7 +41,7 @@ snapshot, and the
 | [recommendation](recommendation.md) | Which stage the picker preselects, and why | `apollo/stages/recommendation.py` |
 | [picker](picker.md) | The `stages` block of the problem list | `apollo/stages/picker.py` |
 | [snapshot](snapshot.md) | Stage keys of GET `/sessions/{id}`, and why a session is closed | `apollo/stages/snapshot.py` |
-| [topup](topup.md) | Request for more model-written problems (stub) | `apollo/stages/topup_hook.py` |
+| [topup](topup.md) | Request for more model-written problems | `apollo/stages/topup_hook.py`, `authoring/topup.py` |
 | [practice/_index](practice/_index.md) | sub-router: stages 1 to 3 | `apollo/stages/practice/` |
 | [exam/_index](exam/_index.md) | sub-router: stage 5 | `apollo/stages/exam/` |
 | [authoring/_index](authoring/_index.md) | sub-router: model-written problems | `apollo/stages/authoring/` |

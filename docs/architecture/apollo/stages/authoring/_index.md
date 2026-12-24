@@ -6,6 +6,7 @@ owns:
 related:
   - apollo/stages/_index
   - apollo/stages/topup
+  - apollo/stages/authoring/queue
   - apollo/persistence/stage-models
 last_verified: 2026-12-24
 stub: false
@@ -18,6 +19,13 @@ stub: false
 New problems for a course, written by a direct model call in the background.
 The old generator in `apollo/provisioning/problem_generation` is not used,
 imported or copied.
+
+## Leaf docs
+
+| Doc | One-liner | Owns |
+|---|---|---|
+| [queue](queue.md) | Job queue, lease and claim; daily spend cap and concept pause | `jobs.py`, `spend.py` |
+| [../topup](../topup.md) | The request-path top-up | `topup.py`, `apollo/stages/topup_hook.py` |
 
 ## Cross-cutting invariants
 

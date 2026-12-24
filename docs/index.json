@@ -199,6 +199,9 @@
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/authoring/__init__.py": "apollo/stages/authoring/_index",
+    "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
+    "apollo/stages/authoring/spend.py": "apollo/stages/authoring/queue",
+    "apollo/stages/authoring/topup.py": "apollo/stages/topup",
     "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
@@ -1472,6 +1475,15 @@
         "apollo/stages/authoring/__init__.py"
       ]
     },
+    "apollo/stages/authoring/queue": {
+      "path": "docs/architecture/apollo/stages/authoring/queue.md",
+      "kind": "leaf",
+      "description": "The authoring job queue (lease, skip-locked claim, guarded updates) and the daily spend cap and concept pause.",
+      "owns": [
+        "apollo/stages/authoring/jobs.py",
+        "apollo/stages/authoring/spend.py"
+      ]
+    },
     "apollo/stages/errors": {
       "path": "docs/architecture/apollo/stages/errors.md",
       "kind": "leaf",
@@ -1671,7 +1683,8 @@
       "kind": "leaf",
       "description": "The request for more model-written problems, called where the pool is read and after a graded submit.",
       "owns": [
-        "apollo/stages/topup_hook.py"
+        "apollo/stages/topup_hook.py",
+        "apollo/stages/authoring/topup.py"
       ]
     },
     "campaign/_index": {
@@ -2617,7 +2630,9 @@
     },
     "apollo/stages/authoring/_index": {
       "path": "docs/architecture/apollo/stages/authoring/_index.md",
-      "children": []
+      "children": [
+        "apollo/stages/authoring/queue"
+      ]
     },
     "apollo/stages/exam/_index": {
       "path": "docs/architecture/apollo/stages/exam/_index.md",
