@@ -1,0 +1,157 @@
+{
+  "problem_file": "apollo/subjects/calculus_2/concepts/comparison_tests/problems/problem_02.json",
+  "draft": {
+    "route": "We decide whether the series of n/(n^3 + 1) converges by comparing its terms with a simpler series whose behaviour is known.",
+    "constants": [],
+    "answer": {
+      "symbol": null,
+      "unit": null
+    },
+    "steps": [
+      {
+        "covers": [
+          "positive_terms"
+        ],
+        "name": "Check the test applies",
+        "instruction": "A comparison test needs one property of the terms. Which, and does this series have it?",
+        "formula": {
+          "name": "positive-term condition",
+          "aliases": [
+            "positive terms"
+          ]
+        },
+        "inputs": [],
+        "why": "Comparison tests depend on the sign of the terms.",
+        "usual_mistake": "Skipping the positivity check.",
+        "hints": {
+          "nudge": "What sign do the terms have?"
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "The terms n/(n^3 + 1) are positive for n >= 1.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "Says the terms are positive"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "comparison test requires positive terms"
+      },
+      {
+        "covers": [
+          "p_series",
+          "plan_pick_b"
+        ],
+        "name": "Pick the comparison series",
+        "instruction": "Which simpler series does this one behave like for large n, and does it converge?",
+        "formula": {
+          "name": "p-series test",
+          "aliases": [
+            "p-series",
+            "p series"
+          ]
+        },
+        "inputs": [],
+        "why": "The comparison needs a series whose behaviour is already known.",
+        "usual_mistake": "Comparing with 1/n^3 and ignoring the n in the numerator.",
+        "hints": {
+          "nudge": "Keep only the highest powers of n above and below."
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "b_n = 1/n^2, which converges because p = 2 > 1.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "Chooses b_n = 1/n^2"
+              },
+              {
+                "id": "a2",
+                "text": "Says it converges because p = 2 > 1"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "p-series convergence"
+      },
+      {
+        "covers": [
+          "limit_comparison_test",
+          "plan_compute_limit"
+        ],
+        "name": "Compute the limit",
+        "instruction": "Compute c, the limit of a_n / b_n.",
+        "formula": {
+          "name": "Limit Comparison Test",
+          "aliases": [
+            "limit comparison",
+            "LCT"
+          ]
+        },
+        "inputs": [],
+        "why": "The conclusion depends on this limit being finite and positive.",
+        "usual_mistake": "Reading c = 1 as inconclusive, which belongs to a different test.",
+        "hints": {
+          "nudge": "Divide the two terms and simplify before taking the limit."
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "c",
+            "latex": "c",
+            "expression": "limit((n/(n**3 + 1))/(1/n**2), n, oo)",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [
+              "n"
+            ],
+            "claimed_value": "1"
+          }
+        ],
+        "retrieval_query": "limit comparison test compute the limit"
+      },
+      {
+        "covers": [
+          "limit_positive_finite",
+          "plan_conclude"
+        ],
+        "name": "Conclude",
+        "instruction": "What does the value of c tell you about the series?",
+        "formula": {
+          "name": "Limit Comparison Test",
+          "aliases": [
+            "limit comparison",
+            "LCT"
+          ]
+        },
+        "inputs": [],
+        "why": "This is the verdict the problem asks for.",
+        "usual_mistake": "Saying the series converges to 1, although c is not the sum.",
+        "hints": {
+          "nudge": "When c is finite and positive, the two series behave the same way."
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "c = 1 is finite and positive, so the series converges with the sum of 1/n^2.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "Says the series converges"
+              },
+              {
+                "id": "a2",
+                "text": "Because c is finite and positive"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "limit comparison test conclusion"
+      }
+    ]
+  }
+}

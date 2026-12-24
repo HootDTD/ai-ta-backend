@@ -43,7 +43,7 @@ auth + vendors but owns its own routes/models.
 | [config-settings](config-settings.md) | RequestConfig + env-flag getters · config/settings.py |
 | [config-contracts](config-contracts.md) | shared QA dataclasses · config/contracts.py |
 | [config-weights](config-weights.md) | store-kind bias weights + clamp/normalize · config/weights.py |
-| [config-model-pins](config-model-pins.md) | pinned solver model constants · config/models.py |
+| [config-model-pins](config-model-pins.md) | pinned solver and Apollo stages model constants · config/models.py |
 
 ## Vendor clients · workspaces · CI/CD
 | Leaf | Role · owns |

@@ -1,0 +1,165 @@
+{
+  "problem_file": "apollo/subjects/macroeconomics/concepts/nominal_vs_real_gdp/problems/problem_02.json",
+  "draft": {
+    "route": "We want the total percentage growth in real GDP. Both figures are already real, so we take the change and express it as a percentage of the earlier year.",
+    "constants": [],
+    "answer": {
+      "symbol": "growth",
+      "unit": "%"
+    },
+    "steps": [
+      {
+        "covers": [
+          "real_basis"
+        ],
+        "name": "Why the two figures can be compared",
+        "instruction": "Both figures are inflation-adjusted. What does that let us conclude about a change between them?",
+        "formula": {
+          "name": "base-year price valuation",
+          "aliases": [
+            "constant-price valuation"
+          ]
+        },
+        "inputs": [],
+        "why": "If the figures were nominal, part of the change would be price change.",
+        "usual_mistake": "Deflating figures that are already real.",
+        "hints": {
+          "nudge": "What has already been removed from a real figure?"
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "A change in real GDP is a change in the quantity of output, not in prices.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "The figures are valued at constant prices"
+              },
+              {
+                "id": "a2",
+                "text": "The change reflects output, not prices"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "real GDP constant base-year prices versus nominal GDP"
+      },
+      {
+        "covers": [
+          "compute_real_change"
+        ],
+        "name": "Size of the increase",
+        "instruction": "How much higher is real GDP in the later year than in the earlier one?",
+        "formula": {
+          "name": "absolute change",
+          "aliases": [
+            "difference"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "g2",
+            "latex": "g_2",
+            "unit": "billion dollars",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "real GDP in the later year, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "g1",
+            "latex": "g_1",
+            "unit": "billion dollars",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "real GDP in the earlier year, from the problem statement"
+            },
+            "value": null
+          }
+        ],
+        "why": "A growth rate is measured against where you started, so the increase comes first.",
+        "usual_mistake": "Subtracting in the wrong order, which gives a negative number for an economy that grew.",
+        "hints": {
+          "nudge": "How much larger is the later figure than the earlier one?"
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "change",
+            "latex": "\\Delta Y",
+            "expression": "g2 - g1",
+            "unit": "billion dollars",
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "10739"
+          }
+        ],
+        "retrieval_query": "change in real GDP between two years"
+      },
+      {
+        "covers": [
+          "apply_percent_change",
+          "growth_rate"
+        ],
+        "name": "Percentage growth",
+        "instruction": "Express the increase as a percentage of the earlier year's real GDP.",
+        "formula": {
+          "name": "percentage change formula",
+          "aliases": [
+            "growth rate formula",
+            "percent change"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "change",
+            "latex": "\\Delta Y",
+            "unit": "billion dollars",
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "the increase you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "g1",
+            "latex": "g_1",
+            "unit": "billion dollars",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "real GDP in the earlier year, from the problem statement"
+            },
+            "value": null
+          }
+        ],
+        "why": "This is the quantity the problem asks for.",
+        "usual_mistake": "Dividing by the later year's value, or leaving the answer as a ratio.",
+        "hints": {
+          "nudge": "Compare the increase with the starting value."
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "growth",
+            "latex": "g",
+            "expression": "change/g1*100",
+            "unit": "%",
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "375.56"
+          }
+        ],
+        "retrieval_query": "percentage growth rate of real GDP"
+      }
+    ]
+  }
+}

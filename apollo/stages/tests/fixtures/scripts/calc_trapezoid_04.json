@@ -1,0 +1,336 @@
+{
+  "problem_file": "apollo/subjects/calculus_2/concepts/numerical_integration/problems/problem_04.json",
+  "draft": {
+    "route": "We approximate the integral of 1/x from 1 to 2 with four strips: find the strip width, evaluate the integrand at the nodes, then combine the node values with their weights.",
+    "constants": [],
+    "answer": {
+      "symbol": "T",
+      "unit": null
+    },
+    "steps": [
+      {
+        "covers": [
+          "step_size",
+          "plan_compute_step_size"
+        ],
+        "name": "Strip width",
+        "instruction": "Compute the width h of each subinterval.",
+        "formula": {
+          "name": "step size formula",
+          "aliases": [
+            "Delta x",
+            "subinterval width"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "b",
+            "latex": "b",
+            "unit": null,
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "upper limit of the integral"
+            },
+            "value": null
+          },
+          {
+            "symbol": "a",
+            "latex": "a",
+            "unit": null,
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "lower limit of the integral"
+            },
+            "value": null
+          },
+          {
+            "symbol": "n",
+            "latex": "n",
+            "unit": null,
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "number of subintervals, from the problem statement"
+            },
+            "value": null
+          }
+        ],
+        "why": "The nodes and the leading factor both depend on it.",
+        "usual_mistake": "Dividing by the number of nodes instead of the number of subintervals.",
+        "hints": {
+          "nudge": "How wide is each strip if the interval is cut into n equal pieces?"
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "h",
+            "latex": "h",
+            "expression": "(b - a)/n",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.25"
+          }
+        ],
+        "retrieval_query": "trapezoidal rule step size"
+      },
+      {
+        "covers": [
+          "plan_evaluate_nodes"
+        ],
+        "name": "Node values",
+        "instruction": "Evaluate f(x) = 1/x at each node from a to b.",
+        "formula": {
+          "name": "function evaluation",
+          "aliases": [
+            "evaluate the integrand"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "a",
+            "latex": "a",
+            "unit": null,
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "lower limit of the integral"
+            },
+            "value": null
+          },
+          {
+            "symbol": "h",
+            "latex": "h",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "the strip width you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "b",
+            "latex": "b",
+            "unit": null,
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "upper limit of the integral"
+            },
+            "value": null
+          }
+        ],
+        "why": "The estimate is a weighted sum of the integrand's values at the nodes.",
+        "usual_mistake": "Evaluating at the wrong node.",
+        "hints": {
+          "nudge": "Put each node into the integrand."
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "f0",
+            "latex": "f_0",
+            "expression": "1/a",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "1"
+          },
+          {
+            "type": "numeric",
+            "symbol": "f1",
+            "latex": "f_1",
+            "expression": "1/(a + h)",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.8"
+          },
+          {
+            "type": "numeric",
+            "symbol": "f2",
+            "latex": "f_2",
+            "expression": "1/(a + 2*h)",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.6667"
+          },
+          {
+            "type": "numeric",
+            "symbol": "f3",
+            "latex": "f_3",
+            "expression": "1/(a + 3*h)",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.5714"
+          },
+          {
+            "type": "numeric",
+            "symbol": "f4",
+            "latex": "f_4",
+            "expression": "1/b",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.5"
+          }
+        ],
+        "retrieval_query": "trapezoidal rule evaluate function at nodes"
+      },
+      {
+        "covers": [
+          "endpoint_interior_weights"
+        ],
+        "name": "Weights",
+        "instruction": "Which node values are counted once and which twice, and why?",
+        "formula": {
+          "name": "trapezoidal weighting pattern",
+          "aliases": [
+            "1, 2, 2, ..., 2, 1"
+          ]
+        },
+        "inputs": [],
+        "why": "The weights are what distinguish this method from the others.",
+        "usual_mistake": "Doubling the endpoint values too.",
+        "hints": {
+          "nudge": "How many strips share each interior node?"
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "Endpoints count once; interior nodes twice because two strips share them.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "Endpoints are counted once"
+              },
+              {
+                "id": "a2",
+                "text": "Interior nodes are counted twice"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "trapezoidal rule weights endpoints interior nodes"
+      },
+      {
+        "covers": [
+          "trapezoidal_rule",
+          "plan_apply_trapezoidal"
+        ],
+        "name": "Final estimate",
+        "instruction": "Combine the node values into T_4. Report it to five decimals.",
+        "formula": {
+          "name": "Trapezoidal Rule",
+          "aliases": [
+            "trapezoid rule",
+            "trapezium rule"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "h",
+            "latex": "h",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "the strip width you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "f0",
+            "latex": "f_0",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "a node value you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "f1",
+            "latex": "f_1",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "a node value you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "f2",
+            "latex": "f_2",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "a node value you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "f3",
+            "latex": "f_3",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "a node value you found"
+            },
+            "value": null
+          },
+          {
+            "symbol": "f4",
+            "latex": "f_4",
+            "unit": null,
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "a node value you found"
+            },
+            "value": null
+          }
+        ],
+        "why": "This is the estimate the problem asks for.",
+        "usual_mistake": "Using h instead of h/2 as the leading factor.",
+        "hints": {
+          "nudge": "Each strip's area is its width times the average of its two sides."
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "T",
+            "latex": "T_4",
+            "expression": "(h/2)*(f0 + 2*f1 + 2*f2 + 2*f3 + f4)",
+            "unit": null,
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "0.69702"
+          }
+        ],
+        "retrieval_query": "trapezoidal rule formula"
+      }
+    ]
+  }
+}

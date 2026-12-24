@@ -7,7 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/persistence/stage-models
   - apollo/persistence/models
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -27,8 +27,9 @@ stub: false
 ## Data flow
 
 Both reads take `internal.problem_step_scripts` rows with status `usable` and
-keep those whose stored fingerprint equals the problem's current one. No caller
-exists yet.
+keep those whose stored fingerprint equals the problem's current one.
+`script_store` asks `load_usable_script` before it replaces a script; no request
+handler reads one yet.
 
 ## Invariants & gotchas
 

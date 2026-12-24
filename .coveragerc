@@ -43,6 +43,9 @@ omit =
     # DAG-5 Docker-backed contraction replay: requires the locally recorded
     # campaign attempt state and never runs in CI.
     scripts/dag5_contraction_replay.py
+    # Step-script CLI: a live run makes paid model calls; its logic is in the
+    # measured apollo/stages/script_store.py.
+    scripts/apollo_write_step_scripts.py
 
 [report]
 show_missing = true

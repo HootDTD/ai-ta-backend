@@ -13,8 +13,9 @@ Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
 4 Teach Apollo (the existing flow), 5 Exam. Stages 4 and 5 are served; stages 1
 to 3 are not yet: the practice router and snapshot builder are stubs, and so is
 the top-up hook. In place
-around them: stage errors and route guards, session start at a stage, history,
-selection, the recommendation, the picker block, the stage snapshot, and the
+around them: the step scripts, stage errors and route guards, session start at a
+stage, history, selection, the recommendation, the picker block, the stage
+snapshot, and the
 [practice filter](../projections/practice-filter.md) on the teacher readers.
 
 ## Leaf docs
@@ -23,6 +24,16 @@ selection, the recommendation, the picker block, the stage snapshot, and the
 |---|---|---|
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py` |
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
+| [script-schema](script-schema.md) | Step-script draft and stored models, strict JSON schema, derived values | `apollo/stages/script_schema.py` |
+| [numparse](numparse.md) | Reading a student's numbers and units | `apollo/stages/numparse.py`, `units.py` |
+| [rounding](rounding.md) | Rule 10, the numeric and symbolic verdicts, and the value Hoot shows | `apollo/stages/rounding.py`, `numeric_verdict.py` |
+| [exprread](exprread.md) | A student's expression or closed form, never evaluated | `apollo/stages/exprread.py` |
+| [safe-expr](safe-expr.md) | Allowlist, evaluator, perturbations and worked lines for model-written expressions | `apollo/stages/safe_expr.py`, `worked_line.py` |
+| [sympy-eval](sympy-eval.md) | Authoring-time SymPy: exact values, rounding tolerance, symbolic checks | `apollo/stages/sympy_eval.py` |
+| [script-checks](script-checks.md) | The residual check against reference equations and the wrong-answer diagnostics | `apollo/stages/residual.py`, `diagnostics.py` |
+| [script-eval](script-eval.md) | From a draft to a stored script or the reasons it is not usable | `apollo/stages/script_eval.py` |
+| [script-writer](script-writer.md) | Excerpts, the writing prompt, one call and at most one repair; storing and the course run | `apollo/stages/script_writer.py`, `script_store.py` |
+| [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 | [errors](errors.md) | Every stage refusal, one class per wire code | `apollo/stages/errors.py` |
 | [guards](guards.md) | Route guards, `StageContext`, stored-grade replay | `apollo/stages/guards.py`, `replay.py` |
 | [history](history.md) | What a student has done, stage by stage, and what is resumable | `apollo/stages/history.py` |

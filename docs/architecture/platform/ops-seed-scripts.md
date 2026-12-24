@@ -1,6 +1,6 @@
 ---
 doc: platform/ops-seed-scripts
-description: The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer) and the web-textbook ingest CLI, run manually via python -m scripts.<name>
+description: The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>
 owns:
   - scripts/seed_apollo_concept_registry.py
   - scripts/seed_apollo_learner_model.py
@@ -8,19 +8,21 @@ owns:
   - scripts/seed_premade_concepts.py
   - scripts/seed_andes_classroom.py
   - scripts/ingest_web_textbook.py
+  - scripts/apollo_write_step_scripts.py
 related:
   - apollo/persistence/models
   - apollo/knowledge-graph/canon-projection
   - apollo/provisioning/concept-match
   - database/models
   - knowledge/web-textbook-ingestion
-last_verified: 2026-12-22
+  - apollo/stages/script_writer
+last_verified: 2026-12-24
 stub: false
 ---
 
 # platform/ops-seed-scripts — one-shot data seeders
 
-Non-imported ops tools grouped into one doc (R3): all six are idempotent CLIs
+Non-imported ops tools grouped into one doc (R3): all seven are idempotent CLIs
 run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 ## Interface
@@ -92,6 +94,11 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   lesson whose embedding fails stays hidden (pending) until a re-run succeeds.
   A full-book run lists lessons the table of contents no longer links
   (`VANISHED`); it never deletes.
+- **`apollo_write_step_scripts.py`** — `write` (paid model calls) or
+  `mark-unusable` over one course (`--course-id`, required `--expect-slug`; a
+  refusal exits 2 with nothing written). `--dry-run` lists the problems with no
+  model or embedding call; `--max-usd` (default 5) stops the run; exit 1 when a
+  problem ended in error. Selection and storage: `apollo/stages/script_writer`.
 
 ## Data flow
 
@@ -108,7 +115,7 @@ git checkout; point it at storage beside the checkout instead.
 
 ## Invariants & gotchas
 
-- **All six are idempotent** — re-running updates existing rows / re-MERGEs the
+- **All seven are idempotent** — re-running updates existing rows / re-MERGEs the
   same nodes with no duplicates.
 - An external registry seed is course-explicit and fail-closed: the course id,
   name and slug are logged before writes, an unknown id is rejected, and pack
