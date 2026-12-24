@@ -97,8 +97,12 @@ async def _seed(
     *,
     script: dict[str, Any] | None,
     content: str | None = _ANSWER,
+    report: dict[str, Any] | None = None,
 ) -> _Seeded:
-    """A live attempt at ``stage``; ``script`` of ``None`` means no script row."""
+    """An attempt at ``stage``: live, or graded with ``report`` stored.
+
+    ``script`` of ``None`` means no script row.
+    """
     concept = await factories.make_concept(db, TEST_SPACE_ID)
     problem = await factories.make_problem(db, concept)
     if script is not None:
@@ -107,7 +111,9 @@ async def _seed(
     session = await factories.make_session(
         db, user_id=TEST_USER_ID, course_id=TEST_SPACE_ID, concept_id=int(concept.id)
     )
-    attempt = await factories.make_attempt(db, session, problem)
+    attempt = await factories.make_attempt(
+        db, session, problem, result="graded" if report else None, diagnostic_report=report
+    )
     if stage == EXAM:
         await factories.make_stage_row(db, attempt, EXAM)
     if content is not None:
@@ -256,6 +262,20 @@ def test_first_response_replay_and_snapshot_agree_with_one_call(
     assert reader.calls == 1
 
 
+def test_real_replay_serves_the_stored_note_and_writes_nothing(env: _Env, reader: _Reader) -> None:
+    """An attempt graded earlier: ``handle_done`` replays it and the column is only read."""
+    report = {**factories.graded_report(70), NOTE_KEY: _NOTE}
+    seeded = env.seed(TEACH_APOLLO, report=report)
+    env.statements.clear()
+
+    body = env.done(seeded)
+
+    assert (body["already_graded"], body[NOTE_KEY]) == (True, _NOTE)
+    assert {verb for verb, _ in env.statements} == {"SELECT"}
+    assert env.column(TEACH_APOLLO, seeded) == report
+    assert reader.calls == 0
+
+
 def test_latch_off_done_is_unchanged(
     env: _Env, reader: _Reader, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -273,16 +293,18 @@ def test_latch_off_done_is_unchanged(
 
 
 @pytest.mark.parametrize(
-    ("reasoning", "script", "content"),
+    ("latch", "reasoning", "script", "content"),
     [
-        (False, "usable", _ANSWER),
-        (True, None, _ANSWER),
-        (True, "empty", _ANSWER),
-        (True, "conceptual", _ANSWER),
-        (True, "usable", None),
-        (True, "usable", _ANSWER + " " * MAX_ATTEMPT_CHARS),
+        (False, True, "usable", _ANSWER),
+        (True, False, "usable", _ANSWER),
+        (True, True, None, _ANSWER),
+        (True, True, "empty", _ANSWER),
+        (True, True, "conceptual", _ANSWER),
+        (True, True, "usable", None),
+        (True, True, "usable", _ANSWER + " " * MAX_ATTEMPT_CHARS),
     ],
     ids=[
+        "latch-off",
         "reasoning-switch-off",
         "no-script",
         "empty-script",
@@ -294,11 +316,15 @@ def test_latch_off_done_is_unchanged(
 async def test_no_call_and_same_payload_when_the_note_does_not_apply(
     monkeypatch: pytest.MonkeyPatch,
     reader: _Reader,
+    latch: bool,
     reasoning: bool,
     script: str | None,
     content: str | None,
 ) -> None:
-    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
+    if latch:
+        monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
+    else:
+        monkeypatch.delenv("APOLLO_STAGES_TABLES_READY", raising=False)
     if reasoning:
         monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(TEST_SPACE_ID))
     else:
