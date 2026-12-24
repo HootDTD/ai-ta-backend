@@ -56,8 +56,10 @@ def half_unit(x: Decimal, sig: int) -> Decimal:
 
 def is_too_coarse(expected: Decimal, written: Decimal, quantum: Decimal) -> bool:
     """Whether a value ``accept`` takes was written with too few figures to credit."""
-    if written == expected:
-        return False
+    # A converted expected value carries a division's residue: 71.999... for 72.
+    with localcontext(prec=_PRECISION):
+        if abs(written - expected) <= _EXACT_ALLOWANCE * abs(expected):
+            return False
     needed = needed_sig_figs(expected)
     if written_sig_figs(written, quantum) < min(CARRY_SIG_FIGS, needed):
         return True

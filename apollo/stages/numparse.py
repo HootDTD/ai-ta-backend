@@ -106,7 +106,8 @@ class NumberReading:
     unit: Unit | None
     unit_text: str
     unit_unknown: bool
-    # The message goes on after the unit, so the unit may not be all of it.
+    # The message goes on after the unit, so the unit may not be all of it. A
+    # plain currency ("$", "dollars") is open while any word follows.
     unit_open: bool = False
 
 
@@ -397,6 +398,12 @@ def _read(text: str, match: re.Match[str]) -> tuple[NumberReading, int] | None:
         unit_text, unit, unknown, used = "%", parse_unit("%"), False, 0
     else:
         unit_text, unit, unknown, used = unit_after(text[end:], currency)
+    rest = text[end + used :]
+    if unit is not None and unit.dims == CURRENCY_DIMS and unit.scale == 1:
+        # The sign or word does not say the size, so any later word may.
+        unit_open = any(character.isalpha() for character in rest)
+    else:
+        unit_open = used > 0 and not unit_stops(rest)
     number = NumberReading(
         readings=readings,
         raw=text[start:end].strip(),
@@ -407,7 +414,7 @@ def _read(text: str, match: re.Match[str]) -> tuple[NumberReading, int] | None:
         unit=unit,
         unit_text=unit_text,
         unit_unknown=unknown,
-        unit_open=used > 0 and not unit_stops(text[end + used :]),
+        unit_open=unit_open,
     )
     return number, end + used
 
