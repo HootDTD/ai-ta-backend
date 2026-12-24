@@ -209,6 +209,7 @@
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/script_eval.py": "apollo/stages/script_eval",
     "apollo/stages/script_schema.py": "apollo/stages/script_schema",
+    "apollo/stages/script_writer.py": "apollo/stages/script_writer",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
     "apollo/stages/units.py": "apollo/stages/numparse",
@@ -1506,6 +1507,14 @@
         "apollo/stages/script_schema.py"
       ]
     },
+    "apollo/stages/script_writer": {
+      "path": "docs/architecture/apollo/stages/script-writer.md",
+      "kind": "leaf",
+      "description": "Writes a problem's step script with one model call and at most one repair, from the problem and excerpts of the course material.",
+      "owns": [
+        "apollo/stages/script_writer.py"
+      ]
+    },
     "apollo/stages/scripts": {
       "path": "docs/architecture/apollo/stages/scripts.md",
       "kind": "leaf",
@@ -2443,6 +2452,7 @@
         "apollo/stages/script_checks",
         "apollo/stages/script_eval",
         "apollo/stages/script_schema",
+        "apollo/stages/script_writer",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm",
         "apollo/stages/sympy_eval"
