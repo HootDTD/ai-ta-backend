@@ -197,12 +197,14 @@
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
+    "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/exam/__init__.py": "apollo/stages/model",
     "apollo/stages/exprread.py": "apollo/stages/exprread",
     "apollo/stages/model.py": "apollo/stages/model",
     "apollo/stages/numeric_verdict.py": "apollo/stages/rounding",
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
+    "apollo/stages/residual.py": "apollo/stages/script_checks",
     "apollo/stages/rounding.py": "apollo/stages/rounding",
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/script_schema.py": "apollo/stages/script_schema",
@@ -1478,6 +1480,15 @@
         "apollo/stages/worked_line.py"
       ]
     },
+    "apollo/stages/script_checks": {
+      "path": "docs/architecture/apollo/stages/script-checks.md",
+      "kind": "leaf",
+      "description": "Authoring-time checks on a step script - the residual check against the reference equations, and the precomputed wrong answers.",
+      "owns": [
+        "apollo/stages/residual.py",
+        "apollo/stages/diagnostics.py"
+      ]
+    },
     "apollo/stages/script_schema": {
       "path": "docs/architecture/apollo/stages/script-schema.md",
       "kind": "leaf",
@@ -2420,6 +2431,7 @@
         "apollo/stages/numparse",
         "apollo/stages/rounding",
         "apollo/stages/safe_expr",
+        "apollo/stages/script_checks",
         "apollo/stages/script_schema",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm",

@@ -25,6 +25,9 @@ stub: false
   while exact, 50-digit Decimals for roots, `exp`, `log`, non-integer powers and
   `pi`; `math` for trig.
 - `guard_exponents(checked, values)`: call before any evaluator, SymPy included.
+- `guard_equation_exponents(text, values)`: the same for the text of a stored
+  equation; an exponent holding a symbol without a value is left alone.
+- `as_decimal(value) -> Decimal`.
 - `perturbations(checked)`: yields `(part, CheckedExpression)` with one square or
   one factor of 1/2 dropped.
 - `worked_line.check_latex_name(text) -> str | None`: the problem with a
@@ -50,6 +53,9 @@ only.
   Both limits apply to the product along powers of powers (`(a**64)**64`).
 - Intermediate results are capped (100,000 bits, Decimal exponent 40,000) so a
   short expression cannot run for seconds.
+- In a stored equation every exponent without a symbol is computed, calls and
+  `Rational` included (`10**sqrt(10**14)` is refused). Other SymPy hangs
+  (`floor(exp(exp(100)))`) pass the walk; parse stored equations in a child.
 - Exponents that depend on a bound variable or a calculus call are not guarded
   here; the calculus evaluator must run in a killable child.
 - The letters `I E N S O Q` are symbols only when the problem uses them, so

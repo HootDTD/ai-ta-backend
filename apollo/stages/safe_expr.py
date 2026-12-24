@@ -137,7 +137,8 @@ def check_equation(symbolic: str) -> tuple[frozenset[str], str]:
     tree = _parse(text)
     walker = _Walker(names=None, bound=frozenset())
     walker.walk(tree)
-    _check_powers(tree, _literal_exponent, _MAX_LITERAL_EXPONENT)
+    # Parsing computes every power without a symbol, calls and Rational included.
+    _check_powers(tree, _known_exponent({}), _MAX_LITERAL_EXPONENT)
     return frozenset(walker.used), ast.unparse(tree)
 
 
@@ -158,6 +159,14 @@ def guard_exponents(checked: CheckedExpression, values: Mapping[str, Fraction | 
         return _run(node, values)
 
     _check_powers(checked.tree, exponent, _MAX_EXPONENT)
+
+
+def guard_equation_exponents(text: str, values: Mapping[str, Fraction | Decimal]) -> None:
+    """``guard_exponents`` for the text ``check_equation`` returned.
+
+    An exponent holding a symbol without a value is left alone.
+    """
+    _check_powers(_parse(text), _known_exponent(values), _MAX_EXPONENT)
 
 
 def evaluate_exact(
@@ -346,6 +355,21 @@ def _literal_exponent(node: ast.expr) -> Fraction | Decimal | None:
     return _run(node, {}) if _is_literal_only(node) else None
 
 
+def _known_exponent(
+    values: Mapping[str, Fraction | Decimal],
+) -> Callable[[ast.expr], Fraction | Decimal | None]:
+    def exponent(node: ast.expr) -> Fraction | Decimal | None:
+        functions = {id(part.func) for part in ast.walk(node) if isinstance(part, ast.Call)}
+        symbols = {
+            part.id
+            for part in ast.walk(node)
+            if isinstance(part, ast.Name) and id(part) not in functions
+        }
+        return _run(node, values) if symbols - {"pi"} <= values.keys() else None
+
+    return exponent
+
+
 def _check_powers(
     node: ast.expr,
     exponent: Callable[[ast.expr], Fraction | Decimal | None],
@@ -412,7 +436,7 @@ def _value(node: ast.expr, values: Mapping[str, Fraction | Decimal]) -> Fraction
         elif isinstance(left, Fraction) and isinstance(right, Fraction):
             result = _BINARY[type(node.op)](left, right)
         else:
-            result = _BINARY[type(node.op)](_decimal(left), _decimal(right))
+            result = _BINARY[type(node.op)](as_decimal(left), as_decimal(right))
         return _bounded(result)
     assert isinstance(node, ast.Call)
     name = _called(node)
@@ -425,6 +449,8 @@ def _apply(name: str, args: list[Fraction | Decimal]) -> Fraction | Decimal:
     if name == "Max":
         return max(args)
     argument = args[0]
+    if name == "Rational":  # stored equations only
+        return Fraction(argument) / Fraction(args[1])
     if name == "Abs":
         return -argument if argument < 0 else argument
     if name == "floor":
@@ -433,7 +459,7 @@ def _apply(name: str, args: list[Fraction | Decimal]) -> Fraction | Decimal:
         return Fraction(math.ceil(argument))
     if name in _TRIG:
         return Decimal(repr(_TRIG[name](float(argument))))
-    return _DECIMAL_FUNCTIONS[name](_decimal(argument))
+    return _DECIMAL_FUNCTIONS[name](as_decimal(argument))
 
 
 def _power(base: Fraction | Decimal, exponent: Fraction | Decimal) -> Fraction | Decimal:
@@ -441,7 +467,7 @@ def _power(base: Fraction | Decimal, exponent: Fraction | Decimal) -> Fraction |
         if _bits(base) * abs(exponent.numerator) > _MAX_BITS:
             raise ExpressionError("result too large")
         return base**exponent.numerator
-    return _decimal(base) ** _decimal(exponent)
+    return as_decimal(base) ** as_decimal(exponent)
 
 
 def _bits(value: Fraction) -> int:
@@ -456,7 +482,7 @@ def _exact(value: Fraction | Decimal) -> Fraction:
     return Fraction(value)
 
 
-def _decimal(value: Fraction | Decimal) -> Decimal:
+def as_decimal(value: Fraction | Decimal) -> Decimal:
     if isinstance(value, Decimal):
         return value
     return Decimal(value.numerator) / Decimal(value.denominator)

@@ -22,6 +22,9 @@ numbers. Every failure is an `ExpressionError` with a readable reason.
 - `to_decimal(value, digits=30) -> Decimal`; `exact_text(value) -> str` (the
   30-digit decimal when the exact form is over 200 characters or too long for
   Python to print).
+- `to_number(value)` (Fraction or Decimal for `safe_expr`),
+  `is_finite_real(value)`, `in_child(job, arguments, deadline_s)`: the killable
+  child, also used by `residual`.
 - `to_sympy(checked, symbols)`: builds from the validated AST.
 - `evaluate(checked, values, *, deadline_s=5.0)`: one finite real number.
 - `rounding_tolerance(checked, values, derived_names) -> Decimal`: rule 10.

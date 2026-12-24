@@ -25,6 +25,7 @@ storage exist; no stage other than 4 is served.
 | [exprread](exprread.md) | A student's expression or closed form, never evaluated | `apollo/stages/exprread.py` |
 | [safe-expr](safe-expr.md) | Allowlist, evaluator, perturbations and worked lines for model-written expressions | `apollo/stages/safe_expr.py`, `worked_line.py` |
 | [sympy-eval](sympy-eval.md) | Authoring-time SymPy: exact values, rounding tolerance, symbolic checks | `apollo/stages/sympy_eval.py` |
+| [script-checks](script-checks.md) | The residual check against reference equations and the wrong-answer diagnostics | `apollo/stages/residual.py`, `diagnostics.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is

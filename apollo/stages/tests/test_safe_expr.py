@@ -439,3 +439,9 @@ def test_stored_equation_outside_the_allowlist_is_rejected(symbolic: str) -> Non
 def test_module_does_not_import_sympy() -> None:
     code = "import sys, apollo.stages.safe_expr; sys.exit('sympy' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+@pytest.mark.parametrize("symbolic", ["y = 10**Rational(1000000000, 1)", "y = 10**sqrt(10**14)"])
+def test_stored_equation_exponent_built_from_calls_is_rejected(symbolic: str) -> None:
+    with pytest.raises(ExpressionError, match="exponent"):
+        check_equation(symbolic)

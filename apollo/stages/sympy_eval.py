@@ -138,10 +138,10 @@ def evaluate(
     """The one finite real number the expression comes to, or ``ExpressionError``."""
     if missing := sorted(checked.names - values.keys()):
         raise ExpressionError(f"no value for {', '.join(map(repr, missing))}")
-    numbers = {name: _number(values[name]) for name in checked.names}
+    numbers = {name: to_number(values[name]) for name in checked.names}
     if checked.uses_calculus:
         guard_exponents(checked, numbers)
-        return _in_child(_result, (checked, dict(values)), deadline_s)
+        return in_child(_result, (checked, dict(values)), deadline_s)
     # Also a gate: exp(exp(exp(100))) overflows here but hangs inside SymPy.
     evaluate_exact(checked, numbers)
     return _result(checked, values)
@@ -201,7 +201,7 @@ def verify_symbolic(
     Returns the expression's own value at each sample point.
     """
     arguments = (checked, of, kind, variable, dict(values), domain)
-    return _in_child(_symbolic_samples, arguments, _DEADLINE_S)
+    return in_child(_symbolic_samples, arguments, _DEADLINE_S)
 
 
 def _symbolic_samples(
@@ -221,7 +221,7 @@ def _symbolic_samples(
     for point in sample_points(*domain):
         at = exact(point)
         here = [part.subs(symbol, at) for part in (function, compared, target)]
-        if not all(_is_finite_real(number) for number in here):
+        if not all(is_finite_real(number) for number in here):
             raise ExpressionError(
                 f"undefined or not real at {variable} = {point}: choose another domain"
             )
@@ -235,13 +235,13 @@ def _symbolic_samples(
     return tuple(samples)
 
 
-def _number(value: sympy.Expr) -> Fraction | Decimal:
+def to_number(value: sympy.Expr) -> Fraction | Decimal:
     if value.is_Rational:
         return Fraction(int(value.p), int(value.q))
     return to_decimal(value)
 
 
-def _is_finite_real(value: sympy.Expr) -> bool:
+def is_finite_real(value: sympy.Expr) -> bool:
     if value.free_symbols or value.has(*_UNFINISHED):
         return False
     real = value.is_real
@@ -253,7 +253,7 @@ def _is_finite_real(value: sympy.Expr) -> bool:
 def _result(checked: CheckedExpression, values: Mapping[str, sympy.Expr]) -> sympy.Expr:
     try:
         value = to_sympy(checked, values)
-        finite = _is_finite_real(value)
+        finite = is_finite_real(value)
     except Exception as error:  # SymPy raises many types; each means "no value"
         raise ExpressionError(f"cannot evaluate: {type(error).__name__}: {error}") from error
     if not finite:
@@ -291,7 +291,7 @@ def _slope(
     symbols = {key: sympy.Symbol(key, real=True) for key in values}
     derivative = sympy.diff(to_sympy(checked, symbols), symbols[name])
     at = derivative.subs({symbols[key]: value for key, value in values.items()})
-    return to_decimal(at) if _is_finite_real(at) else None
+    return to_decimal(at) if is_finite_real(at) else None
 
 
 def _largest_change(
@@ -322,7 +322,7 @@ def _child(
         sender.close()
 
 
-def _in_child(job: Callable[..., Any], arguments: tuple[Any, ...], deadline_s: float) -> Any:
+def in_child(job: Callable[..., Any], arguments: tuple[Any, ...], deadline_s: float) -> Any:
     fork = "fork" in multiprocessing.get_all_start_methods()
     context: Any = multiprocessing.get_context("fork" if fork else "spawn")
     receiver, sender = context.Pipe(duplex=False)
