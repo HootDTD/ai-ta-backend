@@ -1,4 +1,4 @@
-# Hotfix back-merge guard (branching model: docs/branching.md).
+# Hotfix back-merge guard (branching model: docs/shared-architecture/branching.md).
 #
 # main is the pilot release branch: it only moves via staging→main promotion
 # PRs and hotfix/* PRs. After a hotfix lands on main, it MUST be back-merged

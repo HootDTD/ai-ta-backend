@@ -1,6 +1,6 @@
 # AI-TA Backend
 
-Python/FastAPI backend powering Hoot's intelligent tutoring system. Combines RAG, hybrid search (pgvector + FTS5), and LLMs to deliver citation-backed answers grounded in course materials.
+Python/FastAPI backend powering Hoot's intelligent tutoring system. Combines RAG, hybrid search (pgvector + PostgreSQL full-text search), and LLMs to deliver citation-backed answers grounded in course materials.
 
 > This repo is part of the Hoot AI-TA workspace. If a workspace-level
 > `CLAUDE.md` wasn't loaded (session opened inside this repo), read
@@ -35,11 +35,11 @@ bump `last_verified`. Stale docs are worse than no docs.
 
 ## Architecture
 
-- **Orchestrator** (`ai/orchestrator.py`): Coordinates the QA pipeline
+- **QA entry point** (`_ask_pgvector` in `server.py`): Handles live `/ask` requests. `ai/orchestrator.py` is a legacy path used for evals, not live traffic
 - **Main AI** (`ai/main_ai.py`): LLM-based QA with structured JSON responses
 - **Retrieval** (`retrieval/`): Hybrid search → query expansion → reranking → context packing
-- **Indexing** (`indexing/`): Layout-aware PDF extraction, multimodal embeddings, FAISS + SQLite
-- **Vision** (`ai/vision.py`): Image transcription (GPT-4V or Tesseract fallback)
+- **Indexing** (`indexing/`): Layout-aware PDF extraction, OpenAI `text-embedding-3-large` embeddings stored in pgvector
+- **Vision** (`ai/vision.py`): Image transcription (`VISION_MODEL`, default `gpt-4o-mini`; Tesseract fallback only if `pytesseract` is installed)
 - **Knowledge** (`knowledge/`): Knowledge store CRUD and organization
 - **Reports** (`reports/`): PDF generation for teacher analytics
 - **Auth** (`auth.py`): Supabase JWT validation and course membership enforcement
@@ -49,7 +49,7 @@ bump `last_verified`. Stale docs are worse than no docs.
 ## QA Pipeline (Data Flow)
 1. Student submits question + optional images
 2. Vision module transcribes images; keywords extracted
-3. Semantic filter removes out-of-scope questions
+3. Scope is enforced by the tutor prompt and the `not_relevant` short-circuit in `ai/main_ai.py`; the separate relevance guard runs only on Apollo's Ask Hoot aside and the legacy orchestrator
 4. Retrieval-mode orchestrator (always on): classifies each turn
    NONE / AUGMENT / FRESH against the session's cached bundle — NONE answers from
    cache (skips steps 5–7 and snippet scoring), AUGMENT runs a reduced top-up merged
@@ -62,8 +62,8 @@ bump `last_verified`. Stale docs are worse than no docs.
 9. Citations formatted and returned
 
 ## Key Tech Decisions
-- Vector search: pgvector (PostgreSQL) + FAISS. Do not introduce other vector stores.
-- LLM: the solver model is pinned in `config/models.py` (`MAIN_MODEL = gpt-5.1`, `MAIN_REASONING_EFFORT = low`) — changing it is a code change + deploy, not an env var. Vision fallback: Tesseract if GPT-4V unavailable.
+- Vector search: pgvector (PostgreSQL). Do not introduce other vector stores.
+- LLM: the solver model is pinned in `config/models.py` (`MAIN_MODEL = gpt-5.1`, `MAIN_REASONING_EFFORT = low`) — changing it is a code change + deploy, not an env var.
 - Database: Supabase PostgreSQL + pgvector, async via SQLAlchemy + asyncpg
 - Deployment: Railway (GitHub integration; prod deploys `main`, staging deploys `staging`; Procfile defines web + worker processes). Heroku is abandoned — do not re-wire it.
 
@@ -74,8 +74,8 @@ Config via `config/settings.py`. Copy `.env.example` to `.env` for required vari
 ```bash
 pip install -r requirements.txt
 python server.py                    # Start dev server (port 8000)
-pytest tests/ -v --tb=short         # Run all tests
-pytest tests/test_main_ai.py -v     # Run specific test module
+pytest -v --tb=short                # Run all tests (tests/, apollo/, campaign/)
+pytest tests/test_retrieval.py -v   # Run specific test module
 ```
 
 ## Coding Standards
@@ -86,8 +86,8 @@ pytest tests/test_main_ai.py -v     # Run specific test module
 
 ## What NOT To Do
 - Never modify .env files or commit secrets
-- Never push directly to main — always use a feature branch. `main` is the pilot release branch: it moves only via staging→main promotion PRs and `hotfix/*` PRs (see `docs/branching.md`)
-- Never bypass the semantic filter — scope enforcement is a core product requirement
+- Never push directly to main — always use a feature branch. `main` is the pilot release branch: it moves only via staging→main promotion PRs and `hotfix/*` PRs (see `docs/shared-architecture/branching.md`)
+- Never bypass scope enforcement (the tutor prompt's scope rule, the `not_relevant` short-circuit, and Ask Hoot's relevance guard) — it is a core product requirement
 - Never install new packages without confirming with me first
 - Never remove or bypass citation marker generation — citations are non-negotiable
 - Do not change the hybrid search fusion logic without running the full retrieval test suite first
