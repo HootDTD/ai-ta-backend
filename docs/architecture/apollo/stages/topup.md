@@ -15,8 +15,8 @@ stub: false
 
 - `async request_topup(*, course_id, concept_id, difficulty, user_id) -> bool`:
   whether a top-up was queued. A stub that always returns False.
-- Called by the done route after a stage 4 or 5 submit on a course that is on.
-  The route also catches and logs what it raises.
+- Called by the done route after a stage 4 or 5 submit and once per picker open,
+  on a course that is on. Both callers also catch and log what it raises.
 
 ## Invariants & gotchas
 

@@ -432,6 +432,7 @@ def test_stage_routes_404_non_owner_403_non_member(
 
     assert env.run(_status) == "active"
     _assert_stage_start_is_members_only(env, monkeypatch, seeded)
+    _assert_picker_is_members_only(env, monkeypatch, seeded)
 
 
 def _assert_stage_start_is_members_only(
@@ -470,3 +471,24 @@ def _assert_stage_start_is_members_only(
     started = env.client.post("/apollo/sessions", json=body, headers=_HEADERS)
     assert (started.status_code, started.json()["stage"]) == (200, 1)
     assert env.run(_written) == [count + 1 for count in before]
+
+
+def _assert_picker_is_members_only(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, seeded: _Seeded
+) -> None:
+    """The stage block of the picker, on the course listed above."""
+
+    def _listing() -> Response:
+        return env.client.get(
+            "/apollo/problems",
+            params={"search_space_id": TEST_SPACE_ID, "concept_id": seeded.concept_id},
+            headers=_HEADERS,
+        )
+
+    monkeypatch.setattr(deps, "has_membership", AsyncMock(return_value=False))
+    refused = _listing()
+
+    assert refused.status_code == 403
+    assert "stages" not in refused.json()
+    monkeypatch.setattr(deps, "has_membership", AsyncMock(return_value=True))
+    assert "stages" in _listing().json()

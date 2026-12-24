@@ -23,7 +23,7 @@ stub: false
 
 ## Data flow
 
-Pure. No caller exists yet.
+Pure. Called by [picker](picker.md).
 
 ## Invariants & gotchas
 

@@ -25,6 +25,7 @@ session routes already refuse a stage session.
 | [history](history.md) | What a student has done, stage by stage, and what is resumable | `apollo/stages/history.py` |
 | [selection](selection.md) | Which problem a stage may offer and start | `apollo/stages/selection.py` |
 | [recommendation](recommendation.md) | Which stage the picker preselects, and why | `apollo/stages/recommendation.py` |
+| [picker](picker.md) | The `stages` block of the problem list | `apollo/stages/picker.py` |
 | [topup](topup.md) | Request for more model-written problems (stub) | `apollo/stages/topup_hook.py` |
 | [practice/_index](practice/_index.md) | sub-router: stages 1 to 3 | `apollo/stages/practice/` |
 | [exam/_index](exam/_index.md) | sub-router: stage 5 | `apollo/stages/exam/` |

@@ -204,6 +204,7 @@
     "apollo/stages/guards.py": "apollo/stages/guards",
     "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
@@ -1486,6 +1487,14 @@
         "apollo/stages/model.py"
       ]
     },
+    "apollo/stages/picker": {
+      "path": "docs/architecture/apollo/stages/picker.md",
+      "kind": "leaf",
+      "description": "The `stages` block of GET /apollo/problems - offered problems, the student's marks and grades, the recommendation and the resumable session.",
+      "owns": [
+        "apollo/stages/picker.py"
+      ]
+    },
     "apollo/stages/practice/_index": {
       "path": "docs/architecture/apollo/stages/practice/_index.md",
       "kind": "router",
@@ -2445,6 +2454,7 @@
         "apollo/stages/guards",
         "apollo/stages/history",
         "apollo/stages/model",
+        "apollo/stages/picker",
         "apollo/stages/practice/_index",
         "apollo/stages/recommendation",
         "apollo/stages/scripts",
