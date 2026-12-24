@@ -21,7 +21,7 @@ storage exist; no stage other than 4 is served.
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
 | [script-schema](script-schema.md) | Step-script draft and stored models, strict JSON schema, derived values | `apollo/stages/script_schema.py` |
 | [numparse](numparse.md) | Reading a student's numbers and units | `apollo/stages/numparse.py`, `units.py` |
-| [rounding](rounding.md) | Rule 10: rounded, too coarse, and the value Hoot shows | `apollo/stages/rounding.py` |
+| [rounding](rounding.md) | Rule 10, the numeric and symbolic verdicts, and the value Hoot shows | `apollo/stages/rounding.py`, `numeric_verdict.py` |
 | [exprread](exprread.md) | A student's expression or closed form, never evaluated | `apollo/stages/exprread.py` |
 | [safe-expr](safe-expr.md) | Allowlist, evaluator, perturbations and worked lines for model-written expressions | `apollo/stages/safe_expr.py`, `worked_line.py` |
 | [sympy-eval](sympy-eval.md) | Authoring-time SymPy: exact values, rounding tolerance, symbolic checks | `apollo/stages/sympy_eval.py` |

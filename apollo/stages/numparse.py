@@ -138,8 +138,11 @@ _CURRENCY_DIMS = (0, 0, 0, 1, 0)
 _NO_DIMS = (0, 0, 0, 0, 0)
 
 
-def _prepare(text: str) -> str:
-    """The text numbers are read from: normalised, with "(1)/(2)" as "1/2"."""
+def prepare(text: str) -> str:
+    """The text numbers are read from: normalised, with "(1)/(2)" as "1/2".
+
+    ``NumberReading.start`` and ``end`` index it.
+    """
     return _PAREN_FRACTION.sub(
         lambda m: (" " if m.string[: m.start()][-1:].isalnum() else "") + f"{m[1]}/{m[2]}",
         normalise(text[:MAX_TEXT_CHARS]),
@@ -299,7 +302,7 @@ def _numbers_in(text: str) -> tuple[NumberReading, ...]:
 
 def find_numbers(text: str) -> tuple[NumberReading, ...]:
     """Every number in the first ``MAX_TEXT_CHARS`` characters, in order."""
-    return _numbers_in(_prepare(text))
+    return _numbers_in(prepare(text))
 
 
 _CLAUSE_END = re.compile(
@@ -334,7 +337,7 @@ def select_answer(
     """(the number to judge, every number). In order: after the last ``=``/``≈``
     of the clause starting at the last ``<symbol> =``; after the last ``=``/``≈``;
     the only number; the last number."""
-    prepared = _prepare(text)
+    prepared = prepare(text)
     numbers = _numbers_in(prepared)
     if not numbers:
         return None, numbers

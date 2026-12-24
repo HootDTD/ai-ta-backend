@@ -1,17 +1,20 @@
 ---
 doc: apollo/stages/rounding
-description: Rule 10 — whether a written number is the expected value rounded, too coarse to credit, and how Hoot writes a value. Decimal only.
+description: Rule 10 — whether a written number is the expected value rounded or too coarse, the one numeric and symbolic verdict built on it, and how Hoot writes a value.
 owns:
   - apollo/stages/rounding.py
+  - apollo/stages/numeric_verdict.py
 related:
   - apollo/stages/_index
   - apollo/stages/numparse
   - apollo/stages/exprread
+  - apollo/stages/safe_expr
+  - apollo/stages/script_schema
 last_verified: 2026-12-24
 stub: false
 ---
 
-# apollo/stages/rounding
+# apollo/stages/rounding and numeric_verdict
 
 ## Interface
 
@@ -24,6 +27,25 @@ stub: false
   exact), `half_unit(x, sig)` (0 when `sig` figures hold `x` exactly).
 - `format_value(x, sig=6) -> str`: the text Hoot shows.
 - `CARRY_SIG_FIGS = 3` (owner decision).
+- `judge_numeric(message, check, *, inputs, reported, later) -> NumericVerdict`.
+  `inputs` is `script_schema.evaluation_inputs`; `reported` is the student's own
+  values by check symbol; `later` are the checks not reached.
+- `judge_symbolic(message, check) -> "correct" | "wrong" | "unreadable"`.
+
+`NumericVerdict(outcome, rounded, cause, part, value, written, unit,
+matched_symbol, carried)`, with `is_accepted` (`correct`, `correct_rounded`,
+`unit_missing`) and `is_miss` (`wrong`, `wrong_unit`). `value` is the student's,
+in the check's unit.
+
+## Order of decision
+
+1. The current check, in the student's unit: accepted, `too_coarse`, then the
+   unit outcomes. An unknown unit is `unit_unknown` whatever the number.
+2. Carried slip: the expression (arithmetic only) over the student's reported
+   values, with no tolerance; `carried` names the values that differ.
+3. `early`: a later check. 4. `ambiguous`: another number matches.
+5. `wrong`, with a cause from `check.diagnostics` only for 4 or more written
+   figures or an exact match, and only what every match shares.
 
 ## Invariants & gotchas
 
@@ -34,7 +56,15 @@ stub: false
   of at most 3 figures with one of them rounded away.
 - Decimal at precision 50, inside `localcontext`; the process context is not
   changed.
+- Only this module constructs a `NumericVerdict` in `apollo/stages` (an AST test),
+  and no verdict holds an expected or diagnostic value.
+- A closed form wins over its own digits: `pi/16` in prose is not 16. One that
+  cannot be read is `no_number`, never a miss.
+- A bare scale word (`10739 billion`, `5 thousand`) is a missing unit;
+  `$10,739` where billions are asked is `wrong_unit`.
+- No SymPy, directly or indirectly.
 
 ## Related
 
-`apollo/stages/numparse` supplies `(value, quantum)`.
+`apollo/stages/numparse` supplies `(value, quantum)`; `exprread` the closed
+forms and functions.

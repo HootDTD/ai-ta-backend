@@ -19,6 +19,7 @@ stub: false
 - `select_answer(text, symbol) -> (NumberReading | None, all)`: the number to
   judge. In order: after the last `=`/`≈` of the clause starting at the last
   `<symbol> =`; after the last `=`/`≈`; the only number; the last number.
+- `prepare(text)`: the text `start`/`end` index (normalised, `(1)/(2)` as `1/2`).
 - `normalise(text)`: unicode spaces, minus signs, super and subscripts, and the
   LaTeX subset students type.
 - `unit_after(tail, currency) -> (text, Unit | None, unknown, used)`: the unit
@@ -42,7 +43,7 @@ unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
   comma.
 - Only the first 8000 characters are read. A caller scanning longer text must
   split it. Numbers over 49 digits are dropped.
-- `start` and `end` index the normalised text, not the input.
+- `start` and `end` index `prepare(text)`, not the input.
 - Closed forms (`pi/16`, `sqrt(392.4)`) are not read here; their digits come
   out as plain numbers. `exprread.read_constant` reads them and runs first.
 - `unit_unknown` means something unit-like follows that the table cannot read

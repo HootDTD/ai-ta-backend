@@ -9,9 +9,9 @@ from typing import Literal
 
 import pytest
 
+from apollo.stages.tests.source_scan import REPO, scanned_files
 from config import models
 
-_REPO = Path(__file__).resolve().parents[3]
 _LEAK_ADAPTER = "apollo/stages/authoring/checks.py"
 
 _MODEL_NAME = re.compile(r"gpt-|text-embedding-|claude-|gemini-|^o[134](-.*)?$", re.IGNORECASE)
@@ -98,16 +98,6 @@ def _pin_violations(source: str, target: Target, path: str = "") -> list[str]:
     return found
 
 
-def _scanned_files(pattern: str) -> list[Path]:
-    return [
-        path
-        for path in _REPO.glob(pattern)
-        if "tests" not in path.relative_to(_REPO).parts
-        and not path.name.startswith("test_")
-        and path.name != "conftest.py"
-    ]
-
-
 def test_stage_calls_within_ceiling() -> None:
     assert set(models.STAGE_CALLS) == {
         "tutor_writer",
@@ -125,18 +115,18 @@ def test_stage_calls_within_ceiling() -> None:
 
 
 def test_stage_code_uses_no_model_literal_or_banned_helper() -> None:
-    stage_files = _scanned_files("apollo/stages/**/*.py")
+    stage_files = scanned_files("apollo/stages/**/*.py")
     assert stage_files
     targets: list[tuple[Target, list[Path]]] = [
         ("stages", stage_files),
         # Module F1's replay. No match passes, because F1 may merge later.
-        ("replay", _scanned_files("campaign/reasoning_replay*.py")),
+        ("replay", scanned_files("campaign/reasoning_replay*.py")),
     ]
     found = [
         f"{relative}: {violation}"
         for target, paths in targets
         for path in paths
-        for relative in [path.relative_to(_REPO).as_posix()]
+        for relative in [path.relative_to(REPO).as_posix()]
         for violation in _pin_violations(path.read_text(), target, relative)
     ]
     assert found == []

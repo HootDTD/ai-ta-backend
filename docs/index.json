@@ -200,6 +200,7 @@
     "apollo/stages/exam/__init__.py": "apollo/stages/model",
     "apollo/stages/exprread.py": "apollo/stages/exprread",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/numeric_verdict.py": "apollo/stages/rounding",
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
     "apollo/stages/rounding.py": "apollo/stages/rounding",
@@ -1462,9 +1463,10 @@
     "apollo/stages/rounding": {
       "path": "docs/architecture/apollo/stages/rounding.md",
       "kind": "leaf",
-      "description": "Rule 10 \u2014 whether a written number is the expected value rounded, too coarse to credit, and how Hoot writes a value. Decimal only.",
+      "description": "Rule 10 \u2014 whether a written number is the expected value rounded or too coarse, the one numeric and symbolic verdict built on it, and how Hoot writes a value.",
       "owns": [
-        "apollo/stages/rounding.py"
+        "apollo/stages/rounding.py",
+        "apollo/stages/numeric_verdict.py"
       ]
     },
     "apollo/stages/safe_expr": {
