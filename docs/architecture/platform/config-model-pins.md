@@ -6,7 +6,7 @@ owns:
 related:
   - rag-pipeline/main-ai
   - apollo/stages/structured-llm
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
