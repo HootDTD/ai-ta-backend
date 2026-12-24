@@ -89,6 +89,7 @@ from apollo.stages.guards import (
     refuse_graded_work,
 )
 from apollo.stages.model import EXAM, TEACH_APOLLO
+from apollo.stages.number_note import with_number_note
 from apollo.stages.practice.routes import router as practice_router
 from apollo.stages.replay import replay_stored_grade
 from apollo.subjects.curriculum_db import list_course_concepts
@@ -335,7 +336,14 @@ async def _done_by_stage(
         else:
             payload = await handle_done(db=db, neo=neo, session_id=session_id)
     await _request_topup_after_submit(ctx, user_id=user_id)
-    return payload
+    return await with_number_note(
+        db,
+        payload,
+        stage=ctx.stage,
+        course_id=ctx.course_id,
+        attempt_id=ctx.attempt_id,
+        problem_id=ctx.problem_id,
+    )
 
 
 async def _request_topup_after_submit(ctx: StageContext, *, user_id: str) -> None:

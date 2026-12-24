@@ -6,6 +6,8 @@ owns:
   - apollo/stages/number_note.py
 related:
   - apollo/stages/_index
+  - apollo/stages/exam/routes
+  - apollo/conversation/handlers/chat
   - apollo/stages/rounding
   - apollo/stages/structured-llm
 last_verified: 2026-12-24
@@ -15,7 +17,6 @@ stub: false
 # apollo/stages/number-note
 
 Rule 18, the note half: a wrong final number is pointed out. No credit changes.
-The pure parts only; nothing calls them yet.
 
 ## Interface
 
@@ -28,6 +29,32 @@ The pure parts only; nothing calls them yet.
   and every other numeric check, or `None`).
 - `number_note.build_note(script, stated, messages) -> str | None`, stored
   under `NOTE_KEY`.
+- `async number_note.with_number_note(db, payload, *, stage, course_id,
+  attempt_id, problem_id) -> dict`: a Done payload plus `NOTE_KEY`, or the same
+  object. Never raises an `Exception`. Callers: `apollo/api.py`
+  (`_done_by_stage`, after the top-up) and `handlers/chat` (both turns that end
+  in Done, behind the latch at the call).
+
+## When it runs and where it is kept
+
+- Only with the stages latch on, and only for the Exam, or for Teach Apollo on a
+  course that grades on reasoning (the spec changes that report only there).
+- The model is asked only on a first grade (no `already_graded`), which the
+  grading claim gives once per attempt. No student text, more than
+  `MAX_ATTEMPT_CHARS`, no usable script, an empty one or one without a numeric
+  answer: no call.
+- No transaction is open during the call, which is cut off at the timeout in
+  `STAGE_CALLS["number_reader"]`.
+- Stored under `number_note` in `stage_attempts.report` (Exam) or
+  `problem_attempts.diagnostic_report` (Teach Apollo), by a Core update of that
+  column. Every later read serves that string: the Exam replay and snapshot
+  through the stored report, a Teach Apollo replay by reading the column.
+- A note that was not stored is not shown. A failure or timeout stores nothing,
+  is not retried, and logs `apollo_number_note_failed` with the exception's class
+  name only. A first grade that reached the call logs `apollo_number_note`
+  with `outcome` = `not_stated`, `no_miss` or `noted`.
+- Database statements run inside savepoints: a failed one leaves the caller's
+  session usable without `rollback()`, which would expire rows chat still holds.
 
 ## What is sent
 

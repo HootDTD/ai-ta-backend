@@ -13,6 +13,7 @@ related:
   - apollo/stages/errors
   - apollo/conversation/handlers/done
   - apollo/stages/snapshot
+  - apollo/stages/number-note
 last_verified: 2026-12-24
 stub: false
 ---
@@ -68,7 +69,9 @@ stub: false
    submit may have finished since `ctx` was read): `stage_attempts.report` takes
    the payload's `topics` and `feedback`, only where it is still NULL, in its own
    commit. A failure is logged (`apollo_exam_report_not_stored`) and the grade is
-   returned as it is.
+   returned as it is. `REPORT_KEYS` also names `number_note`, which this write
+   skips: `stages/number-note` adds it to the same column afterwards, and the
+   replay and the snapshot serve it from there.
 4. Replay: the stored `report` is merged over the payload. Nothing is written and
    no XP is paid.
 
