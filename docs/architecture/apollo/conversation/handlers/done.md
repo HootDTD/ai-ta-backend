@@ -63,6 +63,7 @@ Ordered grade assembly (each step delegates to the owner doc):
 - `generate_diagnostic` gets `exam=True`.
 - XP is `compute_exam_xp` (`overseer/xp`), and `has_prior_graded_attempt` gets `exam_only=True`: only an earlier Exam makes it a repeat.
 - **One commit for grade and XP (rule 20):** the commit before `apply_xp` is skipped, so `apply_xp`'s single commit at its end lands the fence, the grade and the XP together. If `apply_xp` raises, the claim release rolls all of it back and the retry grades and pays once. This needs `apply_xp` to keep committing by default. Without `stage`, the grade still commits first.
+- **Report in the same commit:** before `apply_xp`, `_write_exam_report` puts `topics` and `feedback` on `stage_attempts.report` inside a savepoint, so no reload sees the grade without them; a failure is logged and keeps the grade. `stages/exam/submit` repeats the write after the commit.
 
 A Done without a stage differs in one way while the stage-tables latch (`apollo_stages_tables_ready`) is on: the repeat check passes `exclude_exam=True`, so an earlier Exam does not quarter it.
 
