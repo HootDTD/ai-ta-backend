@@ -7,6 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/stages/topup
   - apollo/stages/authoring/queue
+  - apollo/stages/authoring/writer
   - apollo/persistence/stage-models
 last_verified: 2026-12-24
 stub: false
@@ -25,6 +26,7 @@ imported or copied.
 | Doc | One-liner | Owns |
 |---|---|---|
 | [queue](queue.md) | Job queue, lease and claim; daily spend cap and concept pause | `jobs.py`, `spend.py` |
+| [writer](writer.md) | Reply format, paid-call record and the one `problem_writer` call | `problem_draft.py`, `paid.py`, `writer.py` |
 | [../topup](../topup.md) | The request-path top-up | `topup.py`, `apollo/stages/topup_hook.py` |
 
 ## Cross-cutting invariants

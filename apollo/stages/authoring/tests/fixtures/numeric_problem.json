@@ -1,0 +1,120 @@
+{
+  "problem_text": "A wide open tank drains through a small hole in its side. The hole has an area of 0.0040 m^2 and sits 3.2 m below the free water surface. Take g = 9.81 m/s^2 and neglect friction. What volume of water leaves the hole each second? Give Q in m^3/s.",
+  "given_values": [
+    {"symbol": "g", "value": 9.81},
+    {"symbol": "h", "value": 3.2},
+    {"symbol": "A", "value": 0.004}
+  ],
+  "target_unknown": "Q",
+  "bound_variables": [],
+  "reference_solution": [
+    {
+      "entry_type": "condition",
+      "id": "frictionless",
+      "depends_on": [],
+      "content": {"applies_when": "the flow is steady and friction is neglected", "label": "Ideal flow"}
+    },
+    {
+      "entry_type": "definition",
+      "id": "open_surfaces",
+      "depends_on": [],
+      "content": {
+        "concept": "free jet",
+        "meaning": "the water surface and the jet are both open to the atmosphere"
+      }
+    },
+    {
+      "entry_type": "simplification",
+      "id": "still_surface",
+      "depends_on": ["open_surfaces"],
+      "content": {
+        "applies_when": "the tank is much wider than the hole",
+        "transformation": "the two pressure terms cancel and the surface speed is dropped",
+        "substitution": [{"symbol": "P_hole", "equals": "P_top"}]
+      }
+    },
+    {
+      "entry_type": "equation",
+      "id": "energy",
+      "depends_on": ["frictionless", "still_surface"],
+      "content": {
+        "symbolic": "g*h = v**2/2",
+        "label": "Energy balance from the surface to the jet",
+        "display": false
+      }
+    },
+    {
+      "entry_type": "equation",
+      "id": "flow",
+      "depends_on": [],
+      "content": {"symbolic": "Q = A*v", "label": "Volume flow through the hole", "display": false}
+    },
+    {
+      "entry_type": "variable_mapping",
+      "id": "flow_symbol",
+      "depends_on": [],
+      "content": {"term": "volume of water leaving each second", "symbol": "Q"}
+    },
+    {
+      "entry_type": "procedure_step",
+      "id": "find_speed",
+      "depends_on": ["energy"],
+      "content": {
+        "action": "solve the energy balance for the jet speed v",
+        "purpose": "the flow rate needs the speed",
+        "uses_equations": ["energy"]
+      }
+    },
+    {
+      "entry_type": "procedure_step",
+      "id": "find_flow",
+      "depends_on": ["find_speed", "flow", "flow_symbol"],
+      "content": {
+        "action": "multiply the jet speed by the area of the hole",
+        "purpose": "this is the volume that leaves each second",
+        "uses_equations": ["flow"]
+      }
+    }
+  ],
+  "script": {
+    "route": "We want the water leaving each second. Energy between the surface and the hole gives the jet speed, and the speed through the opening gives the volume.",
+    "constants": [],
+    "answer": {"symbol": "Q", "unit": "m^3/s"},
+    "steps": [
+      {
+        "covers": ["frictionless", "open_surfaces", "still_surface", "energy", "find_speed"],
+        "name": "Speed of the jet",
+        "instruction": "Compute the speed v of the water as it leaves the hole.",
+        "why": "The volume leaving each second depends on how fast the water moves.",
+        "usual_mistake": "Forgetting the square root after solving for the square of the speed.",
+        "hints": {"nudge": "What happens to the height energy of the water by the time it reaches the hole?"},
+        "retrieval_query": "speed of water leaving a tank",
+        "formula": {"name": "Torricelli's law", "aliases": ["Torricelli", "Bernoulli's equation"]},
+        "inputs": [
+          {"symbol": "g", "latex": "g", "unit": "m/s^2", "source": {"kind": "given", "doc_id": null, "locator": null, "note": "from the problem"}, "value": null},
+          {"symbol": "h", "latex": "h", "unit": "m", "source": {"kind": "given", "doc_id": null, "locator": null, "note": "depth of the hole"}, "value": null}
+        ],
+        "checks": [
+          {"type": "numeric", "symbol": "v", "latex": "v", "expression": "sqrt(2*g*h)", "unit": "m/s", "value_kind": "real", "bound": [], "claimed_value": "7.924"}
+        ]
+      },
+      {
+        "covers": ["flow", "flow_symbol", "find_flow"],
+        "name": "Water leaving each second",
+        "instruction": "Compute the volume Q that leaves the hole each second.",
+        "why": "This is what the problem asks for.",
+        "usual_mistake": "Using the depth of the hole where its area belongs.",
+        "hints": {"nudge": "In one second, how long is the column of water that has passed through the hole?"},
+        "retrieval_query": "volume flow rate through an opening",
+        "formula": {"name": "flow rate equation", "aliases": ["continuity"]},
+        "inputs": [
+          {"symbol": "A", "latex": "A", "unit": "m^2", "source": {"kind": "given", "doc_id": null, "locator": null, "note": "area of the hole"}, "value": null},
+          {"symbol": "v", "latex": "v", "unit": "m/s", "source": {"kind": "step", "doc_id": null, "locator": null, "note": "the speed you found"}, "value": null}
+        ],
+        "checks": [
+          {"type": "numeric", "symbol": "Q", "latex": "Q", "expression": "A*v", "unit": "m^3/s", "value_kind": "real", "bound": [], "claimed_value": "0.03169"}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "problem_text": "Decide whether the series sum_{n=2}^infinity 1/(sqrt(n) - 1) converges or diverges, and justify your answer by comparing it with a series you already know.",
+  "given_values": [],
+  "target_unknown": "convergence verdict",
+  "bound_variables": ["n"],
+  "reference_solution": [
+    {
+      "entry_type": "condition",
+      "id": "positive_terms",
+      "depends_on": [],
+      "content": {"applies_when": "every term is positive for n at least 2", "label": "Positive terms"}
+    },
+    {
+      "entry_type": "definition",
+      "id": "p_series",
+      "depends_on": [],
+      "content": {"concept": "p-series", "meaning": "sum 1/n^p converges exactly when p is greater than 1"}
+    },
+    {
+      "entry_type": "variable_mapping",
+      "id": "general_term",
+      "depends_on": [],
+      "content": {"term": "general term of the series", "symbol": "a_n"}
+    },
+    {
+      "entry_type": "simplification",
+      "id": "lower_bound",
+      "depends_on": ["positive_terms"],
+      "content": {
+        "applies_when": "n is at least 2",
+        "transformation": "1/(sqrt(n) - 1) is greater than 1/sqrt(n)",
+        "substitution": []
+      }
+    },
+    {
+      "entry_type": "procedure_step",
+      "id": "choose_series",
+      "depends_on": ["p_series", "general_term"],
+      "content": {
+        "action": "compare with sum 1/sqrt(n), which diverges because p is one half",
+        "purpose": "a smaller divergent series forces divergence",
+        "uses_equations": []
+      }
+    },
+    {
+      "entry_type": "procedure_step",
+      "id": "conclude",
+      "depends_on": ["choose_series", "lower_bound"],
+      "content": {
+        "action": "conclude that the series diverges by direct comparison",
+        "purpose": "the terms are at least as large as those of a divergent series",
+        "uses_equations": []
+      }
+    }
+  ],
+  "script": {
+    "route": "We want to know whether the sum settles. We bound each term by a simpler one whose behaviour is known, then read off the verdict.",
+    "constants": [],
+    "answer": {"symbol": null, "unit": null},
+    "steps": [
+      {
+        "covers": ["positive_terms", "p_series", "general_term", "choose_series"],
+        "name": "A series to compare with",
+        "instruction": "Say which simpler series you will compare with, and what that series does.",
+        "why": "The verdict is borrowed from a series that is already understood.",
+        "usual_mistake": "Picking a series that converges while the given terms are larger than its terms.",
+        "hints": {"nudge": "For large n, which part of the denominator matters most?"},
+        "retrieval_query": "series with terms one over a power of n",
+        "formula": {"name": "p-series test", "aliases": ["p test"]},
+        "inputs": [],
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "Compare with the sum of 1/sqrt(n), which diverges because its power is one half.",
+            "accept": [
+              {"id": "series", "text": "Names 1/sqrt(n) as the series to compare with"},
+              {"id": "diverges", "text": "Says that series diverges because the power is at most 1"}
+            ]
+          }
+        ]
+      },
+      {
+        "covers": ["lower_bound", "conclude"],
+        "name": "The verdict",
+        "instruction": "Compare the terms and state whether the series converges or diverges.",
+        "why": "A comparison only decides when the inequality points the right way.",
+        "usual_mistake": "Concluding from the limit of the terms alone.",
+        "hints": {"nudge": "Is each term larger or smaller than the one you compared with?"},
+        "retrieval_query": "comparing the terms of two series",
+        "formula": {"name": "direct comparison test", "aliases": ["comparison test"]},
+        "inputs": [],
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "Each term is larger than 1/sqrt(n), so the series diverges.",
+            "accept": [
+              {"id": "inequality", "text": "States that the given terms are larger"},
+              {"id": "verdict", "text": "States that the series diverges"}
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
