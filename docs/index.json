@@ -204,6 +204,7 @@
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
     "apollo/stages/rounding.py": "apollo/stages/rounding",
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
+    "apollo/stages/script_schema.py": "apollo/stages/script_schema",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
     "apollo/stages/units.py": "apollo/stages/numparse",
@@ -1475,6 +1476,14 @@
         "apollo/stages/worked_line.py"
       ]
     },
+    "apollo/stages/script_schema": {
+      "path": "docs/architecture/apollo/stages/script-schema.md",
+      "kind": "leaf",
+      "description": "The step script's draft and stored pydantic models, the strict JSON schema sent to the model, and the one definition of a derived value.",
+      "owns": [
+        "apollo/stages/script_schema.py"
+      ]
+    },
     "apollo/stages/scripts": {
       "path": "docs/architecture/apollo/stages/scripts.md",
       "kind": "leaf",
@@ -2409,6 +2418,7 @@
         "apollo/stages/numparse",
         "apollo/stages/rounding",
         "apollo/stages/safe_expr",
+        "apollo/stages/script_schema",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm",
         "apollo/stages/sympy_eval"
