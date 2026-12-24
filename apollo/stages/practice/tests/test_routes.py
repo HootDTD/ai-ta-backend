@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apollo.agent.structured_llm import StructuredLLMError
 from apollo.persistence.models import Problem, TutoringSession
 from apollo.persistence.stage_models import ProblemStepScript, StageAttempt
+from apollo.stages import practice
 from apollo.stages.practice.state import TURN_LIMIT, dump_state, load_state
 from apollo.stages.practice.tests import _builders, _env, _seed
 from apollo.stages.practice.tests._model import TurnModel
@@ -141,7 +142,11 @@ def test_a_session_that_cannot_take_turns_is_refused(
 
 
 @pytest.mark.parametrize(("stage", "code"), [(2, "stage_not_available"), (5, "wrong_stage_route")])
-def test_only_a_served_practice_stage_takes_turns(env: _Env, stage: int, code: str) -> None:
+def test_only_a_served_practice_stage_takes_turns(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, stage: int, code: str
+) -> None:
+    monkeypatch.setattr(practice, "SERVED_STAGES", (1,))
+
     _refused(env, env.seed(stage=stage), code, action="open", rev=0)
 
 
