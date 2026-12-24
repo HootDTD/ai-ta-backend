@@ -67,8 +67,11 @@ What separates the writers is then one brief (the arithmetic slip above), too
 small to rank them on quality. `gpt-6.2-sol` stays because it costs about a
 third as much per problem and is no worse on any reading.
 
-No brief was run again, and the new comparison call has not been sent to the
-real API yet.
+No brief was run again. The new comparison call was sent to the real API later,
+in the end-to-end run on the local stack, where one problem with no equations
+passed it. That run also threw away both `hard` Bernoulli jobs (format: an
+under-determined equation system, and a LaTeX name the reader refuses), about
+0.18 USD each, so expect a lower pass share on hard problems than the table shows.
 
 ## Spend
 
