@@ -46,6 +46,9 @@ constant and `oo` for infinity.
 - Calculus is limit(f, x, point), integrate(f, x) or integrate(f, (x, a, b)), diff(f, x) and \
 Sum(f, (x, a, b)).
 - No power inside an exponent, no integer exponent above 64, no number above 1e15.
+- Never round inside an expression, even when the problem asks for rounded working: every \
+expression and claimed_value is the unrounded value, and the step's instruction says how to \
+round. floor and ceiling are only for a quantity that is a whole number.
 
 Symbols
 - Symbols are ASCII identifiers; reuse the problem's own symbol names.

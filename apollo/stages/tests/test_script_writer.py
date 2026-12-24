@@ -413,6 +413,8 @@ async def test_retrieval_failure_rolls_back_and_returns_no_excerpts(
         "`doc_id` of one of the excerpts",
         "which table, row and column",
         "exactly `[low, high]`",
+        # A node rounded inside an expression breaks the problem's own equation.
+        "Never round inside an expression",
     ],
 )
 def test_conventions_cover_every_forced_rule(forced: str) -> None:
