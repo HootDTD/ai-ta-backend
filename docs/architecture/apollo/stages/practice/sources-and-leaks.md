@@ -64,11 +64,6 @@ the problem's own source document; no value or expression of an open step or of
 the final answer; rapidfuzz partial ratio with the problem text at most
 `PROBLEM_OVERLAP_THRESHOLD`. Logs carry counts, never snippet text.
 
-**Known limit:** `active_document_conditions` raises
-`CardinalityViolation` once a course has a ready weekly upload and a second
-document (its current-week subquery is not correlated). Such a turn gets no
-sources; see `retrieval/document_visibility.py`.
-
 ## Plug points for Guided and Coached
 
 `_formula_violations` (check 2) and `_next_step_violations` (check 3) return
