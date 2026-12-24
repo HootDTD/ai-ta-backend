@@ -59,6 +59,11 @@ outside a math span or an `=` clause.
 - `source_note(input, survivors)`: the script's note for given, constant and step
   inputs or a surviving document, else `WITHHELD_NOTE`.
 
+A turn runs as `app_runtime` with the student's claims, which cannot read
+`app.provisioning_runs` (teacher-only). The solution-document ids are therefore
+read on a read-only owner session (`_lookup_session`). That session bypasses row
+security, so every query on it filters by the attempt's `course_id`.
+
 Survivors (both entry points): not a solution document, solution-kind snippet or
 the problem's own source document; no value or expression of an open step or of
 the final answer; rapidfuzz partial ratio with the problem text at most

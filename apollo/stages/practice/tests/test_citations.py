@@ -12,7 +12,7 @@ import pytest
 from apollo.stages.guards import StageContext
 from apollo.stages.practice import citations
 from apollo.stages.practice.state import PracticeState, StepSources
-from apollo.stages.practice.tests import _builders
+from apollo.stages.practice.tests import _builders, _lookup
 from apollo.stages.script_schema import InputSource, StoredInput
 from config.contracts import BundleSnippet
 
@@ -96,6 +96,7 @@ def retrieved(monkeypatch: pytest.MonkeyPatch) -> list[BundleSnippet]:
     async def excluded(db: object, **kwargs: Any) -> set[int]:
         return {_SOLUTION_DOCUMENT}
 
+    monkeypatch.setattr(citations, "get_async_session", _lookup.open_lookup_session)
     monkeypatch.setattr(citations, "retrieve_for_question", retrieve)
     monkeypatch.setattr(citations, "_excluded_document_ids", excluded)
     return found

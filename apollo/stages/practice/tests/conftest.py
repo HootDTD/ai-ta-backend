@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.stages.practice import citations, tutor
-from apollo.stages.practice.tests import _env
+from apollo.stages.practice.tests import _env, _lookup
 from apollo.stages.practice.tests._model import TurnModel
 
 
@@ -23,6 +23,7 @@ def model(monkeypatch: pytest.MonkeyPatch) -> TurnModel:
 
 @pytest.fixture
 def no_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(citations, "get_async_session", _lookup.open_lookup_session)
     monkeypatch.setattr(citations, "retrieve_for_question", AsyncMock(return_value=([], {})))
     monkeypatch.setattr(citations, "_excluded_document_ids", AsyncMock(return_value=set()))
 

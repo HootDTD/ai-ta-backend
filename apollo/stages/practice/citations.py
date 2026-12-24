@@ -9,13 +9,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, cast
 
 from rapidfuzz import fuzz
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
@@ -40,6 +41,7 @@ from apollo.stages.script_schema import ProblemFacts, StoredInput, StoredScript
 from citations.formatter import CITATION_MARKER_PATTERN
 from config.contracts import BundleSnippet
 from database.models import Document, DocumentChunk
+from database.session import get_async_session
 from retrieval.context_packer import pack_context
 from retrieval.document_visibility import active_document_conditions, build_chunk_metadata
 from retrieval.pipeline import retrieve_for_question
@@ -76,6 +78,17 @@ class _Filters:
     leaks: LeakContext
 
 
+@asynccontextmanager
+async def _lookup_session() -> AsyncIterator[AsyncSession]:
+    """A read-only owner session, for what a student's session cannot see:
+    provisioning runs and uploads are teacher-only. It bypasses row security, so
+    every query on it must filter by the attempt's course.
+    """
+    async with get_async_session() as lookup:
+        await lookup.execute(text("SET TRANSACTION READ ONLY"))
+        yield lookup
+
+
 async def _filters(
     db: AsyncSession, context: StageContext, script: StoredScript, state: PracticeState
 ) -> _Filters:
@@ -86,11 +99,14 @@ async def _filters(
     facts = ProblemFacts.from_row(problem)
     own_document = cast("dict[str, Any]", problem.provenance or {}).get("document_id")
     # The filter reads ``database_id``, which the ORM row does not have.
-    excluded = await _excluded_document_ids(
-        db,
-        course_id=context.course_id,
-        problem=cast(Any, SimpleNamespace(database_id=problem_id)),
-    )
+    async with _lookup_session() as lookup:
+        # Without a problem id it reads no problem row, which would not be
+        # filtered by course; the course-wide set holds the paired solution too.
+        excluded = await _excluded_document_ids(
+            lookup,
+            course_id=context.course_id,
+            problem=cast(Any, SimpleNamespace(database_id=None)),
+        )
     if own_document is not None:
         excluded.add(int(own_document))
     leaks = leak_context(script, state, stage=context.stage, problem=facts, withhold_answer=True)
