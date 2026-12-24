@@ -62,15 +62,29 @@ def test_a_right_earlier_value_is_not_blamed() -> None:
         _said("194000"),
         _said("2 x 10^5", "Pa"),
         _said("194", "KPA"),
-        _said("4", "m/s"),
         None,
     ],
-    ids=["correct", "unit-missing", "too-coarse", "unit-unknown", "early", "not-stated"],
+    ids=["correct", "unit-missing", "too-coarse", "unit-unknown", "not-stated"],
 )
 def test_only_a_miss_makes_a_note(final: Stated | None) -> None:
     messages = (final.quote,) if final else ()
 
     assert _note(final, messages=messages) is None
+
+
+@pytest.mark.parametrize("value", ["0.25", "0.8", "0.666667", "0.571429", "0.5"])
+def test_final_answer_equal_to_another_steps_value_is_noted(value: str) -> None:
+    final = _said(value, quote=f"T = {value}")
+
+    note = _note(final, messages=(final.quote,), script=_script("calc_trapezoid_04"))
+
+    assert note is not None and f"Your final value, T = {value}, is not right." in note
+
+
+def test_an_earlier_value_equal_to_another_steps_value_is_named() -> None:
+    note = _note(_said("0.9"), {"f1": _said("0.5")}, script=_script("calc_trapezoid_04"))
+
+    assert note is not None and "where you wrote f1 = 0.5." in note
 
 
 @pytest.mark.parametrize(

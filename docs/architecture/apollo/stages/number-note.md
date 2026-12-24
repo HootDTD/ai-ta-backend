@@ -83,6 +83,9 @@ characters. `earlier` entries with an unknown or repeated symbol are dropped.
   the copy may have dropped what the quote holds.
 - Any one student message read on its own is accepted.
 
+Each value is judged against its own check alone, so one that equals another
+step's value is still a miss (`early` is for a practice turn, not a report).
+
 The note names the first earlier value that misses by the same test, else the
 final step. `wrong_unit` uses the same words as `wrong`: saying only the unit
 is wrong would confirm the expected number.
