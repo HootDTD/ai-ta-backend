@@ -44,6 +44,8 @@ from tests.database.test_apollo_exam_done_postgres import _grading_patches, _Stu
 
 _HEADERS = {"Authorization": "Bearer tok"}
 _ANSWER = "P2 = 206 kPa"
+# What Done reports for a grade made on reasoning.
+_ON_REASONING = {"grading_provenance": {"reasoning_rule": {"enabled": True}}}
 _NOTE = (
     "Your final value, P2 = 206 kPa, is not right. "
     'Look again at the step "Pressure at the narrow section". '
@@ -305,7 +307,7 @@ def test_latch_off_done_is_unchanged(
     ],
     ids=[
         "latch-off",
-        "reasoning-switch-off",
+        "not-graded-on-reasoning",
         "no-script",
         "empty-script",
         "conceptual-script",
@@ -325,10 +327,6 @@ async def test_no_call_and_same_payload_when_the_note_does_not_apply(
         monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
     else:
         monkeypatch.delenv("APOLLO_STAGES_TABLES_READY", raising=False)
-    if reasoning:
-        monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(TEST_SPACE_ID))
-    else:
-        monkeypatch.delenv("APOLLO_REASONING_GRADING_COURSE_IDS", raising=False)
     stored_script = {
         "usable": _script_json(),
         "empty": {},
@@ -339,13 +337,15 @@ async def test_no_call_and_same_payload_when_the_note_does_not_apply(
     async with AsyncSession(engine, expire_on_commit=False) as db:
         seeded = await _seed(db, TEACH_APOLLO, script=stored_script, content=content)
         transcript = [] if content is None else [{"role": "student", "content": content}]
-        payload = {"transcript": [*transcript, {"role": "apollo", "content": "And then?"}]}
+        payload = {
+            "transcript": [*transcript, {"role": "apollo", "content": "And then?"}],
+            **(_ON_REASONING if reasoning else {}),
+        }
 
         out = await with_number_note(
             db,
             payload,
             stage=TEACH_APOLLO,
-            course_id=TEST_SPACE_ID,
             attempt_id=seeded.attempt_id,
             problem_id=seeded.problem_id,
         )

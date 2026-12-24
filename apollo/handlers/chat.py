@@ -430,7 +430,6 @@ async def _handle_pending_done(
             db,
             done_result,
             stage=TEACH_APOLLO,
-            course_id=sess.course_id,
             attempt_id=attempt_id,
             problem_id=sess.current_problem_id,
         )
@@ -969,7 +968,6 @@ async def handle_chat(
                 db,
                 done_result,
                 stage=TEACH_APOLLO,
-                course_id=sess.course_id,
                 attempt_id=int(current_attempt.id),
                 problem_id=sess.current_problem_id,
             )

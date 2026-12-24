@@ -29,16 +29,19 @@ Rule 18, the note half: a wrong final number is pointed out. No credit changes.
   and every other numeric check, or `None`).
 - `number_note.build_note(script, stated, messages) -> str | None`, stored
   under `NOTE_KEY`.
-- `async number_note.with_number_note(db, payload, *, stage, course_id,
-  attempt_id, problem_id) -> dict`: a Done payload plus `NOTE_KEY`, or the same
+- `async number_note.with_number_note(db, payload, *, stage, attempt_id,
+  problem_id) -> dict`: a Done payload plus `NOTE_KEY`, or the same
   object. Never raises an `Exception`. Callers: `apollo/api.py`
   (`_done_by_stage`, after the top-up) and `handlers/chat` (both turns that end
   in Done, behind the latch at the call).
 
 ## When it runs and where it is kept
 
-- Only with the stages latch on, and only for the Exam, or for Teach Apollo on a
-  course that grades on reasoning (the spec changes that report only there).
+- Only with the stages latch on, and only for the Exam, or for a Teach Apollo
+  grade made on reasoning (the spec changes that report only there). The first
+  grade's `grading_provenance.reasoning_rule` says so; the switch is not read
+  here (`done.py` is its one caller), and a Jev course, where the rule is inert,
+  gets no note. A replay serves what is stored, whatever the switch says now.
 - The model is asked only on a first grade (no `already_graded`), which the
   grading claim gives once per attempt. No student text, more than
   `MAX_ATTEMPT_CHARS`, no usable script, an empty one or one without a numeric

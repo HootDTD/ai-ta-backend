@@ -340,7 +340,6 @@ async def _done_by_stage(
         db,
         payload,
         stage=ctx.stage,
-        course_id=ctx.course_id,
         attempt_id=ctx.attempt_id,
         problem_id=ctx.problem_id,
     )

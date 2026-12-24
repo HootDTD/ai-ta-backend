@@ -28,7 +28,7 @@ from apollo.stages.numeric_verdict import judge_numeric
 from apollo.stages.script_schema import StoredNumericCheck, StoredScript
 from apollo.stages.scripts import load_usable_script
 from config import models
-from config.settings import apollo_reasoning_grading_for_course, apollo_stages_tables_ready
+from config.settings import apollo_stages_tables_ready
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,6 @@ async def with_number_note(
     payload: dict[str, Any],
     *,
     stage: int,
-    course_id: int,
     attempt_id: int | None,
     problem_id: int | None,
 ) -> dict[str, Any]:
@@ -50,15 +49,14 @@ async def with_number_note(
     one request per attempt; a replay serves what that request stored.
     """
     try:
-        # The spec changes the Teach Apollo report only under the
-        # grading-on-reasoning switch; the Exam report is new.
-        applies = apollo_stages_tables_ready() and (
-            stage == EXAM
-            or (stage == TEACH_APOLLO and apollo_reasoning_grading_for_course(course_id))
-        )
-        if not applies or attempt_id is None or problem_id is None:
+        if not apollo_stages_tables_ready() or attempt_id is None or problem_id is None:
             return payload
         if not payload.get("already_graded"):
+            # The spec changes the Teach Apollo report only for a grade made on
+            # reasoning, which Done says here; the Exam report is new.
+            provenance = payload.get("grading_provenance") or {}
+            if stage == TEACH_APOLLO and "reasoning_rule" not in provenance:
+                return payload
             note = await _new_note(
                 db, payload, stage=stage, attempt_id=attempt_id, problem_id=problem_id
             )

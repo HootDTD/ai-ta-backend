@@ -25,6 +25,7 @@ from apollo.stages.tests import factories
 from apollo.stages.tests.test_number_note_routes import (
     _ANSWER,
     _NOTE,
+    _ON_REASONING,
     _Reader,
     _script_json,
 )
@@ -104,7 +105,8 @@ async def _say(db: AsyncSession, turn: _Turn, done_result: dict[str, Any]) -> di
 
 
 def _grade() -> dict[str, Any]:
-    return {"xp_earned": 5, "transcript": [{"role": "student", "content": _ANSWER}]}
+    transcript = [{"role": "student", "content": _ANSWER}]
+    return {"xp_earned": 5, "transcript": transcript, **_ON_REASONING}
 
 
 @pytest.mark.parametrize("confirmed", [True, False], ids=["confirmed-done", "auto-done"])
@@ -112,7 +114,6 @@ async def test_both_chat_done_paths_carry_the_note(
     db: AsyncSession, reader: _Reader, monkeypatch: pytest.MonkeyPatch, confirmed: bool
 ) -> None:
     monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
-    monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(TEST_SPACE_ID))
     turn = await _seed(db, confirmed=confirmed)
 
     result = await _say(db, turn, _grade())
@@ -130,7 +131,6 @@ async def test_chat_done_result_is_unchanged_with_the_latch_off(
 ) -> None:
     """The latch is checked where chat.py was edited, not only inside the helper."""
     monkeypatch.delenv("APOLLO_STAGES_TABLES_READY", raising=False)
-    monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(TEST_SPACE_ID))
     helper = AsyncMock(side_effect=AssertionError("the note was asked for with the latch off"))
     monkeypatch.setattr(number_note, "with_number_note", helper)
     turn = await _seed(db, confirmed=confirmed)

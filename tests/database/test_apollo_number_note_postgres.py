@@ -22,6 +22,7 @@ from apollo.stages.tests import factories
 from apollo.stages.tests.test_number_note_routes import (
     _ANSWER,
     _NOTE,
+    _ON_REASONING,
     _note_column,
     _Reader,
     _script_json,
@@ -49,12 +50,11 @@ def reader(monkeypatch: pytest.MonkeyPatch) -> _Reader:
 
 @dataclass(frozen=True)
 class _Seeded:
-    course_id: int
     attempt_id: int
     problem_id: int
 
 
-async def _seed(db: AsyncSession, stage: int, monkeypatch: pytest.MonkeyPatch) -> _Seeded:
+async def _seed(db: AsyncSession, stage: int) -> _Seeded:
     """The owner's graded attempt on a problem with a script, then ``app_runtime``."""
     course = await factories.make_course(db)
     await _stages_runtime_db.add_user(db, _OWNER, int(course.id), "student")
@@ -70,8 +70,7 @@ async def _seed(db: AsyncSession, stage: int, monkeypatch: pytest.MonkeyPatch) -
     )
     if stage == EXAM:
         await factories.make_stage_row(db, attempt, EXAM, report={"topics": []})
-    monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(course.id))
-    seeded = _Seeded(int(course.id), int(attempt.id), int(problem.id))
+    seeded = _Seeded(int(attempt.id), int(problem.id))
     await _stages_runtime_db.as_runtime(db, _OWNER)
     return seeded
 
@@ -79,9 +78,8 @@ async def _seed(db: AsyncSession, stage: int, monkeypatch: pytest.MonkeyPatch) -
 async def _note(db: AsyncSession, seeded: _Seeded, stage: int) -> dict[str, Any]:
     return await number_note.with_number_note(
         db,
-        {"transcript": [{"role": "student", "content": _ANSWER}]},
+        {"transcript": [{"role": "student", "content": _ANSWER}], **_ON_REASONING},
         stage=stage,
-        course_id=seeded.course_id,
         attempt_id=seeded.attempt_id,
         problem_id=seeded.problem_id,
     )
@@ -92,7 +90,7 @@ async def test_runtime_role_reads_the_script_and_stores_the_note(
     migrated_stages_db: str, reader: _Reader, monkeypatch: pytest.MonkeyPatch, stage: int
 ) -> None:
     async with _stages_runtime_db.stages_session(migrated_stages_db) as db:
-        seeded = await _seed(db, stage, monkeypatch)
+        seeded = await _seed(db, stage)
 
         payload = await _note(db, seeded, stage)
 
@@ -112,7 +110,7 @@ async def test_failed_statement_leaves_the_session_usable(
 
     monkeypatch.setattr(number_note, "load_usable_script", _broken)
     async with _stages_runtime_db.stages_session(migrated_stages_db) as db:
-        seeded = await _seed(db, TEACH_APOLLO, monkeypatch)
+        seeded = await _seed(db, TEACH_APOLLO)
 
         payload = await _note(db, seeded, TEACH_APOLLO)
 
