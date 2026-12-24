@@ -99,7 +99,7 @@ def recommend(latest: FinishedAttempt | None, available: Sequence[int]) -> Recom
         below = [offered for offered in available if offered < stage]
         stage = max(below) if below else min(available)
     if latest is not None and reason_code == "clean_run":
-        reason = f"You finished {_PRACTICE_NAMES[latest.stage]} without help."
+        reason = f"You finished {_PRACTICE_NAMES[latest.stage]} with little or no help."
     else:
         reason = _REASONS[reason_code]
     return Recommendation(

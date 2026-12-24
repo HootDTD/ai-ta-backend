@@ -246,12 +246,15 @@ def _build_engine() -> AsyncEngine:
     if database_url.startswith("sqlite+"):
         return create_async_engine(
             database_url,
+            # Keeps student text out of database error logs.
+            hide_parameters=True,
             execution_options={
                 "schema_translate_map": {"app": None, "internal": None},
             },
         )
     return create_async_engine(
         database_url,
+        hide_parameters=True,
         pool_size=10,
         max_overflow=20,
         pool_pre_ping=True,
