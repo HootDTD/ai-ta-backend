@@ -824,7 +824,9 @@ def _coached_judge_fields(
     fields = _check_fields(*_coached_checks(script, state, readings))
     undone = [n for n in range(len(script.steps)) if n not in state.done_steps]
     step = {"type": "integer", "enum": undone}
-    fields["matched_step"] = {"anyOf": [step, {"type": "null"}]}
+    # A done step too: working it again is not "a route that cannot be checked".
+    any_step = {"type": "integer", "enum": list(range(len(script.steps)))}
+    fields["matched_step"] = {"anyOf": [any_step, {"type": "null"}]}
     fields["verifiable"] = {"type": "boolean"}
     fields["reasons"] = _array(_object({"step": step, "quote": {"type": "string"}}))
     if not (state.plan.accepted or state.done_steps):
@@ -955,6 +957,16 @@ def _coached_judge_payload(
             )
             for position, step in enumerate(script.steps)
             if position not in state.done_steps
+        ],
+        "done_steps": [
+            _present(
+                {
+                    "step": position,
+                    "name": clean(script.steps[position].name),
+                    "instruction": clean(script.steps[position].instruction),
+                }
+            )
+            for position in state.done_steps
         ],
         "numeric_checks": [_saved(n, checks[n]) | {"step": at[n]} for n in numeric],
         "idea_checks": [_idea_criteria(n, checks[n], clean) | {"step": at[n]} for n in idea],

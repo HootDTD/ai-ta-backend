@@ -52,8 +52,11 @@ idea text; all script text for the writer also loses withheld formula names
   names, this turn's verdicts (no `missing_part`), asks and offer; a `hint` gives
   the hinted step's name with its nudge or formula name; a step closed this turn
   gives expected values and no worked line. **Coached judge**: every undone step
-  with `coached.open_checks`' flat check numbers, `matched_step`, `verifiable`,
-  `reasons`, and the plan fields until the plan is accepted or a step is done.
+  with `coached.open_checks`' flat check numbers, the `done_steps` (name and
+  instruction), `matched_step`, `verifiable`, `reasons`, and the plan fields until
+  the plan is accepted or a step is done. `matched_step` may be a done step (the
+  engine makes that a `question`); without it, working one again was reported as a
+  route Hoot cannot check. `reasons` stays on undone steps.
 - A drop into Walkthrough is rendered as `open` (no step closed) or `feedback`,
   the turns that stage's pinned prompt describes.
 

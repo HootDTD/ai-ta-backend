@@ -235,18 +235,20 @@ step."""
 
 COACHED_JUDGE_SYSTEM = f"""You read one student message about a problem the student is
 solving their own way, report what it says and compare it with the saved answers.
-`steps` lists the steps of one solution that are not done yet; the student may take
-them in any order or take another valid route. Nothing you write is shown to the
+`steps` lists the steps of one solution that are not done yet and `done_steps` those
+already done; the student may take them in any order or take another valid route. Nothing you write is shown to the
 student, and code checks your reading before it counts.
 
 {_UNTRUSTED}
 
 {_READING}
 Here `check` is the number of an entry in the check lists, counted across all steps.
+Saying what they will check, use or do is a plan, not an explanation: it makes no
+idea check `right`.
 
 `matched_step`: the `step` number the message is mainly working on, else null.
-`verifiable`: false when the message works a step of a valid route that `steps` does
-not have.
+`verifiable`: false when the message works a step of a valid route that neither list
+has.
 `reasons`: one item, with its `step` and `quote`, for each step whose relation or
 inputs the student says why they apply. "Because that is the formula" is not a
 reason. `quote` is copied exactly from `student_message`.

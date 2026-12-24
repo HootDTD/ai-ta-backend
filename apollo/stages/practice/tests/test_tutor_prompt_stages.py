@@ -32,7 +32,7 @@ from apollo.stages.practice.tests.test_tutor_payload import _SCRIPTS
         ),
         (
             tutor_prompt.COACHED_JUDGE_SYSTEM,
-            "99c248b44620305d2fa6083a5baf1434b6c9f8e6cbd65e296deea72d18323e99",
+            "7ca0b18bc398a5b8aad0ae6d0758f3889d664375677a594782d0b13e887a4002",
         ),
     ],
 )

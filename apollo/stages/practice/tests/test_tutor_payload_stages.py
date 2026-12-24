@@ -231,6 +231,30 @@ def test_coached_judge_is_given_every_undone_step_by_flat_check_number() -> None
     assert [(c["check"], c["step"]) for c in payload["idea_checks"]] == [(1, 1)]
 
 
+def test_coached_judge_can_place_a_message_on_a_done_step() -> None:
+    """Told only the undone steps, the judge could but call a done step's own
+    restatement unverifiable, and Hoot then said it could not check it."""
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=COACHED)
+    judged = _stages.coached_judge(matched=0, right={0: "4"}, reasons=(0,))
+    state = _stages.say(opened.state, script, COACHED, "4 m/s x", judged).state
+    assert state.done_steps == [0]
+
+    payload = _judge_payload(state, script, COACHED, "the speed there is higher")
+    fields = tutor._JUDGE_FIELDS[COACHED](
+        script, state, read_message(state, script, "the speed there is higher")
+    )
+
+    assert [(s["step"], s["name"]) for s in payload["done_steps"]] == [(0, script.steps[0].name)]
+    assert [s["step"] for s in payload["steps"]] == [1]
+    assert fields["matched_step"]["anyOf"][0]["enum"] == [0, 1]
+    assert fields["reasons"]["items"]["properties"]["step"]["enum"] == [1]
+    again = _stages.say(
+        state, script, COACHED, "the speed there is higher", _stages.coached_judge(matched=0)
+    )
+    assert (again.kind, again.miss) == ("question", False)
+
+
 @pytest.mark.parametrize("stage", [GUIDED, COACHED])
 def test_student_text_only_in_labelled_fields_at_stages_two_and_three(stage: int) -> None:
     script = _builders.fluid_numeric()
