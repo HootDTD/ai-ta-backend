@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-D",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -199,6 +199,7 @@
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
+    "apollo/stages/exam/message.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/routes.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/snapshot.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/submit.py": "apollo/stages/exam/routes",
@@ -1466,8 +1467,9 @@
     "apollo/stages/exam/routes": {
       "path": "docs/architecture/apollo/stages/exam/routes.md",
       "kind": "leaf",
-      "description": "The Exam (stage 5), its router and what it adds to the session snapshot, stubs today.",
+      "description": "The Exam (stage 5), its message route, and the submit and snapshot stubs.",
       "owns": [
+        "apollo/stages/exam/message.py",
         "apollo/stages/exam/routes.py",
         "apollo/stages/exam/snapshot.py",
         "apollo/stages/exam/submit.py"

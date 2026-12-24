@@ -1,7 +1,8 @@
 ---
 doc: apollo/stages/exam/routes
-description: The Exam (stage 5), its router and what it adds to the session snapshot, stubs today.
+description: The Exam (stage 5), its message route, and the submit and snapshot stubs.
 owns:
+  - apollo/stages/exam/message.py
   - apollo/stages/exam/routes.py
   - apollo/stages/exam/snapshot.py
   - apollo/stages/exam/submit.py
@@ -17,14 +18,43 @@ stub: false
 
 ## Interface
 
-- `routes.router`: an `APIRouter` with no routes, included once in
-  `apollo/api.py`, so routes added here are served under `/apollo`.
+- `routes.router`: included once in `apollo/api.py`, so its routes are served
+  under `/apollo`.
+- `POST /sessions/{session_id}/exam/message`, body `{message}`: owner and course
+  member only. `accept_exam_message(db, *, session_id, message)` answers
+  `{received: true, message: {id, turn_index, content}}` and commits one student
+  row. No model call, no Apollo row; only blank and length are read from the
+  text.
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
   extra session-snapshot keys. Returns `{}`; `stages/snapshot` calls it.
 - `async handle_exam_done(db, *, neo, session_id, user_id, ctx) -> dict`: what
   the done route runs for a stage 5 session while the latch is on. Raises
   `StageNotAvailableError` today.
 
+## Data flow
+
+`accept_exam_message`, in this order:
+
+1. No query: `stages_not_enabled` (latch off), `empty_message`,
+   `message_too_long` over 8,000 characters (`MAX_MESSAGE_CHARS`).
+2. `SELECT phase ... FOR UPDATE` on the session row.
+3. `require_stage_session(stages=(EXAM,), write=False)`, a new statement so it
+   sees what a submit committed while the lock was waited for.
+4. `session_closed`, then `session_frozen` (phase `SOLVING` or the attempt has a
+   result), then `problem_withdrawn`, then `problem_already_practiced`.
+5. `message_too_long` when this attempt's student rows plus this message pass
+   24,000 characters (`MAX_ATTEMPT_CHARS`).
+6. Insert at the session's highest `turn_index` + 1, commit.
+
+## Invariants & gotchas
+
+- The lock is what makes a message racing a submit either part of the graded
+  transcript or refused: the grading claim updates the same row.
+- The session row is locked, never updated: a stale grading claim is recognised
+  by its `updated_at`.
+- A `SOLVING` phase refuses a message however old the claim is.
+- Log lines carry ids, turn index and length, never the text.
+
 ## Env flags
 
-None.
+`APOLLO_STAGES_TABLES_READY`. The course list is not read here.
