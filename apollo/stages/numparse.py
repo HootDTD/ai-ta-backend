@@ -150,8 +150,23 @@ _SHORT_WORDS = frozenset(
     "the then to too two up us use via vs was way we who why yes yet you".split()
 )
 _FOREIGN_UNIT_WORDS = frozenset(
-    "feet foot inch inches mile miles pound pounds gallon gallons celsius fahrenheit".split()
+    "feet foot inch inches mile miles pound pounds gallon gallons celsius fahrenheit "
+    "yard yards ounce ounces ton tons tonne tonnes knot knots torr mmhg horsepower "
+    "calorie calories furlong furlongs".split()
 )
+# A prefixed unit the table lacks: "gigapascals", "microseconds".
+_PREFIXED_UNIT = re.compile(
+    r"(?:tera|giga|mega|kilo|hecto|deca|deci|centi|milli|micro|nano|pico)"
+    r"(?:met(?:er|re)|gram|second|pascal|newton|joule|watt|lit(?:er|re)|bar|calorie)s?"
+)
+
+
+def _is_foreign_unit(word: str) -> bool:
+    """A unit by its spelling, though the table cannot read it."""
+    lowered = word.lower()
+    return lowered in _FOREIGN_UNIT_WORDS or (
+        not is_unit_word(word) and bool(_PREFIXED_UNIT.fullmatch(lowered))
+    )
 
 
 def prepare(text: str) -> str:
@@ -192,7 +207,8 @@ def _unit_like(word: str) -> bool:
     lowered = word.lower()
     return (
         is_unit_word(word)
-        or lowered in _FOREIGN_UNIT_WORDS | UNIT_CONNECTORS
+        or _is_foreign_unit(word)
+        or lowered in UNIT_CONNECTORS
         or (len(word) <= 3 and lowered not in _SHORT_WORDS)
         or any(
             lowered.startswith(head) and is_unit_word(lowered[len(head) :])
@@ -289,7 +305,7 @@ def unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
         if (
             # "-" only occurs as a power: "ms-1".
             any(mark in first for mark in "/^°-")
-            or lowered in _FOREIGN_UNIT_WORDS
+            or _is_foreign_unit(first)
             or (len(first) <= 3 and lowered not in _SHORT_WORDS)
         ):
             unknown = first

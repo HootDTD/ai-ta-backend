@@ -676,6 +676,8 @@ def test_a_correct_answer_in_an_awkward_spelling_is_never_a_miss(
         (_SPEED, "5 m.p.s"),
         (_PRESSURE, "P2 = 5 psi.m-2"),
         (_RATIO, "5 ft.s^-1"),
+        (_PRESSURE, "0.194 gigapascals"),
+        (_PRESSURE, "1.94 tonnes"),
     ],
 )
 def test_a_guess_or_a_half_read_answer_is_not_a_miss(check: StoredNumericCheck, text: str) -> None:
