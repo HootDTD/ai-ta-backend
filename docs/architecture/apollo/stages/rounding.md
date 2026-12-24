@@ -55,10 +55,21 @@ gate (`_only_if_understood`) lets them stand only when the answer was fully
 understood. Otherwise the outcome is:
 
 - `unit_unknown`: the unit was not read in full, or (`wrong_unit` only) the
-  message goes on after the unit (`4 m in one second`).
+  message goes on after the unit (`4 m in one second`), or the scale-match gate
+  applies.
 - `ambiguous`: which number answers is a guess (`select_with_certainty`);
   another number in the message is not a miss; or the decimal-comma reading of
   `1,500` is not a miss.
+
+Scale-match gate: where the check has a unit, a number that rule 10 accepts at
+any *other* scale of that unit's dimension is `unit_unknown`, read unit or not
+(`194, in kPa`, `14.4 (km/h)`, a bare `162.555` for 162555 Pa). Other scales:
+table units of the same dimension, powers of ten for SI prefixes and scale
+words (not deca or deci, so `19400` for 194000 stays wrong) and, where time is
+in the dimension, 60, 3600 and 86400 either way. The check's own scale is not
+one, so `4 kg` for 4 m/s stays a miss. Exception (owner decision): a bare
+fraction where a percentage is asked stays `wrong_unit`. A unit of no listed
+scale (`ft/s`) is covered only when something unit-like is read.
 
 ## Invariants & gotchas
 
@@ -74,7 +85,8 @@ understood. Otherwise the outcome is:
 - A closed form wins over its own digits: `pi/16` in prose is not 16. One that
   cannot be read is `no_number`, never a miss.
 - A bare scale word (`10739 billion`, `5 thousand`) is a missing unit;
-  `$10,739` where billions are asked is `wrong_unit`.
+  `$10,739` alone where billions are asked is `wrong_unit`, and is asked again
+  when any word follows.
 - No SymPy, directly or indirectly.
 
 ## Related

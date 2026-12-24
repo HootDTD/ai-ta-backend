@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from typing import Literal
 
 from apollo.stages.exprread import matches_samples, read_constant, read_expression
@@ -36,6 +37,7 @@ from apollo.stages.units import (
     Unit,
     conversion_factor,
     parse_unit,
+    scales_of,
 )
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,10 @@ _COMMA_EITHER_WAY = re.compile(r"\D*[1-9]\d{0,2},\d{3}(?![\d.,])[^\d,]*")
 # Scale words (thousand and up) are the only dimensionless units that do not say
 # what kind of quantity was written, unlike a percent or an angle.
 _SMALLEST_SCALE_WORD = 1000
+# Powers of ten an SI prefix or a scale word can stand for. Not deca or deci:
+# nobody writes them, and they would excuse a dropped digit.
+_SCALE_POWERS = (-12, -9, -6, -3, -2, 0, 2, 3, 6, 9, 12)
+_TIME_STEPS = (1, 60, 3600, 86400)
 
 # A stretch of text that can be one closed form, and what tells it from a number.
 _MARKER = r"(?<![A-Za-z])(?:pi|π|sqrt|ln|log|exp|arcsin|arccos|arctan|sin|cos|tan)(?![A-Za-z])|√"
@@ -171,11 +177,20 @@ def _only_if_understood(
     It stands only when the answer was fully understood: the whole unit was
     read, it is certain which number answers, and no other reading of the
     message is right. Anything less is asked again.
+
+    Scale-match gate: where the check has a unit, a number that rule 10 accepts
+    at any other scale of that unit's dimension is asked again, whether or not a
+    unit was read next to it. The one exception is a bare fraction where a
+    percentage is asked, which stays a units miss.
     """
     if not verdict.is_miss:
         return verdict
     outcome: Outcome
-    if number.unit_unknown or (verdict.outcome == "wrong_unit" and number.unit_open):
+    if (
+        number.unit_unknown
+        or (verdict.outcome == "wrong_unit" and number.unit_open)
+        or _right_at_another_scale(verdict, number, target)
+    ):
         outcome = "unit_unknown"
     elif not certain or _other_reading_holds(number, numbers, target):
         outcome = "ambiguous"
@@ -186,6 +201,32 @@ def _only_if_understood(
         value=None if outcome == "unit_unknown" else verdict.value,
         written=verdict.written,
         unit=verdict.unit,
+    )
+
+
+def _right_at_another_scale(
+    verdict: NumericVerdict, number: NumberReading, target: _Target
+) -> bool:
+    unit = target.unit
+    if unit is None:
+        return False
+    if verdict.outcome == "wrong_unit" and number.unit is None and unit.dims == NO_DIMS:
+        return False
+    factors = {Fraction(10) ** power for power in _SCALE_POWERS}
+    if unit.dims[2]:
+        factors = {
+            factor * ratio
+            for factor in factors
+            for step in _TIME_STEPS
+            for ratio in (Fraction(step), Fraction(1, step))
+        }
+    factors |= {scale / unit.scale for scale in scales_of(unit.dims)}
+    # The check's own scale is what the number was just judged against, or what
+    # a fully read unit of another dimension ("4 kg") rightly misses.
+    return any(
+        (match := _fit(number, target, as_decimal(factor))) is not None
+        and match.outcome != "too_coarse"
+        for factor in factors - {Fraction(1)}
     )
 
 

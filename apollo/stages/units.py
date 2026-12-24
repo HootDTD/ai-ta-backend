@@ -105,6 +105,11 @@ UNIT_CONNECTORS = frozenset("per a an each every over square cubic sq cu".split(
 _JOINED_WORDS = re.compile(r"(?<![A-Za-z])([A-Za-z]+)([.-])(?=([A-Za-z]+))")
 
 
+def scales_of(dims: Dims) -> set[Fraction]:
+    """The scale of every table unit of this dimension."""
+    return {Fraction(scale) for dimension, scale, _, _ in _TABLE if dimension == dims}
+
+
 def is_unit_word(word: str) -> bool:
     return word in _SYMBOLS or word.lower() in _WORDS
 

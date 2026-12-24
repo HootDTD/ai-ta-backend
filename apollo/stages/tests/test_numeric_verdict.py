@@ -101,7 +101,6 @@ _TABLE: list[tuple[StoredNumericCheck, _Column, list[str]]] = [
         [
             "162555 kPa",
             "162555 m/s",
-            "162.555",
             "164180 Pa",
             "162180 Pa",
             "162525 Pa",
@@ -337,7 +336,7 @@ def test_short_expected_values_need_their_digits(expected: str, texts: str) -> N
         (_P2, "162555", "unit_missing", False),
         (_P2, "163000", "unit_missing", True),
         (_P2, "162555 kPa", "wrong_unit", False),
-        (_P2, "162.555 m", "wrong", False),
+        (_P2, "162.555 m", "unit_unknown", False),
         (_P2, "162555 psi", "unit_unknown", False),
         (_V2, "65.0 ft/s", "unit_unknown", False),
         (_V2, "sqrt(392.4) m/s", "correct", False),
@@ -832,3 +831,80 @@ def test_no_decorated_correct_answer_is_a_miss() -> None:
 def test_prose_after_a_unit_does_not_make_it_unread(check: StoredNumericCheck, text: str) -> None:
     """Rule 10: only unit-like text after a unit is more unit."""
     assert judge_numeric(text, check).outcome == "correct"
+
+
+_STRESS = _plain("P2", "2500000", "Pa")
+_TUG = _plain("F", "1500", "N")
+_TIMER = _plain("t", "90", "s")
+_CASH = _plain("change", "10739", "billion dollars")
+
+# Unit or scale written before the number, bracketed, after a comma, in a
+# spelling the table lacks, or after a currency sign.
+_UNREAD_SCALES: list[tuple[StoredNumericCheck, str]] = [
+    (check, text)
+    for check, texts in [
+        (
+            _PRESSURE,
+            "194 in kPa; 194 (kPa); 194 [kPa]; 194, kPa; 194, in kPa; P2 = 194 (in kPa);"
+            "in kPa: 194; kPa: 194; P2 (kPa) = 194; P2 [kPa] = 194; 194 kPascals;"
+            "194 kilo pascals; 194 kilo Pa; 194 Kilo-pascals; 194 kpascal; 194 kPaa; 194 kPag",
+        ),
+        (_SPEED, "in km/h: 14.4; 14.4 (km/h); 14.4, in km/h; 400 (cm/s)"),
+        (_DENSITY, "1 (g/cm^3)"),
+        (_WORK, "0.5 (kJ); 0.5 kilo joules"),
+        (_TIMER, "1.5 (min)"),
+        (_STRESS, "2.5 (MPa); 2.5 (million); 2.5 mega pascals"),
+        (_TUG, "1.5 kilo newtons; 1.5 kilo-Newtons; 1.5 K N"),
+        (
+            _CASH,
+            "$10,739 billions; $10,739 (billions); $10,739 [billion]; $10,739, in billions;"
+            "$10739 (in billions); $10,739 - billions; $ 10,739 (billions);"
+            "10,739 dollars (in billions)",
+        ),
+    ]
+    for text in (part.strip() for part in texts.split(";"))
+] + [(_P2, "162.555")]
+
+
+@pytest.mark.parametrize(
+    ("check", "text"), [pytest.param(c, t, id=f"{c.symbol}-{t}") for c, t in _UNREAD_SCALES]
+)
+def test_an_unread_unit_or_scale_is_never_a_miss(check: StoredNumericCheck, text: str) -> None:
+    """Rule 9: a number that is right at some other scale is asked again."""
+    verdict = judge_numeric(text, check)
+    assert not verdict.is_miss, verdict
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        (_PRESSURE, "19400"),
+        (_PRESSURE, "206000 Pa"),
+        (_SPEED, "5 m/s"),
+        (_SPEED, "4 kg"),
+        (_CASH, "$9,000 billion"),
+        (_plain("g", "25", "%"), "35%"),
+    ],
+)
+def test_a_value_right_at_no_scale_is_still_a_miss(check: StoredNumericCheck, text: str) -> None:
+    """Rule 9: the scale gate does not excuse a wrong number."""
+    assert judge_numeric(text, check).is_miss
+
+
+# What one written unit is worth in the check's unit.
+_OTHER_SCALES = ("1e-9", "1e-6", "0.001", "0.01", "100", "1000", "1e6", "1e9", "1e12")
+_UNREADABLE = ["{n}", "{n} (zz)", "{n} [zz]", "{n}, in zz", "{n} zz", "in zz: {n}", "(zz) {n}"]
+_DIMENSIONED = [_SPEED, _DENSITY, _PRESSURE, _WORK, _TIMER, _TUG, _plain("d", "12", "m"), _CASH]
+
+
+def test_the_value_at_another_scale_is_never_a_miss() -> None:
+    """Rule 9: the scale gate, whatever unreadable text surrounds the number."""
+    missed = []
+    for check in _DIMENSIONED:
+        for scale in _OTHER_SCALES:
+            written = f"{Decimal(check.expected_value) / Decimal(scale):f}"
+            for wrapper in _UNREADABLE:
+                text = wrapper.format(n=written)
+                if (verdict := judge_numeric(text, check)).is_miss:
+                    missed.append((check.symbol, text, verdict.outcome))
+    assert not missed, (len(missed), missed[:10])
