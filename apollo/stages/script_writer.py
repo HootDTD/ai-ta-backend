@@ -45,6 +45,9 @@ logarithm and takes one argument; another base is `log(x)/log(10)`.
 constant and `oo` for infinity.
 - Calculus is limit(f, x, point), integrate(f, x) or integrate(f, (x, a, b)), diff(f, x) and \
 Sum(f, (x, a, b)).
+- A symbolic check cannot use limit, integrate, diff or Sum, in its expression or in \
+verify.of. When the student's function is itself a derivative, use equals with `of` worked \
+out by the power, product or chain rule.
 - No power inside an exponent, no integer exponent above 64, no number above 1e15.
 - Never round inside an expression, even when the problem asks for rounded working: every \
 expression and claimed_value is the unrounded value, and the step's instruction says how to \
@@ -52,12 +55,15 @@ round. floor and ceiling are only for a quantity that is a whole number.
 
 Symbols
 - Symbols are ASCII identifiers; reuse the problem's own symbol names.
+- A symbol of the reference solution means what it means there: give the same quantity at \
+another point (a starting bundle, an earlier state) its own symbol, such as MRS_start.
 - Use `I E N S O Q` only when the problem itself uses them; never a Python keyword (lambda, \
 in, is, as), never a function name, never pi, oo, Symbol or Integer, never a leading \
 underscore.
-- Every symbol in a numeric expression is listed in that step's inputs or is the result of an \
-earlier check of the same step, and every listed input is used by some check of the step. A \
-step never lists its own result as an input.
+- Every symbol in a numeric or symbolic check, verify.of included, other than a symbolic \
+check's `variable`, is listed in that step's inputs or is the result of an earlier check of \
+the same step, and every listed input is used by some check of the step. A step never lists \
+its own result as an input.
 - Refer to an earlier result by its symbol, never retyped as a number. Each symbol is \
 produced once across the script and never reuses a given or a constant.
 - `latex` is a bare LaTeX name such as v_1, P_{{2}} or \\rho, without $ signs.
@@ -84,6 +90,8 @@ Steps and checks
 - `numeric`: a value the student computes. `symbolic`: a function the student writes down. \
 `idea`: a choice, condition or conclusion the student explains, with what a full explanation \
 says and the parts an acceptable one must contain.
+- A symbolic check is a function of one variable; its other symbols are known values. A \
+formula that stays in several letters is an `idea` check.
 - A step that yields several values has one check for each value.
 - A choice of method is its own step with an `idea` check.
 - A symbolic check's `variable` is a symbol with no value. `verify` is derivative_equals (the \

@@ -415,6 +415,12 @@ async def test_retrieval_failure_rolls_back_and_returns_no_excerpts(
         "exactly `[low, high]`",
         # A node rounded inside an expression breaks the problem's own equation.
         "Never round inside an expression",
+        # The residual check reads a reference symbol as the reference's own quantity.
+        "give the same quantity at another point",
+        # A symbolic check has no `bound`, so calculus in it is always rejected.
+        "A symbolic check cannot use limit, integrate, diff or Sum",
+        "in a numeric or symbolic check, verify.of included",
+        "A formula that stays in several letters is an `idea` check",
     ],
 )
 def test_conventions_cover_every_forced_rule(forced: str) -> None:

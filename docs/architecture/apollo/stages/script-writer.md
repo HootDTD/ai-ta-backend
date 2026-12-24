@@ -64,6 +64,10 @@ reached `max_usd`.
 - Expressions are never rounded, even when the problem asks for rounded working:
   the residual check rejects a rounded node, and rule 10 accepts the student's
   rounding.
+- The prompt also forces what the evaluator cannot infer: a reference symbol keeps
+  its reference meaning (the residual check substitutes by name), and a symbolic
+  check has no calculus (it has no `bound`), is a function of one variable, and
+  lists its other symbols as step inputs.
 - Excerpts drop solution documents (the hint lane's filters) and snippets with
   no document id. A `material` input may only cite one of these `doc_id`s.
 - Any retrieval error rolls the session back and yields no excerpts. A rollback
