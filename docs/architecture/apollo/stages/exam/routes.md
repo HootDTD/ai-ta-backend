@@ -1,6 +1,6 @@
 ---
 doc: apollo/stages/exam/routes
-description: The Exam (stage 5), its message route, verdict check and submit, and the snapshot stub.
+description: The Exam (stage 5), its message route, verdict check, submit and snapshot keys.
 owns:
   - apollo/stages/exam/message.py
   - apollo/stages/exam/routes.py
@@ -12,6 +12,7 @@ related:
   - apollo/conversation/routing/router
   - apollo/stages/errors
   - apollo/conversation/handlers/done
+  - apollo/stages/snapshot
 last_verified: 2026-12-24
 stub: false
 ---
@@ -23,22 +24,21 @@ stub: false
 - `routes.router`: included once in `apollo/api.py`, so its routes are served
   under `/apollo`.
 - `POST /sessions/{session_id}/exam/message`, body `{message}`: owner and course
-  member only. `accept_exam_message(db, *, session_id, message)` answers
-  `{received: true, message: {id, turn_index, content}}` and commits one student
-  row. No model call, no Apollo row; only blank and length are read from the
-  text.
+  member only. `accept_exam_message(db, *, session_id, message)` commits one
+  student row and answers `{received: true, message: {id, turn_index,
+  content}}`. No model call, no Apollo row; only blank and length are read.
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
-  extra session-snapshot keys. Returns `{}`; `stages/snapshot` calls it.
+  the Exam's session-snapshot keys, `{exam: {state}}` plus a top-level
+  `report` once graded; `stages/snapshot` calls it. Read-only.
 - `async handle_exam_done(db, *, neo, session_id, user_id, ctx) -> dict`: what
   `POST /sessions/{session_id}/done` runs for a stage 5 session while the latch
-  is on. Returns the Done payload, graded now or replayed (`already_graded`).
-  `user_id` is part of the route's call and is not read.
+  is on: the Done payload, graded now or replayed. `user_id` is not read.
 - `async require_every_verdict(coverage, spans, *, graded_ids, readjudicate,
   attempt_id) -> (coverage, spans)`: called by Done for an Exam. When a graded id has no
   `procedure_scores` entry it awaits `readjudicate()` once and takes only those
   ids, their spans included, from the second pass; the inputs are not mutated.
-  An id still missing raises `CoverageGradingError(stage="exam_missing_verdict")`:
-  the node ids are logged, and only their count reaches the 503 body.
+  An id still missing raises `CoverageGradingError(stage="exam_missing_verdict")`;
+  node ids are logged, and only their count reaches the 503 body.
 
 ## Data flow
 
@@ -72,17 +72,28 @@ stub: false
 4. Replay: the stored `report` is merged over the payload. Nothing is written and
    no XP is paid.
 
+`snapshot.build`:
+
+- `exam.state`: `graded` (attempt result), else `grading` (phase `SOLVING`,
+  claim live), else `writing`.
+- A claim older than `_STALE_CLAIM_AFTER` (`handlers/done`) reads as `writing`:
+  a grade that died keeps its claim, `/retry` refuses stage 5, and a new submit
+  may take a claim that old. A message is refused (`session_frozen`) in any
+  `SOLVING` phase, however old.
+- `report`: `rubric`, `diagnostic_narrative`, `coverage` from done's
+  `_stored_grade_payload`, plus the stored `topics` and `feedback`; no XP, no
+  replay flag. A stored grade that cannot be read is logged and leaves it out.
+
 ## Invariants & gotchas
 
 - The lock is what makes a message racing a submit either part of the graded
   transcript or refused: the grading claim updates the same row.
 - The session row is locked, never updated: a stale grading claim is recognised
   by its `updated_at`.
-- A `SOLVING` phase refuses a message however old the claim is.
 - Accepted gap: if the process dies, or the write fails, between the grade commit
   and the `report` UPDATE, every replay of that attempt has no `topics` or
   `feedback`. The same holds for a replay served before that UPDATE lands.
-- Log lines carry ids, turn index and length, never the text.
+- Logs carry ids, turn index and length, never the text.
 
 ## Env flags
 

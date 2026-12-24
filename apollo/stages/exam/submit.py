@@ -26,7 +26,7 @@ from apollo.stages.replay import replay_stored_grade
 _LOG = logging.getLogger(__name__)
 
 # The parts of a first grade's response that a replay cannot rebuild.
-_REPORT_KEYS = ("topics", "feedback")
+REPORT_KEYS = ("topics", "feedback")
 
 
 class EmptyExamError(StageError):
@@ -84,7 +84,7 @@ async def handle_exam_done(
 async def _store_report(
     db: AsyncSession, *, attempt_id: int | None, payload: dict[str, Any]
 ) -> None:
-    report = {key: payload[key] for key in _REPORT_KEYS if key in payload}
+    report = {key: payload[key] for key in REPORT_KEYS if key in payload}
     if not report:
         return
     try:
