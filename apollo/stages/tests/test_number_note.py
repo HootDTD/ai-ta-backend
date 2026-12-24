@@ -96,6 +96,30 @@ def test_a_right_quote_beats_a_bad_copy(final: Stated) -> None:
     assert _note(final) is None
 
 
+def test_the_right_value_replaced_by_a_wrong_one_is_noted() -> None:
+    """A right value the student later replaced does not excuse the final one."""
+    messages = ("P2 = 194 kPa", "wait, I redid it. P2 = 206 kPa")
+
+    note = _note(_said("206", "kPa", "P2 = 206 kPa"), messages=messages)
+
+    assert note is not None and "P2 = 206 kPa, is not right." in note
+
+
+def test_the_wrong_value_replaced_by_a_right_one_is_not_noted() -> None:
+    messages = ("P2 = 206 kPa", "wait, I redid it. P2 = 194 kPa")
+
+    assert _note(_said("206", "kPa", messages[0]), messages=messages) is None
+
+
+@pytest.mark.parametrize(
+    "final",
+    [_said("206 or 207", "kPa"), _said("\u00b2", "kPa")],
+    ids=["ambiguous", "no-number"],
+)
+def test_a_reading_that_is_not_certainly_a_miss_gets_no_note(final: Stated) -> None:
+    assert _note(final, messages=(final.quote,)) is None
+
+
 def test_a_right_answer_in_another_message_stands() -> None:
     messages = ("I first got 206 kPa", "I redid it and P2 = 194 kPa")
 

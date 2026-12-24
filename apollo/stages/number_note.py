@@ -164,7 +164,6 @@ def build_note(script: StoredScript, stated: StatedValues, messages: Sequence[st
                 f"where you wrote {check.symbol} = {written.text}."
             )
             break
-    logger.info("number note made symbol=%s", final.symbol)
     return (
         f"Your final value, {final.symbol} = {stated.final.text}, is not right. "
         f"{where} This check did not change your grade."
@@ -187,4 +186,7 @@ def _misses(stated: Stated, check: StoredNumericCheck, messages: Sequence[str]) 
         return False
     # The model may have quoted a value the student later replaced, and an
     # accepted raw reading stands (the rule for modules B and C).
-    return not any(judge_numeric(m, check).is_accepted for m in messages)
+    # Only from the quote's last message on: a right value given before it was replaced.
+    said = [" ".join(m.split()) for m in messages]
+    first = next((i for i in range(len(said) - 1, -1, -1) if stated.quote in said[i]), 0)
+    return not any(judge_numeric(m, check).is_accepted for m in messages[first:])

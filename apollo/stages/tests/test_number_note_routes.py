@@ -393,3 +393,59 @@ def test_a_failed_read_never_fails_done(
     calls = reader.calls
     assert NOTE_KEY not in env.done(seeded)
     assert reader.calls == calls
+
+
+async def test_no_transaction_is_open_during_the_model_call(
+    monkeypatch: pytest.MonkeyPatch, reader: _Reader
+) -> None:
+    """A slow model call must not hold a database connection in a transaction."""
+    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
+    engine = await factories.create_sqlite_stage_db()
+    async with AsyncSession(engine, expire_on_commit=False) as db:
+        seeded = await _seed(db, TEACH_APOLLO, script=_script_json())
+        open_at_call: list[bool] = []
+
+        def _call(**kwargs: Any) -> structured_llm.StructuredResult:
+            open_at_call.append(db.in_transaction())
+            return reader(**kwargs)
+
+        monkeypatch.setattr(structured_llm, "call_structured", _call)
+
+        await with_number_note(
+            db,
+            {"transcript": [{"role": "student", "content": _ANSWER}], **_ON_REASONING},
+            stage=TEACH_APOLLO,
+            attempt_id=seeded.attempt_id,
+            problem_id=seeded.problem_id,
+        )
+
+        assert open_at_call == [False]
+    await engine.dispose()
+
+
+@pytest.mark.parametrize("stage", [TEACH_APOLLO, EXAM])
+async def test_a_note_that_no_row_took_is_not_shown(
+    monkeypatch: pytest.MonkeyPatch,
+    reader: _Reader,
+    caplog: pytest.LogCaptureFixture,
+    stage: int,
+) -> None:
+    """An update that matches no row (row security hides one this way) is a failure."""
+    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
+    engine = await factories.create_sqlite_stage_db()
+    async with AsyncSession(engine, expire_on_commit=False) as db:
+        seeded = await _seed(db, stage, script=_script_json())
+        payload = {"transcript": [{"role": "student", "content": _ANSWER}], **_ON_REASONING}
+
+        out = await with_number_note(
+            db,
+            payload,
+            stage=stage,
+            attempt_id=seeded.attempt_id + 1,
+            problem_id=seeded.problem_id,
+        )
+
+        assert out is payload
+        assert reader.calls == 1
+        assert "apollo_number_note_failed" in caplog.text and "RuntimeError" in caplog.text
+    await engine.dispose()

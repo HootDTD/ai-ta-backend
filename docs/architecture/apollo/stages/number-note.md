@@ -81,7 +81,8 @@ characters. `earlier` entries with an unknown or repeated symbol are dropped.
 - `judge_numeric` on `number unit` is not a miss (`wrong`, `wrong_unit`).
 - The quote read on its own is accepted, too coarse or has an unknown unit:
   the copy may have dropped what the quote holds.
-- Any one student message read on its own is accepted.
+- The last student message holding the quote, or a later one, read on its own is
+  accepted. An earlier message does not count: that value was replaced.
 
 Each value is judged against its own check alone, so one that equals another
 step's value is still a miss (`early` is for a practice turn, not a report).
