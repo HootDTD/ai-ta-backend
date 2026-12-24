@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS app.stage_attempts (
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT stage_attempts__stage__check CHECK (stage IN (1, 2, 3, 5)),
     CONSTRAINT stage_attempts__started_stage__check CHECK (started_stage IN (1, 2, 3, 5)),
+    -- "=" also states exam-stays-exam; "stage <= started_stage" implies that half today.
     CONSTRAINT stage_attempts__stage_order__check
         CHECK (stage <= started_stage AND ((started_stage = 5) = (stage = 5))),
     CONSTRAINT stage_attempts__practice_rev__check CHECK (practice_rev >= 0),
@@ -93,6 +94,7 @@ ALTER TABLE app.stage_attempts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS stage_attempts__owner_or_teacher_select ON app.stage_attempts;
 CREATE POLICY stage_attempts__owner_or_teacher_select ON app.stage_attempts
     FOR SELECT TO authenticated USING (
+        -- 'teacher' is also covered by the OR below: listed so own-row access stands without it.
         (user_id = (SELECT auth.uid()) AND course_id IN (
             SELECT cm.course_id FROM app.course_memberships AS cm
             WHERE cm.user_id = (SELECT auth.uid())
@@ -131,6 +133,7 @@ CREATE POLICY stage_attempts__owner_update ON app.stage_attempts FOR UPDATE TO a
         WHERE cm.user_id = (SELECT auth.uid())
           AND cm.role = ANY (ARRAY['student', 'teacher'])
     ))
+    -- Equals USING on purpose: loosening USING later must not loosen what a row may become.
     WITH CHECK (user_id = (SELECT auth.uid()) AND course_id IN (
         SELECT cm.course_id FROM app.course_memberships AS cm
         WHERE cm.user_id = (SELECT auth.uid())

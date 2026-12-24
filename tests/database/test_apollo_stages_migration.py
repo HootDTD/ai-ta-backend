@@ -88,7 +88,8 @@ GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
 # Supabase projects can grant new tables to these roles by default; without this
 # the stages file's REVOKE lines would have nothing to remove here.
 _DEFAULT_GRANTS = """
-ALTER DEFAULT PRIVILEGES IN SCHEMA app, internal GRANT ALL ON TABLES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA app, internal
+    GRANT ALL ON TABLES TO PUBLIC, anon, authenticated;
 """
 
 
@@ -593,6 +594,131 @@ async def test_reapplying_the_file_changes_nothing(stages_db):
         await connection.close()
 
 
+def test_the_whole_file_is_one_transaction():
+    """psql runs a file statement by statement: a failed check must undo all of it."""
+    head, _, body = _STAGES.read_text(encoding="utf-8").partition("\nBEGIN;\n")
+    assert body.rstrip().endswith("\nCOMMIT;")
+    assert not re.search(r"^(CREATE|ALTER|DROP|GRANT|REVOKE|DO)\b", head, re.MULTILINE)
+
+
+async def test_the_file_bounds_its_lock_and_statement_waits(stages_db):
+    """Its DDL must give up rather than queue behind live traffic."""
+    connection = await asyncpg.connect(stages_db["dsn"])
+    try:
+        await connection.execute(_STAGES.read_text(encoding="utf-8"))
+        row = await connection.fetchrow(
+            "SELECT current_setting('lock_timeout'), current_setting('statement_timeout')"
+        )
+        assert tuple(row) == ("5s", "5min")
+    finally:
+        await connection.close()
+
+
+def _do_block(tag: str) -> str:
+    sql = _STAGES.read_text(encoding="utf-8")
+    match = re.search(rf"DO \${tag}\$.*?\${tag}\$;", sql, re.DOTALL)
+    assert match
+    return match.group(0)
+
+
+@pytest.mark.parametrize(
+    ("tamper", "message"),
+    [
+        ("ALTER ROLE app_runtime RENAME TO gone", "role app_runtime is missing"),
+        ("ALTER ROLE authenticated RENAME TO gone", "role authenticated is missing"),
+        *[
+            (f"ALTER TABLE {table} RENAME TO gone", "app schema v1 is missing")
+            for table in (
+                "auth.users",
+                "app.courses",
+                "app.course_memberships",
+                "app.concepts",
+                "app.problems",
+                "app.problem_attempts",
+            )
+        ],
+        *[
+            (
+                f"REVOKE SELECT ON {table} FROM PUBLIC, app_runtime, authenticated",
+                "lacks SELECT on a policy table",
+            )
+            for table in ("app.course_memberships", "app.problem_attempts")
+        ],
+    ],
+)
+async def test_preconditions_name_what_is_missing(conn, tamper, message):
+    await conn.execute(tamper)
+    async with _rejected(conn, asyncpg.RaiseError) as caught:
+        await conn.execute(_do_block("preconditions"))
+    assert message in str(caught.value)
+
+
+_NO_RLS = "lacks forced RLS"
+_BAD_POLICY = "policy is missing or calls has_course_role"
+_OVER = "app.stage_attempts is over-granted"
+_MIS = "internal stage tables are mis-granted"
+_HELPER = "internal.has_course_role(course_id, ARRAY['teacher'])"
+# Otherwise app_runtime inherits the grant and its own assertion fires instead.
+_ALONE = "REVOKE authenticated FROM app_runtime; "
+
+
+@pytest.mark.parametrize(
+    ("tamper", "message"),
+    [
+        ("ALTER TABLE app.stage_attempts DISABLE ROW LEVEL SECURITY", _NO_RLS),
+        ("ALTER TABLE app.stage_attempts NO FORCE ROW LEVEL SECURITY", _NO_RLS),
+        *[
+            (f"DROP POLICY stage_attempts__{name} ON app.stage_attempts", _BAD_POLICY)
+            for name in ("owner_or_teacher_select", "owner_insert", "owner_update")
+        ],
+        (
+            "DROP POLICY stage_attempts__owner_insert ON app.stage_attempts; "
+            "CREATE POLICY stage_attempts__owner_insert ON app.courses "
+            "FOR INSERT WITH CHECK (true)",
+            _BAD_POLICY,
+        ),
+        (
+            "ALTER POLICY stage_attempts__owner_or_teacher_select ON app.stage_attempts "
+            f"USING ({_HELPER})",
+            _BAD_POLICY,
+        ),
+        (
+            "ALTER POLICY stage_attempts__owner_insert ON app.stage_attempts "
+            f"WITH CHECK ({_HELPER})",
+            _BAD_POLICY,
+        ),
+        *[
+            (f"GRANT {privilege} (stage) ON app.stage_attempts TO authenticated", _OVER)
+            for privilege in ("SELECT", "INSERT", "UPDATE")
+        ],
+        *[
+            (f"GRANT {privilege} ON app.stage_attempts TO app_runtime", _OVER)
+            for privilege in ("UPDATE", "DELETE")
+        ],
+        ("REVOKE SELECT ON internal.problem_step_scripts FROM app_runtime", _MIS),
+        *[
+            (f"GRANT {privilege} ON internal.problem_step_scripts TO app_runtime", _MIS)
+            for privilege in ("INSERT", "UPDATE", "DELETE")
+        ],
+        *[
+            (f"GRANT {privilege} ON internal.problem_authoring_jobs TO app_runtime", _MIS)
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE")
+        ],
+        *[
+            (f"{_ALONE}GRANT {privilege} ON internal.{table} TO authenticated", _MIS)
+            for table in ("problem_step_scripts", "problem_authoring_jobs")
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE")
+        ],
+    ],
+)
+async def test_postconditions_reject_a_wrong_catalog(conn, tamper, message):
+    await conn.execute(_do_block("postconditions"))  # passes before the tamper
+    await conn.execute(tamper)
+    async with _rejected(conn, asyncpg.RaiseError) as caught:
+        await conn.execute(_do_block("postconditions"))
+    assert message in str(caught.value)
+
+
 # ===========================================================================
 # 4. RLS shape.
 # ===========================================================================
@@ -730,6 +856,87 @@ async def test_insert_requires_membership_whatever_the_parent_table_allows(conn,
         await _insert(conn, "app.stage_attempts", _stage_row(ids))
 
 
+async def test_a_teacher_practises_on_their_own_row(conn, ids):
+    attempt = await conn.fetchval(
+        "INSERT INTO app.problem_attempts "
+        "(course_id, user_id, learning_activity_id, problem_id, difficulty) "
+        "SELECT course_id, $1, learning_activity_id, problem_id, difficulty "
+        "FROM app.problem_attempts WHERE id = $2 RETURNING id",
+        TEACHER,
+        ids["owner_p1"],
+    )
+    await _as(conn, TEACHER)
+    row = _stage_row(ids, attempt_id=attempt, user_id=TEACHER)
+    assert await _insert(conn, "app.stage_attempts", row) == "INSERT 0 1"
+    assert await conn.execute(_CAS, attempt, 0) == "UPDATE 1"
+
+
+# The tables the policies read have RLS of their own, which hides the same rows.
+# The two tests below switch it off so each policy clause has to stand alone.
+async def _without_other_tables_rls(conn: asyncpg.Connection) -> None:
+    for table in ("app.course_memberships", "app.problem_attempts"):
+        await conn.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
+
+
+@pytest.mark.parametrize("role_left", [None, "observer"])
+async def test_access_needs_the_callers_own_student_or_teacher_membership(conn, ids, role_left):
+    """Other members' rows, or a role added later, must not open the stage table."""
+    await _insert(conn, "app.stage_attempts", _stage_row(ids))
+    await _without_other_tables_rls(conn)
+    if role_left is None:
+        await conn.execute("DELETE FROM app.course_memberships WHERE user_id = $1", OWNER)
+    else:
+        await conn.execute(
+            "ALTER TABLE app.course_memberships DROP CONSTRAINT course_memberships__role__check"
+        )
+        await conn.execute(
+            "UPDATE app.course_memberships SET role = $1 WHERE user_id = $2", role_left, OWNER
+        )
+    await _as(conn, OWNER)
+    assert await conn.fetchval(_COUNT) == 0
+    # No WHERE and no column read, so only the UPDATE policy applies.
+    assert await conn.execute("UPDATE app.stage_attempts SET practice_rev = 1") == "UPDATE 0"
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids, "owner_p2"))
+
+
+async def test_the_teacher_branch_needs_the_callers_own_teacher_membership(conn, ids):
+    """CLASSMATE is a member of a course that has a teacher, and is not that teacher."""
+    await _insert(conn, "app.stage_attempts", _stage_row(ids))
+    await _without_other_tables_rls(conn)
+    await _as(conn, CLASSMATE)
+    assert await conn.fetchval(_COUNT) == 0
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "role_in_b"),
+    [
+        ("user_id", CLASSMATE, None),
+        ("course_id", "course_b", None),
+        ("course_id", "course_b", "observer"),
+    ],
+    ids=["another-user", "a-course-they-are-not-in", "a-course-with-another-role"],
+)
+async def test_an_update_cannot_move_a_row_out_of_reach(conn, ids, column, value, role_in_b):
+    """The UPDATE policy's WITH CHECK, should these columns ever become updatable."""
+    await _insert(conn, "app.stage_attempts", _stage_row(ids))
+    await conn.execute(f"GRANT UPDATE ({column}) ON app.stage_attempts TO app_runtime")
+    await _without_other_tables_rls(conn)
+    if role_in_b:
+        await conn.execute(
+            "ALTER TABLE app.course_memberships DROP CONSTRAINT course_memberships__role__check"
+        )
+        await conn.execute(
+            "INSERT INTO app.course_memberships (user_id, course_id, role) VALUES ($1, $2, $3)",
+            OWNER,
+            ids["course_b"],
+            role_in_b,
+        )
+    await _as(conn, OWNER)
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await conn.execute(f"UPDATE app.stage_attempts SET {column} = $1", ids.get(value, value))
+
+
 @pytest.mark.parametrize(
     "assignment",
     [
@@ -837,6 +1044,34 @@ async def test_app_runtime_cannot_touch_jobs(conn, ids):
         await conn.execute("SELECT 1 FROM internal.problem_authoring_jobs")
     async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
         await _insert(conn, "internal.problem_authoring_jobs", _job_row(ids))
+
+
+@pytest.mark.parametrize(
+    ("table", "allowed"),
+    [
+        ("app.stage_attempts", {"SELECT", "INSERT"}),
+        ("internal.problem_step_scripts", {"SELECT"}),
+        ("internal.problem_authoring_jobs", set()),
+    ],
+)
+async def test_app_runtime_holds_exactly_these_table_privileges(conn, table, allowed):
+    """Column-level UPDATE is covered separately; TRUNCATE would bypass RLS."""
+    held = {
+        privilege
+        for privilege in (
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE",
+            "TRUNCATE",
+            "REFERENCES",
+            "TRIGGER",
+        )
+        if await conn.fetchval(
+            "SELECT has_table_privilege('app_runtime', $1::text, $2)", table, privilege
+        )
+    }
+    assert held == allowed
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
