@@ -46,6 +46,9 @@ omit =
     # Step-script CLI: a live run makes paid model calls; its logic is in the
     # measured apollo/stages/script_store.py.
     scripts/apollo_write_step_scripts.py
+    # Model-written-problem CLI: runs against a live database; its queries are
+    # in the measured apollo/stages/authoring/pull.py and preflight.py.
+    scripts/apollo_stage_problems.py
 
 [report]
 show_missing = true

@@ -18,16 +18,17 @@ MAIN_REASONING_EFFORT: str = "low"
 # apollo/agent/structured_llm.py. Code constants, no env override.
 # purpose: (model, reasoning_effort, max_completion_tokens, timeout_s)
 # script_writer is three times the worst of 44 live calls (5,490 tokens, 62 s).
-# Module E re-measures the other authoring rows (problem_writer, cold_solve,
-# idea_compare, leak_judge).
+# The authoring rows come from the writer comparison (12 problems): three times
+# the largest sol reply (9,023 tokens, 101 s) and cold solve (578, 7 s), never
+# under 1,000 tokens or 30 s for a check, whose measured replies are tiny.
 STAGE_CALLS: dict[str, tuple[str, str, int, float]] = {
     "tutor_writer": ("gpt-6.2-sol", "medium", 1500, 20.0),
     "tutor_judge": ("gpt-6.2-sol", "low", 800, 15.0),
     "script_writer": ("gpt-6.2-sol", "high", 17000, 190.0),
-    "problem_writer": ("gpt-6.2-sol", "high", 32000, 420.0),
-    "cold_solve": ("gpt-6.2-sol", "high", 16000, 240.0),
-    "idea_compare": ("gpt-6.2-sol", "low", 4000, 60.0),
-    "leak_judge": ("gpt-6.2-sol", "low", 1500, 30.0),
+    "problem_writer": ("gpt-6.2-sol", "high", 27000, 310.0),
+    "cold_solve": ("gpt-6.2-sol", "high", 1800, 30.0),
+    "idea_compare": ("gpt-6.2-sol", "low", 1000, 30.0),
+    "leak_judge": ("gpt-6.2-sol", "low", 1000, 30.0),
     "number_reader": ("gpt-6.2-sol", "low", 1000, 8.0),
 }
 
