@@ -74,7 +74,7 @@ any test — the dependency `reports/ai-use-pdf` relies on).
 **`dependabot.yml`** — weekly Actions (SHA bumps) + pip updates (test-tooling
 grouped). **Repo build-meta**: `pytest.ini` (testpaths `tests apollo campaign`,
 asyncio auto), `.coveragerc` (`concurrency = thread, greenlet`; excludes live-LLM
-smoke harnesses and the step-script CLI), `ruff.toml`, `mypy.ini`, `requirements*.txt`,
+smoke harnesses and the two Apollo stage CLIs), `ruff.toml`, `mypy.ini`, `requirements*.txt`,
 `.pre-commit-config.yaml` (same ruff as CI + the advisory docs lint),
 `package.json` (the `db:drift`/`db:reset` Node scripts → `ops-db-tooling`).
 **Docs-enforcement tooling** also lives here: `.claude/hooks/guard_docs_placement.py`

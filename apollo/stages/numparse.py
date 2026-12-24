@@ -442,18 +442,21 @@ _CLAUSE_END = re.compile(
 )
 
 
+def spelled(symbol: str) -> str:
+    """The pattern for ``symbol`` as it is typed: ``v_2`` and ``v2`` are the same.
+    Empty when the symbol has no letter or digit."""
+    return "_?".join(re.findall(r"[A-Za-z]+|\d+", symbol))
+
+
 def _after_symbol(
     text: str, symbol: str, numbers: tuple[NumberReading, ...]
 ) -> tuple[NumberReading, ...]:
     """The numbers after the last ``=`` of the clause starting at ``<symbol> =``."""
-    parts = re.findall(r"[A-Za-z]+|\d+", symbol)
-    if not parts:
+    name = spelled(symbol)
+    if not name:
         return ()
-    spelled = "_?".join(parts)
     heads = list(
-        re.finditer(
-            rf"(?<![A-Za-z0-9_]){spelled}(?:\^\(?\*\)?|\*)?\s*[=≈]", text, flags=re.IGNORECASE
-        )
+        re.finditer(rf"(?<![A-Za-z0-9_]){name}(?:\^\(?\*\)?|\*)?\s*[=≈]", text, flags=re.IGNORECASE)
     )
     if not heads:
         return ()

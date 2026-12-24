@@ -71,11 +71,21 @@ async def _weekly_notes(db: AsyncSession, course_id: int, title: str, week: int)
     return int(chunk.id)
 
 
-async def test_unreleased_week_never_cited(db_session: AsyncSession) -> None:
-    # One document: with a second, the current-week subquery of
-    # ``active_document_conditions`` returns several rows and the lookup fails.
-    context = await _practice(db_session, f"cite-{uuid.uuid4().hex[:10]}")
-    chunk_id = await _weekly_notes(db_session, context.course_id, "Week two", 2)
+async def test_unreleased_week_never_cited(
+    pg_committing_sessions: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    maker, slug_prefix = pg_committing_sessions
+    monkeypatch.setattr(citations, "get_async_session", maker)
+    async with maker() as db_session:
+        context = await _practice(db_session, f"{slug_prefix}-week")
+        chunk_id = await _weekly_notes(db_session, context.course_id, "Week two", 2)
+        await db_session.commit()
+        await _assert_cited_until_the_week_moves(db_session, context, chunk_id)
+
+
+async def _assert_cited_until_the_week_moves(
+    db_session: AsyncSession, context: StageContext, chunk_id: int
+) -> None:
     script = _builders.fluid()
     state = _builders.opened(script).state
     lookup: dict[str, Any] = {"context": context, "script": script, "step_index": 0}
@@ -91,6 +101,7 @@ async def test_unreleased_week_never_cited(db_session: AsyncSession) -> None:
         await db_session.execute(
             update(model).where(model.course_id == context.course_id).values(week=9)
         )
+    await db_session.commit()
 
     moved = await citations.reload_step_sources(db_session, state=state, **lookup)
     assert moved.snippets == ()
@@ -108,6 +119,7 @@ async def test_session_is_usable_after_a_retrieval_timeout(
     async def stuck(**kwargs: Any) -> None:
         await kwargs["db_session"].execute(text("SELECT pg_sleep(30)"))
 
+    monkeypatch.setattr(citations, "get_async_session", maker)
     monkeypatch.setattr(citations, "retrieve_for_question", stuck)
     monkeypatch.setattr(citations, "_LOOKUP_TIMEOUT_S", 0.5)
 

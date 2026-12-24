@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from decimal import Decimal
 
@@ -9,7 +10,13 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from apollo.stages.numparse import NumberReading, find_numbers, normalise, select_answer
+from apollo.stages.numparse import (
+    NumberReading,
+    find_numbers,
+    normalise,
+    select_answer,
+    spelled,
+)
 from apollo.stages.units import parse_unit
 
 
@@ -339,3 +346,9 @@ def test_an_equation_in_parentheses_is_an_aside_to_the_answer() -> None:
     """Contracts 6.2: "v2 = 4 m/s (twice v1 = 2 m/s)" answers 4, not the aside's 2."""
     number, _ = select_answer("v2 = 4 m/s (twice v1 = 2 m/s)", "v2")
     assert number is not None and number.readings[0][0] == 4
+
+
+@pytest.mark.parametrize("written", ["v2 =", "v_2 ="])
+def test_a_symbol_is_read_with_or_without_the_underscore(written: str) -> None:
+    for symbol in ("v2", "v_2"):
+        assert re.fullmatch(rf"{spelled(symbol)} =", written)

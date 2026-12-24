@@ -13,6 +13,7 @@ related:
   - apollo/provisioning/_index
   - apollo/stages/errors
   - apollo/stages/guards
+  - apollo/stages/number-note
 last_verified: 2026-12-24
 stub: false
 ---
@@ -86,7 +87,8 @@ stage row; "practised" and "withdrawn" are refusals of a stage 4 session.
 With the latch on, `done` goes through `_done_by_stage`: a graded attempt on a
 withdrawn problem is replayed by `apollo/stages/replay`, and after a successful
 submit on a course that is on it awaits `topup_hook.request_topup`, whose
-failure is logged and never changes the response.
+failure is logged and never changes the response. It then returns through
+`stages/number_note.with_number_note` (`stages/number-note`).
 
 ## Invariants & gotchas
 

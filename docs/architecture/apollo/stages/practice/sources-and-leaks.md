@@ -84,8 +84,8 @@ outside a math span or an `=` clause.
 ### Sources (`citations.py`)
 
 - `find_step_sources(db, *, context, script, step_index, state) -> StepSources`:
-  one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure rolls `db` back and
-  gives no sources, so call it before loading rows to change.
+  one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure gives no sources and one
+  log line, and leaves `db`'s transaction alone.
 - `reload_step_sources(...) -> SourceBundle`: re-reads the stored chunk ids
   through `active_document_conditions`, so week gating applies on every turn.
 - `render_sources(reply, cited, bundle) -> (content, chips)`: `[S1]` becomes the
@@ -93,6 +93,14 @@ outside a math span or an `=` clause.
   chips are the cited survivors. `format_answer` is never used.
 - `source_note(input, survivors)`: the script's note for given, constant and step
   inputs or a surviving document, else `WITHHELD_NOTE`.
+
+A turn runs as `app_runtime` with the student's claims, which cannot read
+`app.provisioning_runs` or `app.uploads` (both teacher-only): the solution
+exclusion would be empty and no weekly notes or slides visible. The exclusion,
+the lookup and the reload therefore run on a read-only owner session
+(`_lookup_session`). That session bypasses row security, so the attempt's
+`course_id` on every query is the only wall between courses. `db` only reads the
+problem row.
 
 Survivors (both entry points): not a solution document, solution-kind snippet or
 the problem's own source document; no value or expression of an open step or of
@@ -102,11 +110,6 @@ the final answer; rapidfuzz partial ratio with the problem text at most
 At stages 2 and 3 `reload_step_sources` also drops a snippet whose title,
 section or text holds a withheld name. Lookup does not, so the chunk id is kept
 and the source returns once the formula is revealed.
-
-**Known limit:** `active_document_conditions` raises
-`CardinalityViolation` once a course has a ready weekly upload and a second
-document (its current-week subquery is not correlated). Such a turn gets no
-sources; see `retrieval/document_visibility.py`.
 
 ## Env flags
 

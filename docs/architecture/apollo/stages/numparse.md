@@ -22,6 +22,8 @@ stub: false
 - `select_with_certainty(text, symbol)`: the same, plus whether the choice is
   more than a guess: the only number; the one number of the symbol's clause; or
   the last number, after an `=` with no name in front of it.
+- `spelled(symbol)`: the pattern for a symbol as typed (`v_2` = `v2`). The one
+  spelling rule for `select_answer`, the practice engine and the leak checks.
 - `prepare(text)`: the text `start`/`end` index (normalised, `(1)/(2)` as `1/2`).
 - `normalise(text, *, fraction)`: unicode spaces, minus signs, super and
   subscripts, and the LaTeX subset students type. `fraction` is what `\frac`

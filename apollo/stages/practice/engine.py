@@ -24,7 +24,7 @@ from apollo.stages.numeric_verdict import (
     judge_numeric,
     judge_symbolic,
 )
-from apollo.stages.numparse import find_numbers, prepare
+from apollo.stages.numparse import find_numbers, prepare, spelled
 from apollo.stages.practice.formula_names import formula_names, mentions, safe_step_names
 from apollo.stages.practice.state import (
     MAX_REASKS,
@@ -458,9 +458,9 @@ def _written(verdict: NumericVerdict) -> str:
 
 def _names(prepared: str, symbol: str) -> bool:
     """Whether the message writes ``<symbol> =``, spelled as ``numparse`` reads it."""
-    spelled = "_?".join(re.findall(r"[A-Za-z]+|\d+", symbol))
-    pattern = rf"(?<![A-Za-z0-9_]){spelled}\s*[=≈]"
-    return bool(spelled) and re.search(pattern, prepared, flags=re.IGNORECASE) is not None
+    name = spelled(symbol)
+    pattern = rf"(?<![A-Za-z0-9_]){name}\s*[=≈]"
+    return bool(name) and re.search(pattern, prepared, flags=re.IGNORECASE) is not None
 
 
 def _plain(text: str) -> str:

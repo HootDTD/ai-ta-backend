@@ -17,7 +17,13 @@ from typing import Any
 from apollo.stages.exprread import read_constant
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.numeric_verdict import judge_symbolic
-from apollo.stages.numparse import MAX_TEXT_CHARS, NumberReading, find_numbers, prepare
+from apollo.stages.numparse import (
+    MAX_TEXT_CHARS,
+    NumberReading,
+    find_numbers,
+    prepare,
+    spelled,
+)
 from apollo.stages.practice.formula_names import formula_names, mentions
 from apollo.stages.practice.state import PracticeState
 from apollo.stages.rounding import accept, is_too_coarse
@@ -262,14 +268,10 @@ class _Target:
     weak: bool
 
 
-def _spelled(symbol: str) -> str:
-    return "_?".join(re.findall(r"[A-Za-z]+|\d+", symbol))
-
-
 def _target(check: StoredNumericCheck) -> _Target:
     return _Target(
         symbol=re.compile(
-            rf"(?<![A-Za-z0-9_]){_spelled(check.symbol)}\s*(?:is|of|[=≈:,])?\s*$", re.IGNORECASE
+            rf"(?<![A-Za-z0-9_]){spelled(check.symbol)}\s*(?:is|of|[=≈:,])?\s*$", re.IGNORECASE
         ),
         value=Decimal(check.expected_value),
         tol=Decimal(check.tol_abs),

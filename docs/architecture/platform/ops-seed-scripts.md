@@ -1,6 +1,6 @@
 ---
 doc: platform/ops-seed-scripts
-description: The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>
+description: The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI, the step-script writer CLI and the model-written-problem CLI, run manually via python -m scripts.<name>
 owns:
   - scripts/seed_apollo_concept_registry.py
   - scripts/seed_apollo_learner_model.py
@@ -9,6 +9,7 @@ owns:
   - scripts/seed_andes_classroom.py
   - scripts/ingest_web_textbook.py
   - scripts/apollo_write_step_scripts.py
+  - scripts/apollo_stage_problems.py
 related:
   - apollo/persistence/models
   - apollo/knowledge-graph/canon-projection
@@ -16,13 +17,14 @@ related:
   - database/models
   - knowledge/web-textbook-ingestion
   - apollo/stages/script_writer
+  - apollo/stages/authoring/pull
 last_verified: 2026-12-24
 stub: false
 ---
 
 # platform/ops-seed-scripts — one-shot data seeders
 
-Non-imported ops tools grouped into one doc (R3): all seven are idempotent CLIs
+Non-imported ops tools grouped into one doc (R3): all eight are idempotent CLIs
 run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 
 ## Interface
@@ -99,6 +101,12 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   refusal exits 2 with nothing written). `--dry-run` lists the problems with no
   model or embedding call; `--max-usd` (default 5) stops the run; exit 1 when a
   problem ended in error. Selection and storage: `apollo/stages/script_writer`.
+- **`apollo_stage_problems.py`** — `enqueue`, `list`, `pull`, `restore`,
+  `retire-course`, `preflight`, `documents` over one course, with the same course
+  guard.
+  Order for retiring a course and the queries: `apollo/stages/authoring/pull`.
+  `compare` takes no course or database and makes paid calls:
+  `apollo/stages/authoring/compare`.
 
 ## Data flow
 
@@ -115,7 +123,7 @@ git checkout; point it at storage beside the checkout instead.
 
 ## Invariants & gotchas
 
-- **All seven are idempotent** — re-running updates existing rows / re-MERGEs the
+- **All eight are idempotent** — re-running updates existing rows / re-MERGEs the
   same nodes with no duplicates.
 - An external registry seed is course-explicit and fail-closed: the course id,
   name and slug are logged before writes, an unknown id is rejected, and pack

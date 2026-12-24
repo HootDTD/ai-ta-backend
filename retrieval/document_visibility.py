@@ -15,6 +15,7 @@ def active_document_conditions(search_space_id: int) -> list[Any]:
     current_week_sq = (
         select(func.coalesce(Course.current_week, 1))
         .where(Course.id == Document.course_id)
+        .correlate(Document)
         .scalar_subquery()
     )
 
