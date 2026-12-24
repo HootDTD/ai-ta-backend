@@ -43,6 +43,7 @@ snapshot, and the
 | [topup](topup.md) | Request for more model-written problems (stub) | `apollo/stages/topup_hook.py` |
 | [practice/_index](practice/_index.md) | sub-router: stages 1 to 3 | `apollo/stages/practice/` |
 | [exam/_index](exam/_index.md) | sub-router: stage 5 | `apollo/stages/exam/` |
+| [authoring/_index](authoring/_index.md) | sub-router: model-written problems | `apollo/stages/authoring/` |
 
 The ORM for the three stage tables is
 [apollo/persistence/stage-models](../persistence/stage-models.md); the DDL is in

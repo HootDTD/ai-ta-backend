@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-E",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -198,6 +198,7 @@
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
+    "apollo/stages/authoring/__init__.py": "apollo/stages/authoring/_index",
     "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
@@ -1463,6 +1464,14 @@
       "description": "Router for Apollo stages \u2014 the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).",
       "owns": []
     },
+    "apollo/stages/authoring/_index": {
+      "path": "docs/architecture/apollo/stages/authoring/_index.md",
+      "kind": "router",
+      "description": "Router for model-written problems (queue, spend ledger, top-up and what writes and checks them).",
+      "owns": [
+        "apollo/stages/authoring/__init__.py"
+      ]
+    },
     "apollo/stages/errors": {
       "path": "docs/architecture/apollo/stages/errors.md",
       "kind": "leaf",
@@ -2581,6 +2590,7 @@
     "apollo/stages/_index": {
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
+        "apollo/stages/authoring/_index",
         "apollo/stages/errors",
         "apollo/stages/exam/_index",
         "apollo/stages/exprread",
@@ -2604,6 +2614,10 @@
         "apollo/stages/sympy_eval",
         "apollo/stages/topup"
       ]
+    },
+    "apollo/stages/authoring/_index": {
+      "path": "docs/architecture/apollo/stages/authoring/_index.md",
+      "children": []
     },
     "apollo/stages/exam/_index": {
       "path": "docs/architecture/apollo/stages/exam/_index.md",
