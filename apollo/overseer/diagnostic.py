@@ -110,8 +110,10 @@ def generate_diagnostic(
     topic_score: TopicScoreResult | None = None,
     student_utterances: Sequence[str] = (),
     course_evidence: str | None = None,
+    exam: bool = False,
 ) -> tuple[str, dict[str, Any] | None]:
     """Generate the narrative and optional feedback without raising into grading."""
+    exam_kwargs: dict[str, Any] = {"exam": True} if exam else {}
     try:
         return _generate_diagnostic(
             coverage=coverage,
@@ -122,6 +124,7 @@ def generate_diagnostic(
             topic_score=topic_score,
             student_utterances=student_utterances,
             course_evidence=course_evidence,
+            **exam_kwargs,
         )
     except Exception as exc:  # noqa: BLE001
         _LOG.warning("diagnostic unexpected soft-fail: %s", exc)
@@ -138,6 +141,7 @@ def _generate_diagnostic(
     topic_score: TopicScoreResult | None = None,
     student_utterances: Sequence[str] = (),
     course_evidence: str | None = None,
+    exam: bool = False,
 ) -> tuple[str, dict[str, Any] | None]:
     """Build one completion and convert it to the diagnostic return pair.
 
@@ -153,6 +157,7 @@ def _generate_diagnostic(
     not alter the shape of a degraded narrative.
     """
     model = model or MAIN_MODEL
+    exam_kwargs: dict[str, Any] = {"exam": True} if exam else {}
 
     use_topic_prompt = topic_score is not None
     if use_topic_prompt:
@@ -161,6 +166,7 @@ def _generate_diagnostic(
             problem_text=problem_text,
             student_utterances=student_utterances,
             course_evidence=course_evidence,
+            **exam_kwargs,
         )
     else:
         system_prompt = _SYSTEM_PROMPT

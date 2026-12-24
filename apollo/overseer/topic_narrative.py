@@ -32,8 +32,15 @@ from apollo.overseer.topic_score import (
     TopicScoreResult,
 )
 
-_TOPIC_SYSTEM_PROMPT = """You write feedback directly to a student who just taught Apollo how
-to solve a problem. The assessment is already complete. Use the supplied assessment evidence
+_TAUGHT_OPENING = """You write feedback directly to a student who just taught Apollo how
+to solve a problem."""
+# An Exam student wrote alone. The rules below still speak of Apollo and teaching,
+# so the opening also tells the writer how to read them.
+_EXAM_OPENING = """You write feedback directly to a student who just wrote a complete explanation of how
+to solve a problem in an exam, with no help. Wherever the rules below mention Apollo or
+teaching, say "your explanation" instead, and never mention Apollo or teaching."""
+
+_TOPIC_SYSTEM_PROMPT = _TAUGHT_OPENING + """ The assessment is already complete. Use the supplied assessment evidence
 to help the student recognize what worked and improve the explanation; do not re-grade it.
 
 AUDIENCE AND VOICE — never violate:
@@ -323,6 +330,7 @@ def build_topic_narrative_prompt(
     problem_text: str,
     student_utterances: Sequence[str] = (),
     course_evidence: str | None = None,
+    exam: bool = False,
 ) -> tuple[str, str]:
     """Build the ``(system, user)`` prompt pair for the ledger-grounded narrative.
 
@@ -377,6 +385,9 @@ def build_topic_narrative_prompt(
     data. Every attempt with no rendered misconception — which is every attempt
     below level 3 — keeps BOTH messages byte-identical to the pre-P3.2 build.
 
+    ``exam`` swaps only the system prompt's opening, for a student who wrote an
+    Exam answer instead of teaching Apollo.
+
     Nothing outside ``result``, ``problem_text``, the transcript, and that
     student-safe evidence block is referenced, so the generated prompt can never
     smuggle in claims the ledger does not support.
@@ -426,6 +437,8 @@ def build_topic_narrative_prompt(
     # alone; evidence only -> + _COURSE_MATERIALS_RULES (the pre-INTERACTION5
     # build, unchanged); assist only -> + _HOOT_ASSIST_RULES.
     system = _TOPIC_SYSTEM_PROMPT
+    if exam:
+        system = system.replace(_TAUGHT_OPENING, _EXAM_OPENING, 1)
     if course_evidence:
         system += _COURSE_MATERIALS_RULES
     if assisted:
