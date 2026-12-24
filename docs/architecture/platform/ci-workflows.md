@@ -23,7 +23,7 @@ related:
   - database/supabase-migrations
   - reports/ai-use-pdf
   - platform/ops-db-tooling
-last_verified: 2026-12-05
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -55,7 +55,7 @@ One coherent topic: how the repo builds, tests, and gates. Config files (not
   offset and can sit a day behind the UTC runner (ported from the student-ui gate;
   UTC-today arm added 2026-07-31).
 - `ci-passed` — the aggregation status; **the single required branch-protection
-  check** (`docs` deliberately not in its `needs` yet).
+  check** (`docs` is in its `needs`).
 
 **`nightly.yml`** — full suite incl. e2e/slow on a 3.11/3.12 matrix, a ratcheted
 PROJECT-floor coverage (`coverage report --fail-under=20`, distinct from the
@@ -78,7 +78,7 @@ smoke harnesses), `ruff.toml`, `mypy.ini`, `requirements*.txt`,
 `.pre-commit-config.yaml` (same ruff as CI + the advisory docs lint),
 `package.json` (the `db:drift`/`db:reset` Node scripts → `ops-db-tooling`).
 **Docs-enforcement tooling** also lives here: `.claude/hooks/guard_docs_placement.py`
-(the PreToolUse guard blocking new markdown outside `architecture/`/`_archive/`).
+(a non-blocking PreToolUse hook that warns about new docs outside the allowed folders).
 
 ## Invariants & gotchas
 
