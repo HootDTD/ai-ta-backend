@@ -66,7 +66,6 @@ def test_legacy_graded_attempt_counts_as_stage_4() -> None:
     problem = history.problems[7]
     assert problem.finished == {4}
     assert problem.grades[4]["band"] == "advanced"
-    assert (problem.last_finished_attempt_id, problem.attempted) == (1, True)
     assert history.finished_by_concept == {3: {4}}
     assert history.latest_finished[3] == FinishedAttempt(1, 4, "advanced", None)
 
@@ -88,8 +87,6 @@ def test_unfinished_and_abandoned_attempts_are_started_not_finished() -> None:
         started=frozenset({1, 2, 4, 5}),
         practised=True,
         grades={},
-        last_finished_attempt_id=None,
-        attempted=True,
     )
     # A finished stage is not also "started" by a later repeat.
     repeated = history.problems[8]

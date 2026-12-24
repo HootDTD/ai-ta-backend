@@ -311,8 +311,6 @@ def _pools(draw: st.DrawFn) -> StagePool:
                 started=frozenset({1}),
                 practised=True,
                 grades={},
-                last_finished_attempt_id=None,
-                attempted=True,
             )
     return StagePool(
         problems=problems,

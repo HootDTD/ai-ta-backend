@@ -49,8 +49,6 @@ class ProblemHistory:
     started: frozenset[int]  # begun at this stage and never finished at it
     practised: bool
     grades: Mapping[int, dict[str, Any]]  # best served grade per graded stage
-    last_finished_attempt_id: int | None
-    attempted: bool
 
 
 @dataclass(frozen=True)
@@ -76,7 +74,6 @@ class _Marks:
     seen: set[int] = field(default_factory=set)
     practised: bool = False
     grades: dict[int, dict[str, Any]] = field(default_factory=dict)
-    last_finished_attempt_id: int | None = None
 
 
 def _is_finished(row: HistoryRow, stage: int) -> bool:
@@ -127,7 +124,6 @@ def fold_history(rows: Iterable[HistoryRow]) -> StageHistory:
         if not _is_finished(row, stage):
             continue
         problem.finished.add(stage)
-        problem.last_finished_attempt_id = row.attempt_id
         grade = None
         if stage in GRADED_STAGES:
             grade = served_overall_from_report(row.diagnostic_report)
@@ -158,8 +154,6 @@ def fold_history(rows: Iterable[HistoryRow]) -> StageHistory:
                 started=frozenset(problem.seen - problem.finished),
                 practised=problem.practised,
                 grades=problem.grades,
-                last_finished_attempt_id=problem.last_finished_attempt_id,
-                attempted=True,
             )
             for problem_id, problem in marks.items()
         },

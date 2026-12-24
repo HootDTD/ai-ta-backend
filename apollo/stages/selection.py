@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -79,6 +79,11 @@ class StagePool:
         ]
 
 
+def _model_written_ids(problems: Iterable[Any]) -> set[int]:
+    """Ids of the model-written ones among problem rows."""
+    return {p.id for p in problems if _is_model_written(p.solution_source, p.provenance)}
+
+
 async def held_back_problem_ids(db: AsyncSession, *, course_id: int, concept_id: int) -> set[int]:
     """Model-written problems the course keeps from stages 4 and 5.
 
@@ -91,7 +96,7 @@ async def held_back_problem_ids(db: AsyncSession, *, course_id: int, concept_id:
             Problem.course_id == course_id, Problem.concept_id == concept_id
         )
     )
-    return {row.id for row in result if _is_model_written(row.solution_source, row.provenance)}
+    return _model_written_ids(result)
 
 
 async def load_stage_pool(
@@ -99,11 +104,14 @@ async def load_stage_pool(
 ) -> StagePool:
     problems = await list_problems_for_concept(db, concept_id=concept_id, search_space_id=course_id)
     # The pool's schema objects lack the columns that scripts are checked against.
-    rows: ScalarResult[Problem] = await db.scalars(
+    result: ScalarResult[Problem] = await db.scalars(
         select(Problem).where(Problem.id.in_([problem.database_id for problem in problems]))
     )
-    scripted = await usable_script_problem_ids(db, rows.all())
-    held_back = await held_back_problem_ids(db, course_id=course_id, concept_id=concept_id)
+    rows = result.all()
+    scripted = await usable_script_problem_ids(db, rows)
+    held_back = (
+        _model_written_ids(rows) if apollo_stages_generated_practice_only(course_id) else set()
+    )
     history = await load_stage_history(db, user_id=user_id, course_id=course_id)
     _LOG.debug(
         "apollo_stage_pool course_id=%s concept_id=%s problems=%d scripted=%d held_back=%d",

@@ -18,8 +18,7 @@ stub: false
 
 - `load_stage_history(db, *, user_id, course_id)` → `StageHistory`, one query.
   - `problems[database id]` → `ProblemHistory`: `finished`, `started` (begun and
-    never finished at that stage), `practised`, `grades[stage]`,
-    `last_finished_attempt_id`, `attempted`.
+    never finished at that stage), `practised`, `grades[stage]`.
   - `latest_finished[concept id]` → `FinishedAttempt` (defined in
     [recommendation](recommendation.md)); `finished_by_concept[concept id]`.
   - `resumable` → `ResumableSession` or `None`.
