@@ -1,9 +1,10 @@
 ---
 doc: apollo/stages/practice/sources-and-leaks
-description: The code checks that stop Hoot's text giving away an open step's value, and a step's course sources with their filters and citation chips.
+description: The code checks that stop Hoot's text giving away an open step's value, a step's course sources with their filters and citation chips, and the formula-name match.
 owns:
   - apollo/stages/practice/leak_checks.py
   - apollo/stages/practice/citations.py
+  - apollo/stages/practice/formula_names.py
 related:
   - apollo/stages/practice/_index
   - apollo/stages/practice/engine
@@ -19,6 +20,14 @@ stub: false
 No model call.
 
 ## Interface
+
+### Formula names (`formula_names.py`)
+
+- `formula_names(step)`: the formula name and its non-blank aliases.
+- `mentions(text, phrase)`: whole words, any case, any spacing, straight and
+  curly apostrophes alike.
+- `safe_step_names(script)`: the step names, with `Step N` for one that mentions
+  another step's formula. The authoring check holds a name only to its own.
 
 ### Leak checks (`leak_checks.py`)
 

@@ -51,6 +51,8 @@ class StepState(_Model):
     reason_ok: bool = False
     retried: bool = False
     mistake_said: bool = False
+    needs_reason: bool = False  # every check met, the reason still owed
+    own_route: bool = False
     outcome: Outcome | None = None
     reported: dict[str, ReportedValue] = Field(default_factory=dict)  # by check symbol
     met: list[int] = Field(default_factory=list)  # check indexes already satisfied

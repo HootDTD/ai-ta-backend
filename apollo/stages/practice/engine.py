@@ -2,12 +2,13 @@
 
 Pure: no database, no model call, no SymPy. The judge only reports what the
 student said; every number is judged by ``numeric_verdict`` and every
-transition is made here. Stage 1 only; stages 2 and 3 are the plug points
-``_needs_judge_*`` and ``_decide_*``.
+transition is made here. Walkthrough and Guided share one path; Coached is the
+plug points ``_needs_judge_coached`` and ``_decide_coached``.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 from collections.abc import Mapping
@@ -25,9 +26,11 @@ from apollo.stages.numeric_verdict import (
     judge_symbolic,
 )
 from apollo.stages.numparse import find_numbers, prepare
+from apollo.stages.practice.formula_names import formula_names, mentions, safe_step_names
 from apollo.stages.practice.state import (
     MISS_LIMIT,
     TURN_LIMIT,
+    Dropped,
     EarlyValue,
     PracticeState,
     ReportedValue,
@@ -44,11 +47,18 @@ from apollo.stages.script_schema import (
 
 _LOG = logging.getLogger(__name__)
 
+# A drop near the turn limit leaves this many turns at the lower stage.
+_TURNS_AFTER_DROP = 10
+
 Action = Literal["open", "answer", "hint", "more_help", "retry"]
 RefusalCode = Literal["action_not_allowed", "practice_turn_conflict", "turn_limit_reached"]
 JudgeKind = Literal["answer", "question", "give_up", "off_topic", "hint_request"]
-TransitionKind = Literal["open", "feedback", "question", "ask", "decline"]
-AskWhat = Literal["digits", "unit", "which_number", "value", "plain_form"]
+TransitionKind = Literal[
+    "open", "feedback", "question", "ask", "decline", "hint", "hint_offer", "drop_down"
+]
+AskWhat = Literal["digits", "unit", "which_number", "value", "plain_form", "reason", "which_step"]
+HintLevel = Literal["nudge", "formula"]
+Offer = Literal["hint", "more_help"]
 
 # A number code could not read in full. It is asked again and never a miss.
 _HALF_READ: Mapping[str, AskWhat] = {
@@ -108,6 +118,7 @@ class Readings:
     numeric: Mapping[int, NumericVerdict | None]
     symbolic: Mapping[int, SymbolicVerdict]  # unmet symbolic checks of the current step
     early: Mapping[str, NumericVerdict]  # results of later steps, by symbol
+    names_formula: bool = False  # the message writes this step's formula name
 
 
 class _Open(NamedTuple):
@@ -147,6 +158,10 @@ class Transition:
     entered_step: int | None = None
     say_mistake: int | None = None
     completes: bool = False
+    hint_given: HintLevel | None = None
+    hint_step: int | None = None
+    offer: Offer | None = None
+    chose_formula: bool = False  # the judge's word only: it reveals no name
 
 
 def refuse(
@@ -245,20 +260,18 @@ def read_message(state: PracticeState, script: StoredScript, message: str) -> Re
         for index, check in enumerate(step.checks)
         if isinstance(check, StoredSymbolicCheck) and index not in met
     }
-    return Readings(numeric=numeric, symbolic=symbolic, early=early)
+    named = any(mentions(message, name) for name in formula_names(step))
+    return Readings(numeric=numeric, symbolic=symbolic, early=early, names_formula=named)
 
 
 def _unmet_numeric(state: PracticeState, script: StoredScript) -> list[_Open]:
-    """Numeric checks not yet satisfied, this step's first."""
-    current = state.current
-    assert current is not None
-    met = state.steps[current].met
+    """Numeric checks not yet satisfied, of every step not done."""
     return [
         _Open(position, index, check)
         for position, step in enumerate(script.steps)
-        if position >= current and position not in state.done_steps
+        if position not in state.done_steps
         for index, check in enumerate(step.checks)
-        if isinstance(check, StoredNumericCheck) and not (position == current and index in met)
+        if isinstance(check, StoredNumericCheck) and index not in state.steps[position].met
     ]
 
 
@@ -318,7 +331,7 @@ def _with_stated(
         if verdict.is_accepted:
             answered.add(check.symbol)
             used.add(_written(verdict))
-    return Readings(numeric=numeric, symbolic=readings.symbolic, early=readings.early)
+    return dataclasses.replace(readings, numeric=numeric)
 
 
 def _student_values(state: PracticeState) -> dict[str, Decimal]:
@@ -410,7 +423,11 @@ def needs_judge(state: PracticeState, script: StoredScript, stage: int, readings
 
 
 def _needs_judge_guided(state: PracticeState, script: StoredScript, readings: Readings) -> bool:
-    raise NotImplementedError("Guided turns are not built yet")
+    assert state.current is not None
+    # Only the judge can find the reason in the student's words.
+    return not state.steps[state.current].reason_ok or needs_judge(
+        state, script, WALKTHROUGH, readings
+    )
 
 
 def _needs_judge_coached(state: PracticeState, script: StoredScript, readings: Readings) -> bool:
@@ -425,21 +442,23 @@ def decide(
     readings: Readings | None,
     judge: JudgeResult | None,
 ) -> Transition:
-    """The transition for an ``open`` or ``answer`` turn that ``refuse`` allowed.
+    """The transition for a turn that ``refuse`` allowed.
 
     ``retry`` is decided as the action of the turn it re-runs. ``judge`` has
     been through ``verify_quotes``.
     """
-    if stage == GUIDED:
-        result = _decide_guided(state, script, action, readings, judge)
+    if action == "more_help":
+        result = _drop_down(state, script, stage)
     elif stage == COACHED:
         result = _decide_coached(state, script, action, readings, judge)
     elif action == "open":
-        result = _open_walkthrough(state, script)
+        result = _open_in_order(state, script, stage)
     elif action == "answer" and readings is not None:
-        result = _answer_walkthrough(state, script, readings, judge)
+        result = _answer_in_order(state, script, stage, readings, judge)
+    elif action == "hint" and stage == GUIDED:
+        result = _hint_guided(state)
     else:
-        raise ValueError(f"Walkthrough has no transition for {action!r}")
+        raise ValueError(f"stage {stage} has no transition for {action!r}")
     _LOG.info(
         "apollo_practice_decision stage=%s step=%s kind=%s miss=%s closed=%s",
         stage,
@@ -449,16 +468,6 @@ def decide(
         list(result.closed_steps),
     )
     return result
-
-
-def _decide_guided(
-    state: PracticeState,
-    script: StoredScript,
-    action: Action,
-    readings: Readings | None,
-    judge: JudgeResult | None,
-) -> Transition:
-    raise NotImplementedError("Guided turns are not built yet")
 
 
 def _decide_coached(
@@ -471,16 +480,91 @@ def _decide_coached(
     raise NotImplementedError("Coached turns are not built yet")
 
 
-def _open_walkthrough(state: PracticeState, script: StoredScript) -> Transition:
+def _open_in_order(state: PracticeState, script: StoredScript, stage: int) -> Transition:
     steps = list(state.steps)
-    entered, say_mistake, closed = _enter_next(script, steps, {}, list(state.done_steps))
+    entered, say_mistake, closed = _enter_next(script, steps, {}, list(state.done_steps), stage)
+    update: dict[str, object] = {"current": entered, "steps": steps}
+    if stage == GUIDED:  # every name is listed from the start
+        update["step_names"] = safe_step_names(script)
     return Transition(
-        state=state.model_copy(update={"current": entered, "steps": steps}),
-        stage=WALKTHROUGH,
+        state=state.model_copy(update=update),
+        stage=stage,
         kind="open",
         closed_steps=closed,
         entered_step=entered,
         say_mistake=say_mistake,
+    )
+
+
+def next_hint(step: StepState) -> HintLevel | None:
+    """The Guided hint level still to give; a step that only owes a reason has none."""
+    if step.formula_revealed or step.needs_reason:
+        return None
+    return "formula" if step.nudged else "nudge"
+
+
+def _with_hint(step: StepState, level: HintLevel) -> StepState:
+    given = "nudged" if level == "nudge" else "formula_revealed"
+    return step.model_copy(update={given: True, "hints": step.hints + 1})
+
+
+def _hint_guided(state: PracticeState) -> Transition:
+    current = state.current
+    assert current is not None
+    level = next_hint(state.steps[current])
+    steps = list(state.steps)
+    hints_used = state.hints_used
+    if level:
+        steps[current] = _with_hint(steps[current], level)
+        hints_used += 1
+    return Transition(
+        state=state.model_copy(
+            update={"steps": steps, "hints_used": hints_used, "turns": state.turns + 1}
+        ),
+        stage=GUIDED,
+        kind="hint" if level else "hint_offer",
+        hint_given=level,
+        hint_step=current if level else None,
+        offer=None if level else "more_help",
+    )
+
+
+def _drop_down(state: PracticeState, script: StoredScript, stage: int) -> Transition:
+    """ "I need more help": one stage down, from the first step not done."""
+    lower = max(stage - 1, WALKTHROUGH)
+    done = list(state.done_steps)
+    target = next(position for position in range(len(state.steps)) if position not in done)
+    steps = [
+        step
+        if position in done
+        # A slip at the higher stage must not show the line on the next one, and
+        # the recap still counts it.
+        else step.model_copy(update={"misses": 0, "retried": step.retried or step.misses > 0})
+        for position, step in enumerate(state.steps)
+    ]
+    early = dict(state.early)
+    entered, say_mistake, closed = _enter_next(script, steps, early, done, lower)
+    new_state = state.model_copy(
+        update={
+            "current": entered,
+            "done_steps": done,
+            "steps": steps,
+            "early": early,
+            "turns": min(state.turns + 1, TURN_LIMIT - _TURNS_AFTER_DROP),
+            "dropped": [
+                *state.dropped,
+                Dropped.model_validate({"from": stage, "to": lower, "at_step": target}),
+            ],
+        }
+    )
+    return Transition(
+        state=new_state.model_copy(update={"summary": build_summary(new_state)}),
+        stage=lower,
+        kind="drop_down",
+        closed_steps=closed,
+        entered_step=entered,
+        say_mistake=say_mistake,
+        completes=entered is None,
     )
 
 
@@ -564,25 +648,50 @@ def _is_miss(kind: JudgeKind, marks: _Marks, *, progress: bool) -> bool:
     return marks.unmet_idea and not (progress or half_read or unreadable)
 
 
-def _answer_walkthrough(
-    state: PracticeState, script: StoredScript, readings: Readings, judge: JudgeResult | None
+def _answer_in_order(
+    state: PracticeState,
+    script: StoredScript,
+    stage: int,
+    readings: Readings,
+    judge: JudgeResult | None,
 ) -> Transition:
+    """An answer at Walkthrough or Guided, where one step is in play."""
     current = state.current
     assert current is not None
     turns = state.turns + 1
+    guided = stage == GUIDED
     kind: JudgeKind = judge.kind if judge else "answer"
     if judge:
         readings = _with_stated(state, script, readings, judge)
-    if kind == "hint_request":  # there is no hint control at this stage
+    if kind == "hint_request" and not guided:  # there is no hint control at this stage
         kind = "question"
     marks = _mark_step(state, script, readings, judge)
+    checks = script.steps[current].checks
+    own = state.steps[current]
+    met = marks.met | set(own.met)
+    # An explanation the judge accepted for an idea check is the reason too.
+    reason_ok = own.reason_ok or (
+        guided
+        and judge is not None
+        and (judge.gave_reason or any(isinstance(checks[i], StoredIdeaCheck) for i in met))
+    )
+    revealed = own.formula_revealed or (guided and readings.names_formula)
+    chose_formula = guided and judge is not None and judge.named_formula
     progress = bool(marks.met or readings.early)
-    declined = kind in ("question", "off_topic")
-    if declined and not progress:
+    declined = kind in ("question", "off_topic", "hint_request")
+    # A question that holds the reason a finished step owed still closes it.
+    if declined and not progress and not (reason_ok and len(met) == len(checks)):
+        steps = list(state.steps)
+        steps[current] = own.model_copy(
+            update={"reason_ok": reason_ok, "formula_revealed": revealed}
+        )
+        asked_hint = kind == "hint_request"
         return Transition(
-            state=state.model_copy(update={"turns": turns}),
-            stage=WALKTHROUGH,
-            kind="question" if kind == "question" else "decline",
+            state=state.model_copy(update={"turns": turns, "steps": steps}),
+            stage=stage,
+            kind="hint_offer" if asked_hint else "question" if kind == "question" else "decline",
+            offer=("hint" if next_hint(steps[current]) else "more_help") if asked_hint else None,
+            chose_formula=chose_formula,
         )
 
     miss = not declined and _is_miss(kind, marks, progress=progress)
@@ -592,36 +701,51 @@ def _answer_walkthrough(
             if verdict.outcome != "wrong_unit":
                 marks.reported[symbol] = _reported(verdict)
 
-    checks = script.steps[current].checks
-    own = state.steps[current]
-    met = marks.met | set(own.met)
     misses = own.misses + miss
+    all_met = len(met) == len(checks)
     outcome = None
-    if len(met) == len(checks):
+    if all_met and (reason_ok or not guided):
         outcome = "hint" if own.hints else "own"
     elif miss and misses >= MISS_LIMIT:
         outcome = "shown"
+    needs_reason = all_met and outcome is None
+    stepped = own.model_copy(
+        update={
+            "met": sorted(met),
+            "misses": misses,
+            "reported": marks.reported,
+            "reason_ok": reason_ok,
+            "needs_reason": needs_reason,
+            "formula_revealed": revealed,
+            "outcome": outcome,
+            "retried": own.retried
+            if outcome is None
+            else outcome != "shown" and (own.retried or own.misses > 0),
+        }
+    )
+
+    hint = say_now = None
+    hints_used = state.hints_used
+    if guided and miss:
+        if outcome is None and (hint := next_hint(stepped)):
+            stepped = _with_hint(stepped, hint)
+            hints_used += 1
+        if not stepped.mistake_said:
+            say_now = current
+            stepped = stepped.model_copy(update={"mistake_said": True})
 
     early = dict(state.early)
     for symbol, verdict in readings.early.items():
         early[symbol] = EarlyValue(**_reported(verdict).model_dump(), turn_index=turns)
     steps = list(state.steps)
-    steps[current] = own.model_copy(
-        update={
-            "met": sorted(met),
-            "misses": misses,
-            "reported": marks.reported,
-            "outcome": outcome,
-            "retried": outcome in ("own", "hint") and own.misses > 0,
-        }
-    )
+    steps[current] = stepped
     done = list(state.done_steps)
     closed: tuple[int, ...] = ()
     entered = say_mistake = None
     position: int | None = current
     if outcome is not None:
         done.append(current)
-        entered, say_mistake, skipped = _enter_next(script, steps, early, done)
+        entered, say_mistake, skipped = _enter_next(script, steps, early, done, stage)
         closed = (current, *skipped)
         position = entered
 
@@ -632,22 +756,34 @@ def _answer_walkthrough(
             "steps": steps,
             "early": early,
             "turns": turns,
+            "hints_used": hints_used,
         }
     )
+    gave_up = miss and kind == "give_up"
+    asks: tuple[Ask, ...] = ()
+    if needs_reason and not miss:
+        asks = (Ask("reason", len(checks) - 1),)
     # A closed step, a question and a give-up that cost a try have nothing to ask for.
-    silent = outcome is not None or declined or (miss and kind == "give_up")
-    asks = () if silent else tuple(marks.asks)
+    elif not (outcome is not None or declined or gave_up):
+        asks = tuple(marks.asks)
+    offer: Offer | None = None
+    if guided and gave_up and position is not None:
+        offer = "hint" if next_hint(steps[position]) else "more_help"
     return Transition(
         state=new_state.model_copy(update={"summary": build_summary(new_state)}),
-        stage=WALKTHROUGH,
+        stage=stage,
         kind="ask" if asks and not miss else "feedback",
         miss=miss,
         verdicts=tuple(marks.verdicts),
         asks=asks,
         closed_steps=closed,
         entered_step=entered,
-        say_mistake=say_mistake,
+        say_mistake=say_mistake if say_now is None else say_now,
         completes=position is None,
+        hint_given=hint,
+        hint_step=current if hint else None,
+        offer=offer,
+        chose_formula=chose_formula,
     )
 
 
@@ -656,11 +792,13 @@ def _enter_next(
     steps: list[StepState],
     early: dict[str, EarlyValue],
     done: list[int],
+    stage: int,
 ) -> tuple[int | None, int | None, tuple[int, ...]]:
     """(the step now being worked, whose usual mistake to say, steps closed on the way).
 
     Updates ``steps``, ``early`` and ``done``: values given early satisfy their
-    checks as their step is reached, and a step they cover in full is closed.
+    checks as their step is reached, and a step they cover in full is closed,
+    from Guided up only if its reason is already given.
     """
     covered: list[int] = []
     for position, step in enumerate(script.steps):
@@ -674,13 +812,24 @@ def _enter_next(
                 value = early.pop(check.symbol)
                 reported[check.symbol] = ReportedValue(**value.model_dump(exclude={"turn_index"}))
                 met.add(index)
-        update: dict[str, object] = {"met": sorted(met), "reported": reported}
-        if len(met) == len(step.checks):
-            steps[position] = own.model_copy(update={**update, "outcome": "own"})
+        all_met = len(met) == len(step.checks)
+        closes = all_met and (stage == WALKTHROUGH or own.reason_ok)
+        update: dict[str, object] = {
+            "met": sorted(met),
+            "reported": reported,
+            "needs_reason": all_met and not closes,
+        }
+        if closes:
+            update["outcome"] = "hint" if own.hints else "own"
+            update["retried"] = own.retried or own.misses > 0
+            steps[position] = own.model_copy(update=update)
             done.append(position)
             covered.append(position)
             continue
-        say_mistake = None if own.mistake_said else position
-        steps[position] = own.model_copy(update={**update, "mistake_said": True})
+        say_mistake = None
+        if stage == WALKTHROUGH:  # the other stages say it on the first miss
+            say_mistake = None if own.mistake_said else position
+            update["mistake_said"] = True
+        steps[position] = own.model_copy(update=update)
         return position, say_mistake, tuple(covered)
     return None, None, tuple(covered)

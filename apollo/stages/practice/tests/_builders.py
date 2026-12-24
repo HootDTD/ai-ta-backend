@@ -141,26 +141,28 @@ class Turn:
     result: JudgeResult | None = None
 
 
-def answer(state: PracticeState, script: StoredScript, turn: Turn | str) -> Transition:
+def answer(
+    state: PracticeState, script: StoredScript, turn: Turn | str, *, stage: int = WALKTHROUGH
+) -> Transition:
     """One answer turn, run the way the turn path runs it."""
     turn = Turn(turn) if isinstance(turn, str) else turn
     readings = read_message(state, script, turn.message)
     result = None
-    if needs_judge(state, script, WALKTHROUGH, readings):
+    if needs_judge(state, script, stage, readings):
         result = turn.result or judge()
-    return decide(state, script, WALKTHROUGH, "answer", readings, result)
+    return decide(state, script, stage, "answer", readings, result)
 
 
-def opened(script: StoredScript) -> Transition:
+def opened(script: StoredScript, *, stage: int = WALKTHROUGH) -> Transition:
     state = new_state(script, script_sha(script))
-    return decide(state, script, WALKTHROUGH, "open", None, None)
+    return decide(state, script, stage, "open", None, None)
 
 
-def play(script: StoredScript, *turns: Turn | str) -> list[Transition]:
+def play(script: StoredScript, *turns: Turn | str, stage: int = WALKTHROUGH) -> list[Transition]:
     """The open turn and one transition per message, stopping at completion."""
-    played = [opened(script)]
+    played = [opened(script, stage=stage)]
     for turn in turns:
         if played[-1].completes:
             break
-        played.append(answer(played[-1].state, script, turn))
+        played.append(answer(played[-1].state, script, turn, stage=stage))
     return played

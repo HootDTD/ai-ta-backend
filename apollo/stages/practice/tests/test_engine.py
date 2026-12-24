@@ -6,7 +6,7 @@ import logging
 
 import pytest
 
-from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
+from apollo.stages.model import COACHED, WALKTHROUGH
 from apollo.stages.practice.engine import (
     Action,
     Ask,
@@ -375,7 +375,7 @@ def test_refusals_match_the_action_table(
     assert refuse(action, stage=stage, opened=opened, turns=turns, pending=pending) == code
 
 
-@pytest.mark.parametrize("stage", [GUIDED, COACHED])
+@pytest.mark.parametrize("stage", [COACHED])
 def test_stages_two_and_three_are_not_built_yet(stage: int) -> None:
     script = build.fluid_numeric()
     state = build.opened(script).state
