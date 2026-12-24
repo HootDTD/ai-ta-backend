@@ -89,6 +89,7 @@ from apollo.persistence.models import (
 )
 from apollo.persistence.neo4j_client import KG_DEGRADED_ERRORS, Neo4jClient
 from apollo.persistence.progress_repo import apply_xp
+from apollo.persistence.stage_models import StageAttempt
 from apollo.projections.mastery import update_mastery_from_artifact
 from apollo.projections.scorecard import render_scorecard
 from apollo.schemas.problem import Problem
@@ -877,6 +878,17 @@ async def _release_grading_claim(
         _LOG.exception("apollo_done_claim_release_failed session_id=%s", session_id)
 
 
+async def _write_exam_report(
+    db: AsyncSession, *, attempt_id: int | None, report: Mapping[str, Any]
+) -> None:
+    """The parts of an Exam's first grade that a replay cannot rebuild. Does not commit."""
+    await db.execute(
+        update(StageAttempt)
+        .where(StageAttempt.attempt_id == attempt_id, StageAttempt.report.is_(None))
+        .values(report=report)
+    )
+
+
 async def _fence_grade_commit(db: AsyncSession, *, session_id: int) -> bool:
     """Terminal fencing CAS (P3.4 controller delta on M1) — Done's LAST
     Postgres write, executed in the SAME transaction as the grade commit that
@@ -1660,6 +1672,17 @@ async def _grade_claimed_attempt(
     # grade and the XP together, so a failed award leaves no grade behind.
     if stage != EXAM:
         await db.commit()
+    elif topic_score is not None:  # always, for an Exam: see exam_topic_score
+        # In the grade's transaction, so no reload sees the grade without it; in
+        # a savepoint, so a failed write cannot undo the grade.
+        report: dict[str, Any] = {"topics": serialize_topics(topic_score)}
+        if feedback is not None:
+            report["feedback"] = feedback
+        try:
+            async with db.begin_nested():
+                await _write_exam_report(db, attempt_id=int(attempt.id), report=report)
+        except Exception:  # noqa: BLE001 - submit writes it again after the commit
+            _LOG.exception("apollo_exam_report_not_stored attempt_id=%s", attempt.id)
 
     progress = await apply_xp(
         db=db,
