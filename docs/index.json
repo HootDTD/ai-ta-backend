@@ -1,7 +1,7 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-23",
+  "generated_at": "2026-12-24",
   "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
@@ -226,6 +226,8 @@
     "campaign/judges/s3_student_fidelity.py": "campaign/judges-s3-s4",
     "campaign/judges/s4_apollo_coherence.py": "campaign/judges-s3-s4",
     "campaign/judges/s5_misconceptions.py": "campaign/judges-s5",
+    "campaign/reasoning_replay.py": "campaign/reasoning-replay",
+    "campaign/reasoning_replay_report.py": "campaign/reasoning-replay",
     "campaign/scripts/__init__.py": "campaign/scripts-run-s1-s2",
     "campaign/scripts/diff_generated_vs_authored.py": "campaign/scripts-diff-eval",
     "campaign/scripts/eval_authored_calc2.py": "campaign/scripts-diff-eval",
@@ -1528,6 +1530,15 @@
         "campaign/judges/s5_misconceptions.py"
       ]
     },
+    "campaign/reasoning-replay": {
+      "path": "docs/architecture/campaign/reasoning-replay.md",
+      "kind": "leaf",
+      "description": "Live, paid replay of the at-Done grader with the grade-on-reasoning rule off and on, and its pass/fail report.",
+      "owns": [
+        "campaign/reasoning_replay.py",
+        "campaign/reasoning_replay_report.py"
+      ]
+    },
     "campaign/scripts-diff-eval": {
       "path": "docs/architecture/campaign/scripts-diff-eval.md",
       "kind": "leaf",
@@ -2362,6 +2373,7 @@
         "campaign/judges-s1-s2",
         "campaign/judges-s3-s4",
         "campaign/judges-s5",
+        "campaign/reasoning-replay",
         "campaign/scripts-diff-eval",
         "campaign/scripts-run-s1-s2",
         "campaign/transcript-replay",

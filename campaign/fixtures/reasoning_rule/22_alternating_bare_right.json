@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "alternating_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/alternating_series/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Conditionally convergent."
+    }
+  ]
+}

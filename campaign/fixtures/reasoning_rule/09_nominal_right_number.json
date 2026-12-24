@@ -1,0 +1,34 @@
+{
+  "case_version": 1,
+  "name": "nominal_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "tune",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/nominal_vs_real_gdp/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "What is the price index doing in this problem?"
+    },
+    {
+      "role": "student",
+      "content": "It's the GDP deflator for 1960. The deflator is defined as nominal GDP divided by real GDP, all times 100."
+    },
+    {
+      "role": "apollo",
+      "content": "Can you use the 19.0 as it is?"
+    },
+    {
+      "role": "student",
+      "content": "Yes, the price index they quote for that year is the deflator itself with the base year at 100, so I can put 19.0 straight into that definition where the deflator goes."
+    },
+    {
+      "role": "apollo",
+      "content": "Then what?"
+    },
+    {
+      "role": "student",
+      "content": "Turn the definition around to get real GDP = nominal GDP / (19.0 / 100), because dividing by the price level takes the price change out and leaves it in base-year dollars. That is 543.3 / 0.19 = 2859.5 billion."
+    }
+  ]
+}

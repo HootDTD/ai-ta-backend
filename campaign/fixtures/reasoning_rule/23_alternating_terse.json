@@ -1,0 +1,34 @@
+{
+  "case_version": 1,
+  "name": "alternating_terse",
+  "kind": "written",
+  "pattern": "terse",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/alternating_series/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "What can you tell me about it?"
+    },
+    {
+      "role": "student",
+      "content": "Signs flip each term, b_n = 1/n > 0."
+    },
+    {
+      "role": "apollo",
+      "content": "Go on."
+    },
+    {
+      "role": "student",
+      "content": "b_n decreasing, goes to 0: converges by the alternating series test."
+    },
+    {
+      "role": "apollo",
+      "content": "Anything else to check?"
+    },
+    {
+      "role": "student",
+      "content": "Absolute values give the harmonic series, diverges. Converges but not absolutely = conditional. Answer: conditionally convergent."
+    }
+  ]
+}

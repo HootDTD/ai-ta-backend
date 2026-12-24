@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "bernoulli_wrong_method",
+  "kind": "written",
+  "pattern": "wrong_method",
+  "split": "tune",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "So first the velocity. The second section has half the area, so there is half as much room and the water moves at half the speed there, v2 = v1 A2 / A1 = 2 times 0.005 over 0.01 = 1 m/s. I need that v2 to use at section 2. The density of water doesn't change along the pipe, which is what lets me use Bernoulli. Bernoulli says P + 1/2 rho v^2 + rho g h is the same at both sections. The pipe is horizontal, so both heights are equal and the rho g h terms cancel out. That gives P2 = P1 + 1/2 rho (v1^2 - v2^2) = 200000 + 500 times (4 - 1) = 201500 Pa. It goes up because the water slowed down in the narrow part."
+    }
+  ],
+  "wrong_ideas": [
+    "continuity",
+    "plan_apply_continuity"
+  ]
+}
