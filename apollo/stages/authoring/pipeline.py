@@ -28,7 +28,6 @@ from apollo.stages.authoring.checks import (
     check_numbers,
 )
 from apollo.stages.authoring.paid import Charge
-from apollo.stages.authoring.problem_draft import ProblemDraft
 from apollo.stages.authoring.writer import ConceptBrief, write_problem
 from apollo.stages.script_schema import StoredScript
 from apollo.stages.script_store import save_script
@@ -47,8 +46,6 @@ class Authored:
 
     payload: dict[str, Any]
     stored: StoredScript
-    draft: ProblemDraft
-    charges: tuple[Charge, ...]
     checks: dict[str, Any]
 
 
@@ -166,7 +163,7 @@ async def author_problem(
         "residual_not_checkable": residual.not_checkable,
         "repaired": repaired,
     }
-    return Authored(formatted.payload, stored, formatted.draft, tuple(calls.charges), checks)
+    return Authored(formatted.payload, stored, checks)
 
 
 async def insert_problem(db: AsyncSession, job: jobs.ClaimedJob, authored: Authored) -> int | None:

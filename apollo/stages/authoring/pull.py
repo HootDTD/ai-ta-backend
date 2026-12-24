@@ -106,8 +106,9 @@ async def retire_course(db: AsyncSession, *, course_id: int) -> Counts:
         if (await load_stage_context(db, session_id=session_id)).stage != TEACH_APOLLO
     ]
     sessions = await _end_sessions(db, TutoringSession.id.in_(staged))
-    # Before the pull: a job that is inserting holds its row, so this waits for
-    # it and the pull below then sees its problem.
+    # Before the pull. An insert locks its job only when it completes it: one that
+    # has done so is waited for here, so the pull sees its problem, and one that
+    # has not finds its job failed and rolls back.
     failed = await jobs.fail_open_jobs(db, course_id=course_id, error=_RETIRED)
     pulled = await pull_model_written(db, course_id=course_id, reason=_RETIRED)
     return Counts(problems=pulled.problems, sessions=sessions + pulled.sessions, jobs=failed)

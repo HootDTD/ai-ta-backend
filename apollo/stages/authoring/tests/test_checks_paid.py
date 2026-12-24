@@ -20,7 +20,12 @@ from apollo.stages.authoring.checks import (
     check_numbers,
 )
 from apollo.stages.authoring.paid import Charge
-from apollo.stages.authoring.tests.test_checks_free import brief, fixture_draft, formatted
+from apollo.stages.authoring.tests.test_checks_free import (
+    brief,
+    fixture_draft,
+    formatted,
+    prose_target_draft,
+)
 from apollo.stages.script_eval import evaluate_script
 from apollo.stages.script_schema import ProblemFacts, ScriptDraft, StoredScript
 from apollo.stages.tests.source_scan import REPO
@@ -29,8 +34,10 @@ from apollo.stages.tests.test_script_writer import APITimeoutError, _Client, _re
 _NO_LEAK = {"leaked": False, "confidence": 0.9, "quoted_span": None}
 
 
-def _checked(name: str) -> tuple[dict[str, Any], ProblemFacts, StoredScript]:
-    problem = formatted(fixture_draft(name))
+def _checked(
+    name: str, draft: dict[str, Any] | None = None
+) -> tuple[dict[str, Any], ProblemFacts, StoredScript]:
+    problem = formatted(draft or fixture_draft(name))
     stored = check_numbers(problem.draft, problem.facts)
     assert isinstance(stored, StoredScript), stored
     return problem.payload, problem.facts, stored
@@ -170,6 +177,44 @@ def test_a_prose_solve_passes_only_with_the_same_conclusion_by_valid_reasoning(
 
 
 @pytest.mark.parametrize(
+    ("value", "unit", "passes"),
+    [
+        ("0.03169", "m^3/s", True),
+        ("7.924", "m/s", True),
+        (None, None, True),
+        ("5.0", "m^3/s", False),
+    ],
+)
+def test_a_number_asked_for_in_words_is_still_checked(
+    value: str | None, unit: str | None, passes: bool
+) -> None:
+    """A prose target must not take a wrong number past the blind solve, whatever
+    the comparer says. A solve that ends in words is left to the comparer."""
+    _, facts, stored = _checked("numeric", prose_target_draft())
+    assert stored.kind == "conceptual"
+
+    result = _cold(facts, stored, _reply(_solution(value=value, unit=unit)), _reply(_compared()))
+
+    assert (result is None) == passes
+    if result is not None:
+        assert (result.check, result.repairable) == ("cold_solve", False)
+
+
+def test_the_comparer_is_told_what_the_reference_computes() -> None:
+    """The reference steps are prose, so without the values there is nothing to
+    hold a conclusion in words to."""
+    _, facts, stored = _checked("numeric", prose_target_draft())
+    client = _Client(_reply(_solution()), _reply(_compared()))
+
+    check_cold_solve(facts, stored, charges=[], client=client)
+
+    computed = client.payload(1)["computed"]
+    assert [(item["symbol"], item["unit"]) for item in computed] == [("v", "m/s"), ("Q", "m^3/s")]
+    assert computed[1]["value"].startswith("0.03169")
+    assert "computed" in client.sent[1]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
     "error", [APITimeoutError(), ConnectionError("reset"), _StatusError(429), _StatusError(400)]
 )
 def test_outage_propagates_from_the_cold_solve(error: Exception) -> None:
@@ -261,6 +306,40 @@ def test_failed_leak_judge_call_is_still_charged() -> None:
     (charge,) = charges
     assert (charge.purpose, charge.error_kind) == ("leak_judge", "invalid_json")
     assert charge.cost_usd > 0
+
+
+def test_a_stated_final_value_is_a_leak_when_the_target_is_in_words() -> None:
+    payload, _, stored = _checked("numeric", prose_target_draft())
+    told = copy.deepcopy(payload)
+    told["problem_text"] += " Check that you get about 0.0317."
+    client = _Client()
+
+    result = check_leak(told, stored, charges=[], client=client)
+
+    assert result is not None and result.check == "leak"
+    assert client.sent == []
+
+
+def test_the_judge_reads_a_prose_problem_the_guard_would_clear_by_itself() -> None:
+    """An "=" in the last step makes the guard extract a junk answer, not find it
+    in the text, and clear a text that states the verdict."""
+    draft = copy.deepcopy(fixture_draft("conceptual"))
+    draft["problem_text"] = (
+        "The series sum_{n=2}^infinity 1/(sqrt(n) - 1) diverges. Explain why it diverges "
+        "by comparing it with a series you already know."
+    )
+    draft["reference_solution"][-1]["content"]["action"] = (
+        "conclude by direct comparison with p = 1/2"
+    )
+    payload, _, stored = _checked("conceptual", draft)
+    assert check_problem_leak(Problem.model_validate(payload)).method == "deterministic"
+    charges: list[Charge] = []
+    leaked = {"leaked": True, "confidence": 0.9, "quoted_span": "diverges"}
+
+    result = check_leak(payload, stored, charges=charges, client=_Client(_reply(leaked)))
+
+    assert result is not None and (result.check, result.repairable) == ("leak", False)
+    assert [charge.purpose for charge in charges] == ["leak_judge"]
 
 
 def test_final_value_in_the_text_is_a_leak_unless_it_is_a_given() -> None:

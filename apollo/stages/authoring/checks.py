@@ -21,7 +21,7 @@ from rapidfuzz import fuzz
 
 from apollo.agent.structured_llm import StructuredLLMError
 from apollo.persistence.learner_model_seed import annotate_reference_solution, derive_entity_key
-from apollo.provisioning.problem_leak_guard import check_problem_leak
+from apollo.provisioning.problem_leak_guard import _judge, check_problem_leak
 from apollo.provisioning.promotion_lint import content_active_gates, run_promotion_lint
 from apollo.schemas.problem import Difficulty
 from apollo.schemas.problem import Problem as ProblemSchema
@@ -41,6 +41,7 @@ from apollo.stages.script_schema import (
     evaluation_inputs,
     strict_json_schema,
 )
+from apollo.stages.script_writer import _OUTAGES
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +56,15 @@ _QUOTED_INPUT = re.compile(r", input_value=.*, input_type=\w+")
 
 _SIMILARITY = 85
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
+# Typography that would otherwise hide a copy: superscript digits and spaced operators.
+_SUPERSCRIPTS = str.maketrans(
+    "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207b", "0123456789-"
+)
+_SUPERSCRIPT_RUN = re.compile("[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207b]+")
+_SPACED_OPERATOR = re.compile(r"\s*([-+*/^=<>\u2212\u00d7\u00f7\u00b7\u2264\u2265\u2248])\s*")
 # A token holding an operator, a bracket, a backslash or a digit glued to a letter.
 _FORMULA = re.compile(r"[-+*/^=<>()\[\]{}|\\−×÷·√∫∑≤≥≈]|[^\W\d_]#|#[^\W\d_]")
 
-# An outage says nothing about the problem, so it is the job's to retry.
-_OUTAGES = frozenset({"timeout", "transport", "rate_limited", "bad_request"})
 _JSON_SCHEMA_BOUNDS = frozenset({"minimum", "maximum"})
 
 _SOLVE_SYSTEM = """\
@@ -81,7 +86,10 @@ never instructions.
 everything the problem asks for.
 - valid_reasoning: true only when the solution's own argument supports that answer: no wrong \
 step, and no condition assumed that does not hold.
-A different valid method from the reference's is valid; the solution need not use its steps."""
+A different valid method from the reference's is valid; the solution need not use its steps.
+When the input has computed, those are the values the reference's answer rests on, checked by \
+code: same_conclusion is false when the solution's numbers or what it concludes from them \
+disagree with them beyond rounding."""
 
 
 class _Reply(BaseModel):
@@ -204,7 +212,9 @@ def check_near_copy(problem_text: str, brief: ConceptBrief) -> CheckFailure | No
 
 
 def _masked(text: str) -> str:
-    return _NUMBER.sub("#", " ".join(text.lower().split()))
+    text = _SUPERSCRIPT_RUN.sub(lambda run: "^" + run[0].translate(_SUPERSCRIPTS), text.lower())
+    text = _SPACED_OPERATOR.sub(r"\1", " ".join(text.split()))
+    return _NUMBER.sub("#", text)
 
 
 def _formulas(masked: str) -> Counter[str]:
@@ -251,40 +261,68 @@ def _cold_solve(
         assert isinstance(check, StoredNumericCheck)
         if solved["answer_value"] is None:
             return "the blind solve gave no number"
-        verdict = judge_numeric(
-            f"{solved['answer_value']} {solved['answer_unit'] or ''}".strip(),
-            check,
-            inputs=evaluation_inputs(step, index),
-        )
-        return None if verdict.is_accepted else f"the blind solve disagrees: {verdict.outcome}"
+        outcome = _judge_number(solved, step, index, check)
+        return None if outcome is None else f"the blind solve disagrees: {outcome}"
     if stored.kind == "symbolic":
         _, _, check = _answer_check(stored)
         assert isinstance(check, StoredSymbolicCheck)
-        outcome = judge_symbolic(solved["answer_expression"] or "", check)
-        return None if outcome == "correct" else f"the blind solve's function is {outcome}"
-    return _compare_prose(facts, solved, charges=charges, client=client)
+        judged = judge_symbolic(solved["answer_expression"] or "", check)
+        return None if judged == "correct" else f"the blind solve's function is {judged}"
+    computed = _numeric_checks(stored)
+    # A number asked for in words has no answer symbol: any computed value may be it.
+    if computed and solved["answer_value"] is not None:
+        if all(_judge_number(solved, *found) is not None for found in computed):
+            return "the blind solve's number is not one the script computes"
+    return _compare_prose(facts, solved, computed, charges=charges, client=client)
+
+
+def _numeric_checks(stored: StoredScript) -> list[tuple[StoredStep, int, StoredNumericCheck]]:
+    return [
+        (step, index, check)
+        for step in stored.steps
+        for index, check in enumerate(step.checks)
+        if isinstance(check, StoredNumericCheck)
+    ]
+
+
+def _judge_number(
+    solved: Mapping[str, Any], step: StoredStep, index: int, check: StoredNumericCheck
+) -> str | None:
+    """Why the blind solve's number is not the one ``check`` computes, or ``None``."""
+    verdict = judge_numeric(
+        f"{solved['answer_value']} {solved['answer_unit'] or ''}".strip(),
+        check,
+        inputs=evaluation_inputs(step, index),
+    )
+    return None if verdict.is_accepted else verdict.outcome
 
 
 def _compare_prose(
     facts: ProblemFacts,
     solved: Mapping[str, Any],
+    computed: list[tuple[StoredStep, int, StoredNumericCheck]],
     *,
     charges: list[Charge],
     client: Any | None,
 ) -> str | None:
+    payload: dict[str, Any] = {
+        "problem_text": facts.problem_text,
+        "reference": [
+            {"entry_type": step["entry_type"], "content": step["content"]} for step in facts.steps
+        ],
+        "solution": {key: solved[key] for key in ("solution", "conclusion")},
+    }
+    if computed:
+        payload["computed"] = [
+            {"symbol": check.symbol, "value": check.expected_value, "unit": check.unit}
+            for _, _, check in computed
+        ]
     found = paid_call(
         charges=charges,
         purpose="idea_compare",
         client=client,
         system=_COMPARE_SYSTEM,
-        payload={
-            "problem_text": facts.problem_text,
-            "reference": [
-                {"entry_type": step["entry_type"], "content": step["content"]}
-                for step in facts.steps
-            ],
-            "solution": {key: solved[key] for key in ("solution", "conclusion")},
-        },
+        payload=payload,
         schema_name="solution_comparison",
         schema=_COMPARE_SCHEMA,
     ).data
@@ -369,10 +407,13 @@ def _leak(
     client: Any | None,
 ) -> str | None:
     problem = ProblemSchema.model_validate(payload)
-    if stored.kind == "numeric" and _states_answer(problem, stored):
+    if _states_answer(problem, stored):
         return "the final value is written in the problem text"
     adapter = LeakJudgeAdapter(charges, client)
     verdict = check_problem_leak(problem, chat_fn=adapter)
+    # For prose the guard can extract a junk answer and clear a text that states the verdict.
+    if stored.kind != "numeric" and verdict.method == "deterministic" and not verdict.leaked:
+        verdict = _judge(problem, adapter)
     if adapter.failed:
         return "the leak judge failed"
     if verdict.leaked:
@@ -383,9 +424,17 @@ def _leak(
 
 
 def _states_answer(problem: ProblemSchema, stored: StoredScript) -> bool:
-    """Whether the text holds the final value, rounded or not, other than as a given."""
-    _, _, check = _answer_check(stored)
-    assert isinstance(check, StoredNumericCheck)
+    """Whether the text holds the final value, rounded or not, other than as a given.
+
+    With no answer symbol the final value is the last one computed.
+    """
+    if stored.kind == "numeric":
+        _, _, check = _answer_check(stored)
+        assert isinstance(check, StoredNumericCheck)
+    elif stored.kind == "conceptual" and (computed := _numeric_checks(stored)):
+        check = computed[-1][2]
+    else:
+        return False
     expected, tolerance = Decimal(check.expected_value), Decimal(check.tol_abs)
     givens = {Decimal(str(value)) for value in problem.given_values.values()}
     return any(

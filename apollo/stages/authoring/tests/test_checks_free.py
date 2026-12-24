@@ -153,6 +153,18 @@ def test_renumbered_copy_is_caught() -> None:
     assert _failure(result) == ("near_copy", False)
 
 
+@pytest.mark.parametrize(
+    ("written", "retyped"),
+    [("m^2", "m\u00b2"), ("g = 9.81", "g=9.81"), ("m/s^2", "m / s\u00b2")],
+)
+def test_retyping_a_formula_does_not_hide_a_copy(written: str, retyped: str) -> None:
+    existing = _existing(fixture_draft("numeric"))
+    assert written in existing.problem_text
+    copied = existing.problem_text.replace(written, retyped)
+
+    assert _failure(check_near_copy(copied, brief(existing))) == ("near_copy", False)
+
+
 def test_different_series_with_the_same_wording_is_not_a_copy() -> None:
     """Text similarity alone would reject most new calculus problems."""
     wording = (
@@ -207,8 +219,8 @@ def test_numeric_problem_without_a_checked_equation_fails() -> None:
     assert _failure(_numbers(data)) == ("numbers", False)
 
 
-def test_conceptual_problem_with_numbers_still_needs_a_checked_equation() -> None:
-    """Calling a problem conceptual must not skip the equation check."""
+def prose_target_draft() -> dict[str, Any]:
+    """The numeric fixture asked for in words, which makes its script conceptual."""
     data = fixture_draft("numeric")
     data["target_unknown"] = "whether the tank drains quickly"
     data["script"]["answer"] = {"symbol": None, "unit": None}
@@ -217,6 +229,12 @@ def test_conceptual_problem_with_numbers_still_needs_a_checked_equation() -> Non
     ]
     data["reference_solution"][-1]["depends_on"] = ["find_speed", "flow"]
     data["script"]["steps"][1]["covers"] = ["flow", "find_flow"]
+    return data
+
+
+def test_conceptual_problem_with_numbers_still_needs_a_checked_equation() -> None:
+    """Calling a problem conceptual must not skip the equation check."""
+    data = prose_target_draft()
     checked = _numbers(data)
     assert isinstance(checked, StoredScript) and checked.kind == "conceptual"
 

@@ -81,7 +81,6 @@ async def test_a_passing_problem_comes_back_with_its_script_and_its_cost() -> No
     assert authored.checks["kind"] == "numeric"
     assert authored.checks["residual_checked"] > 0
     assert authored.checks["repaired"] is False
-    assert list(authored.charges) == charged
     assert [charge.purpose for charge in charged] == ["problem_writer", "cold_solve"]
     assert client.payload(0)["excerpts"][0]["doc_id"] == 3
 
