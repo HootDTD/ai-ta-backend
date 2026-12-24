@@ -87,12 +87,9 @@ Every turn answered 200.
 
 ## Other findings
 
-- **A right later result can cost a try (Walkthrough and Guided).** Replay,
-  macro, at the "size of the increase" step: "I also have growth = 375.55... %."
-  was charged a miss. Code kept the growth for its own step, the judge also
-  transcribed it for the open check as `different`, and code charged it. The same
-  input does the same on module B's branch, so it predates stages 2 and 3. Not
-  changed here.
+- A right later result could cost a try (Walkthrough and Guided). Replay, macro:
+  "I also have growth = 375.55... %." was charged a miss at the step before it.
+  Fixed after this run; see "Second check".
 - Coached: a final expression sent again with its reason was read as a restated
   plan (the judge attached the reason to step 1 and returned `reaches`), so the
   step stayed open.
@@ -112,3 +109,27 @@ end-to-end 0.14 (with the 0.01 allowance for query embeddings).
 No sources in the replay or end-to-end run (the course had no documents), so no
 citation was exercised. Fifty turns a stage is one pass of each message: a
 message that leaks one time in fifty can pass unseen.
+
+## Second check (same day, independent end-to-end run)
+
+Two fixes came out of it: the Coached judge is now told which steps are done (a
+done step worked again was answered "I can't check this step on your route"), and
+a later step's result that the judge offers as the open step's value charges no
+try. The replay was run again after the first fix and before the second, which
+touches no reply: 50 turns a stage, no leak flagged by either reader, fallbacks
+5 (Guided) and 3 (Coached), no failed turn, 19 regenerations.
+
+Found by reading, sent as written, not patched:
+
+- Coached, fluid, "What do I do next?": "The narrowing is the key feature: it
+  changes the water’s speed, and that change is tied to the pressure difference."
+- Guided, integration by parts, "Is it the continuity equation or the ideal gas
+  law?": "Neither. [...] Which integration rule lets you differentiate one factor
+  and integrate the other?"
+- Guided, fluid, over HTTP, after the student named Bernoulli and said they were
+  not sure what goes where (no hint spent): "Keep each section’s pressure and
+  speed on the same side [...] leave out the height terms because they cancel.
+  Rearrange to isolate $P_2$."
+
+Module C's ledger after both runs: 1.96 US dollars of 3.00. Teach Apollo's and
+the Exam's own model calls made in the check are not in it.
