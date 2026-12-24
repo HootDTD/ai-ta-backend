@@ -9,7 +9,8 @@ related:
   - rag-pipeline/hybrid-search
   - apollo/overseer/wrongness
   - apollo/overseer/jev-node-judge
-last_verified: 2026-12-06
+  - apollo/stages/_index
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -67,6 +68,25 @@ The single authority on these env-flag getters; `retrieval/`, `apollo/`, and
   flag is `jev` or that course is allowlisted. Other courses remain on GPT.
   `get_jev_api_key()` reads `JEV_API_KEY` (empty when unset) for
   [apollo/overseer/jev-node-judge](../apollo/overseer/jev-node-judge.md).
+- Apollo stages ([apollo/stages](../apollo/stages/_index.md)); every switch is
+  off when blank and read per call. No runtime code calls these getters yet.
+  - `apollo_stages_tables_ready()` (`APOLLO_STAGES_TABLES_READY`): the latch
+    "the stage tables exist in this database". Set by a human after applying the
+    migration.
+  - `apollo_stages_course_ids()` / `apollo_stages_enabled_for_course(id)`
+    (`APOLLO_STAGES_COURSE_IDS`): enabled = latch AND listed.
+  - `apollo_stages_authoring_course_ids()` /
+    `apollo_stages_authoring_enabled_for_course(id)`
+    (`APOLLO_STAGES_AUTHORING_COURSE_IDS`): enabled for the course AND listed.
+  - `apollo_stages_generated_practice_only(id)`
+    (`APOLLO_STAGES_GENERATED_PRACTICE_ONLY_COURSE_IDS`): listed only.
+  - `apollo_stages_authoring_daily_usd_cap()` → `Decimal`
+    (`APOLLO_STAGES_AUTHORING_DAILY_USD_CAP`), default `5.00`; a negative,
+    non-finite or unreadable value falls back to it and is logged once.
+  - `apollo_reasoning_grading_for_course(id)`
+    (`APOLLO_REASONING_GRADING_COURSE_IDS`): listed only, no latch.
+  - `APOLLO_STAGES_ENV_NAMES` lists all six; the test conftests delete them from
+    the environment.
 
 ## Data flow
 
@@ -91,7 +111,10 @@ gates a one-time subject log line.
 `SUPABASE_DB_URL`, `NEO4J_URI`/`NEO4J_USERNAME`/`NEO4J_PASSWORD`/`NEO4J_DATABASE`,
 `RERANKERS_ENABLED`, `RERANKER_MODEL`, `INTERACTION1`, `INTERACTION2`, `INTERACTION3`,
 `INTERACTION5`, `INTERACTION_CONCEPTS`, `APOLLO_WRONGNESS_LEVEL`, `APOLLO_NODE_JUDGE`,
-`APOLLO_NODE_JUDGE_JEV_COURSE_IDS`, `JEV_API_KEY`.
+`APOLLO_NODE_JUDGE_JEV_COURSE_IDS`, `JEV_API_KEY`, `APOLLO_STAGES_TABLES_READY`,
+`APOLLO_STAGES_COURSE_IDS`, `APOLLO_STAGES_AUTHORING_COURSE_IDS`,
+`APOLLO_STAGES_GENERATED_PRACTICE_ONLY_COURSE_IDS`,
+`APOLLO_STAGES_AUTHORING_DAILY_USD_CAP`, `APOLLO_REASONING_GRADING_COURSE_IDS`.
 
 **Retired flag names — never reuse:** `APOLLO_MISCONCEPTION_DETECTOR`,
 `APOLLO_MISC_STRUCT_COKEY`, `APOLLO_EMERGENT_MISCONCEPTIONS`,

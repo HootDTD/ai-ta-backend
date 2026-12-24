@@ -21,6 +21,8 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 
+from config.settings import APOLLO_STAGES_ENV_NAMES
+
 # Re-export the real-PG harness fixtures so apollo/**/tests can request them.
 from tests.conftest import _pg_url, db_session  # noqa: F401
 
@@ -47,12 +49,14 @@ except Exception:  # noqa: BLE001 - dotenv is optional in CI envs
 # The .env load above leaks developer INTERACTION* settings into tests, which
 # gate feature behavior tests assume is opt-in. Reset them per test: any test
 # exercising an interaction feature sets its own flags via monkeypatch.
+# The stage switches are reset for the same reason.
 _INTERACTION_ENV_VARS = (
     "INTERACTION1",
     "INTERACTION2",
     "INTERACTION3",
     "INTERACTION4",
     "INTERACTION_CONCEPTS",
+    *APOLLO_STAGES_ENV_NAMES,
 )
 
 

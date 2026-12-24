@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from config.settings import APOLLO_STAGES_ENV_NAMES  # noqa: E402  (needs ROOT on sys.path)
 
 openai_stub = types.ModuleType("openai")
 
@@ -78,6 +79,13 @@ def _test_env(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
     monkeypatch.setenv("SUPABASE_API_KEY", "test-key")
     monkeypatch.setenv("SUPABASE_DB_URL", "sqlite+aiosqlite:///:memory:")
+
+
+@pytest.fixture(autouse=True)
+def _scrub_apollo_stages_env(monkeypatch):
+    """A developer's ``.env`` must not switch Apollo stages on inside a test."""
+    for name in APOLLO_STAGES_ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
 
 
 
