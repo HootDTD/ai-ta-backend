@@ -215,9 +215,11 @@
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/engine.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/finish.py": "apollo/stages/practice/turn-store",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/turn_store.py": "apollo/stages/practice/turn-store",
     "apollo/stages/practice/view.py": "apollo/stages/practice/engine",
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
@@ -1568,10 +1570,19 @@
     "apollo/stages/practice/routes": {
       "path": "docs/architecture/apollo/stages/practice/routes.md",
       "kind": "leaf",
-      "description": "The practice stages (1 Walkthrough, 2 Guided, 3 Coached), its router and what it adds to the session snapshot, stubs today.",
+      "description": "The practice stages (1 Walkthrough, 2 Guided, 3 Coached), its router (still empty) and what it adds to the session snapshot.",
       "owns": [
         "apollo/stages/practice/routes.py",
         "apollo/stages/practice/snapshot.py"
+      ]
+    },
+    "apollo/stages/practice/turn-store": {
+      "path": "docs/architecture/apollo/stages/practice/turn-store.md",
+      "kind": "leaf",
+      "description": "The database transactions of one practice turn (claim, finish, release) and what completing a problem writes - recap, XP and session phase.",
+      "owns": [
+        "apollo/stages/practice/turn_store.py",
+        "apollo/stages/practice/finish.py"
       ]
     },
     "apollo/stages/recommendation": {
@@ -2632,7 +2643,8 @@
       "path": "docs/architecture/apollo/stages/practice/_index.md",
       "children": [
         "apollo/stages/practice/engine",
-        "apollo/stages/practice/routes"
+        "apollo/stages/practice/routes",
+        "apollo/stages/practice/turn-store"
       ]
     },
     "campaign/_index": {

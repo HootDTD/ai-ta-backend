@@ -22,5 +22,6 @@ served; `implemented_stages()` reads it at call time.
 
 | Doc | One-liner | Owns |
 |---|---|---|
-| [routes](routes.md) | Router, snapshot additions (stubs) | `routes.py`, `snapshot.py` |
+| [routes](routes.md) | Router (empty), session-snapshot additions | `routes.py`, `snapshot.py` |
 | [engine](engine.md) | Stored state, what a turn decides, the practice view | `state.py`, `engine.py`, `view.py` |
+| [turn-store](turn-store.md) | A turn's transactions; completion, recap and XP | `turn_store.py`, `finish.py` |

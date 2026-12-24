@@ -10,7 +10,8 @@ related:
   - apollo/overseer/xp
   - apollo/conversation/handlers/done
   - apollo/conversation/handlers/progress
-last_verified: 2026-08-11
+  - apollo/stages/practice/turn-store
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -23,11 +24,11 @@ The per-course XP + leveling repository over `app.student_progress`.
 - **`load_progress(*, db, user_id, course_id) → StudentProgress`** — materializes
   the per-course row with `INSERT … ON CONFLICT (user_id, course_id) DO NOTHING`
   (never check-then-insert), commits, and re-reads it with `populate_existing`.
-- **`apply_xp(*, db, user_id, course_id, xp_delta) → dict`** — ATOMIC:
+- **`apply_xp(*, db, user_id, course_id, xp_delta, commit=True) → dict`** — ATOMIC:
   `UPDATE … SET xp_total = xp_total + :delta … RETURNING xp_total`. Every
   returned field is derived from that returned total, the level is written back
   under a `level < :level_after` ratchet, `last_level_up_at` is stamped on a
-  level change, then it commits and returns
+  level change, then it commits (unless `commit=False`) and returns
   `{xp_before, xp_after, level_before, level_after, level_up}` — the payload the
   Done response's `xp_earned` / `level_before` / `level_after` / `level_up` use.
 
@@ -40,8 +41,12 @@ The per-course XP + leveling repository over `app.student_progress`.
 
 ## Invariants & gotchas
 
-- **Both functions COMMIT internally** — callers must NOT wrap them in a nested
-  transaction. `handle_done` commits the attempt + session phase separately.
+- **`load_progress` COMMITS; `apply_xp` commits by default.** Callers of the
+  committing forms must NOT wrap them in a nested transaction. `handle_done`
+  commits the attempt + session phase separately, and the Exam's single commit
+  relies on the default. `commit=False` is for practice completion
+  (`apollo/stages/practice/turn-store`), where the award lands in the same
+  commit as the completion marker; it neither commits nor flushes anything.
 - `xp_delta` must be **non-negative** (raises `ValueError` otherwise).
 - XP/level are keyed per `(user_id, course_id)` (Invariant A1); the composite PK
   is on `StudentProgress`.
