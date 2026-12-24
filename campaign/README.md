@@ -9,14 +9,16 @@ Persona casts, subject fixtures, ingestion checks, and the S1–S5 judge helpers
 remain available under `campaign/cast/`, `campaign/infra/`, and
 `campaign/judges/`.
 
-## Two replay harnesses, one grading core
+## Three replay harnesses
 
 | | Replays | Fixtures |
 |---|---|---|
 | `campaign/transcript_replay.py` | the **at-Done** transcript grader | `campaign/fixtures/transcript_grader/` |
 | `campaign/turn_replay.py` | the **per-turn** questioning producer, then grades through the same core | `campaign/fixtures/turn_replay/` |
 
-Both patch the adjudicator seam with the fixture's recorded output and contact
+`campaign/reasoning_replay.py` is the third, and it is **live**: it calls the
+real grader and costs money (below). The two in the table share one grading
+core, patch the adjudicator seam with the fixture's recorded output and contact
 no network or database. An empty fixture directory raises `SystemExit` naming
 the directory — it is a harness defect, not a failing gate.
 
@@ -57,5 +59,19 @@ measures *gating*, never grade movement. Do not read a fixture's
 reconstructed at curation time and the live path snaps credit onto
 `CREDIT_ANCHORS`.
 
-See `docs/architecture/campaign/turn-replay.md` and
-`docs/architecture/campaign/transcript-replay.md`.
+### Reasoning-rule replay (live)
+
+Runs the real grader over each case with the grade-on-reasoning rule off and on.
+Source `OPENAI_API_KEY` into the shell first.
+
+```
+python -m campaign.reasoning_replay run --cases DIR_OR_JSONL --out /outside/the/repo.jsonl \
+    --max-usd 2 --usd-per-mtok-in IN --usd-per-mtok-out OUT
+```
+
+Take both prices from the provider's pricing page. Rows hold no transcript text,
+but rows from stored cases are still student data.
+
+See `docs/architecture/campaign/turn-replay.md`,
+`docs/architecture/campaign/transcript-replay.md` and
+`docs/architecture/campaign/reasoning-replay.md`.
