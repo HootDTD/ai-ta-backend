@@ -5,7 +5,7 @@ owns: []
 related:
   - ai-ta-backend/_overview
   - shared/security
-last_verified: 2026-07-23
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -27,7 +27,7 @@ Defined in `ai-ta-backend/pytest.ini`, `ai-ta-backend/tests/conftest.py`, and `a
 
 - `asyncio_mode = auto` — every `async def test_*` runs as a coroutine test, no decorator needed.
 - `--strict-markers` — unregistered markers are errors. Registered markers: `unit` (pure logic, no DB/network), `integration` (real DB / external wiring, LLM mocked), `e2e` (full critical-path flow), `slow` (>1s), `llm` (exercises an LLM/embedding path, mocked or replayed).
-- **Supabase mock**: an autouse `_mock_supabase` fixture routes `vendors.supabase_client` through the shared in-memory PostgREST-style mock in `ai-ta-backend/tests/support/supabase_mock.py`, and stubs the `openai` module with deterministic fakes. All new features must include unit tests using these fixtures (`ai-ta-backend/CLAUDE.md` coding standard).
+- **Shared harness**: `ai-ta-backend/tests/conftest.py` replaces the `openai` module with a deterministic stub and sets test environment variables through the autouse `_test_env` fixture. All new features must include unit tests using this harness, with the Testcontainers fixtures below for DB paths (`ai-ta-backend/CLAUDE.md` coding standard).
 - **Real pgvector**: SQLite cannot evaluate `<=>`/`<->` or HNSW, so retrieval/DB tests use a session-scoped `pgvector/pgvector:pg16` Testcontainer (`_pg_url`) and a function-scoped `db_session` fixture that rolls back a savepoint-joined transaction after each test. Skips cleanly if Docker is down.
 - **Neo4j**: Apollo KG integration tests use a session-scoped `neo4j:5.25` container with a function-scoped `neo4j_client` fixture that wipes the graph before and after each test.
 - LLM calls are never live in CI: `CI=true` forces VCR `record_mode=none`; fake embeddings are deterministic.
@@ -77,7 +77,7 @@ These are conventions in the strongest sense — violating them breaks the produ
 
 1. **Structured JSON from the LLM layer, never raw text.** Every LLM call returns a parsed, schema-shaped response (e.g. `ParsedTask`, relevance verdicts, Apollo parser nodes/edges).
 2. **Citation markers are non-negotiable.** Never remove or bypass citation marker generation (`[S1]`-style markers assigned in context packing, rendered as `[Label, p. N]` chips in the UIs). Every factual claim in an answer must carry one.
-3. **The semantic filter is never bypassed.** Scope enforcement (relevance check rejecting out-of-scope questions) is a core product requirement, not an optimization.
+3. **Scope enforcement is never bypassed.** It is a core product requirement, not an optimization. Live `/ask` enforces it through the tutor prompt's scope rule and the `not_relevant` short-circuit; Apollo's Ask Hoot aside uses the relevance guard.
 4. **Do not change hybrid search fusion logic** without running the full retrieval test suite first.
 5. **Each retrieval pipeline stage stays independent and independently testable**, with comprehensive debug logging.
-6. **No new vector stores** (pgvector + FAISS only) and **no new packages** without explicit confirmation.
+6. **No new vector stores** (pgvector only) and **no new packages** without explicit confirmation.
