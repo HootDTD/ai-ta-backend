@@ -516,6 +516,7 @@ async def _converse(
     """Each of ``messages`` against one script, opening again when it finishes."""
     script = SCRIPTS[name]()
     state: PracticeState | None = None
+    action: engine.Action
     history: list[dict[str, str]] = []
     typed: list[str] = []
     queue = list(messages)
