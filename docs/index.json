@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend-stages-B",
+  "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -214,8 +214,10 @@
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
+    "apollo/stages/practice/citations.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/engine.py": "apollo/stages/practice/engine",
     "apollo/stages/practice/finish.py": "apollo/stages/practice/turn-store",
+    "apollo/stages/practice/leak_checks.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
@@ -1576,6 +1578,15 @@
         "apollo/stages/practice/snapshot.py"
       ]
     },
+    "apollo/stages/practice/sources-and-leaks": {
+      "path": "docs/architecture/apollo/stages/practice/sources-and-leaks.md",
+      "kind": "leaf",
+      "description": "The code checks that stop Hoot's text giving away an open step's value, and a step's course sources with their filters and citation chips.",
+      "owns": [
+        "apollo/stages/practice/leak_checks.py",
+        "apollo/stages/practice/citations.py"
+      ]
+    },
     "apollo/stages/practice/turn-store": {
       "path": "docs/architecture/apollo/stages/practice/turn-store.md",
       "kind": "leaf",
@@ -2644,6 +2655,7 @@
       "children": [
         "apollo/stages/practice/engine",
         "apollo/stages/practice/routes",
+        "apollo/stages/practice/sources-and-leaks",
         "apollo/stages/practice/turn-store"
       ]
     },

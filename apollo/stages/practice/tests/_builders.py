@@ -37,6 +37,14 @@ def _load(name: str) -> tuple[dict[str, Any], ProblemFacts]:
     return document["draft"], ProblemFacts.from_payload(payload)
 
 
+def fluid_facts() -> ProblemFacts:
+    return _load("fluid_bernoulli_01")[1]
+
+
+def ibp_facts() -> ProblemFacts:
+    return _load("calc_ibp_01")[1]
+
+
 def _stored(draft: dict[str, Any], facts: ProblemFacts) -> StoredScript:
     evaluation = evaluate_script(ScriptDraft.model_validate(draft), facts, material_doc_ids=())
     assert evaluation.stored is not None, evaluation.failures
