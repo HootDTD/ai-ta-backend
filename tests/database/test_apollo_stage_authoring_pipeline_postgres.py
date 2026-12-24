@@ -33,8 +33,6 @@ from database.models import Course
 
 pytestmark = pytest.mark.integration
 
-_GRADED = ("positive_terms", "lower_bound", "choose_series", "conclude")
-
 
 @dataclass
 class _World:
@@ -141,7 +139,7 @@ def _replies(check: str) -> Sequence[Any]:
     return (
         _reply(fixture_draft("conceptual")),
         _cold(),
-        _reply({"ideas": [{"id": idea, "present": True} for idea in _GRADED]}),
+        _reply({"same_conclusion": True, "valid_reasoning": True}),
         _reply({"leaked": True, "confidence": 0.9, "quoted_span": "diverges"}),
     )
 

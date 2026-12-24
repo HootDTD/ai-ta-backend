@@ -58,15 +58,8 @@ def _solution(
     }
 
 
-def _ideas(**present: bool) -> dict[str, Any]:
-    return {"ideas": [{"id": key, "present": value} for key, value in present.items()]}
-
-
-_GRADED = ("positive_terms", "lower_bound", "choose_series", "conclude")
-
-
-def _all_present() -> dict[str, Any]:
-    return _ideas(**dict.fromkeys(_GRADED, True))
+def _compared(*, same: bool = True, valid: bool = True) -> dict[str, Any]:
+    return {"same_conclusion": same, "valid_reasoning": valid}
 
 
 def _cold(facts: ProblemFacts, stored: StoredScript, *replies: Any) -> CheckFailure | None:
@@ -77,7 +70,7 @@ def test_both_fixture_problems_pass_every_check() -> None:
     """The guard settles the numeric one by itself; only the prose one needs the judge."""
     replies = {
         "numeric": (_reply(_solution(value="0.03169", unit="m^3/s")),),
-        "conceptual": (_reply(_solution()), _reply(_all_present()), _reply(_NO_LEAK)),
+        "conceptual": (_reply(_solution()), _reply(_compared()), _reply(_NO_LEAK)),
     }
     purposes = {
         "numeric": ["cold_solve"],
@@ -146,43 +139,34 @@ def test_unreadable_cold_function_fails(expression: str | None, passes: bool) ->
     assert (result is None) == passes
 
 
-def test_idea_comparison_is_told_the_graded_ideas_and_the_cold_solution() -> None:
+def test_comparison_is_told_the_problem_the_reference_and_the_cold_solution() -> None:
+    """A different valid method is not a failure, and the comparer is told so."""
     _, facts, stored = _checked("conceptual")
-    client = _Client(_reply(_solution()), _reply(_all_present()))
+    client = _Client(_reply(_solution()), _reply(_compared()))
 
     check_cold_solve(facts, stored, charges=[], client=client)
 
     sent = client.payload(1)
-    assert sorted(idea["id"] for idea in sent["ideas"]) == sorted(_GRADED)
+    assert sent["problem_text"] == facts.problem_text
+    assert [step["content"] for step in sent["reference"]] == [s["content"] for s in facts.steps]
     assert sent["solution"] == {"solution": "Worked steps.", "conclusion": "It diverges."}
-    assert "contradicts" in client.sent[1]["messages"][0]["content"]
+    assert "different valid method" in client.sent[1]["messages"][0]["content"]
 
 
 @pytest.mark.parametrize(
-    "reply",
-    [
-        _ideas(**dict.fromkeys(_GRADED[:-1], True)),
-        _ideas(**dict.fromkeys((*_GRADED, "p_series"), True)),
-        _ideas(**{**dict.fromkeys(_GRADED, True), "conclude": False}),
-        {"ideas": [*_all_present()["ideas"], {"id": "conclude", "present": True}]},
-    ],
-    ids=["missing", "extra", "absent", "repeated"],
+    ("same", "valid", "passes"),
+    [(True, True, True), (False, True, False), (True, False, False), (False, False, False)],
 )
-def test_missing_or_extra_idea_fails(reply: dict[str, Any]) -> None:
+def test_a_prose_solve_passes_only_with_the_same_conclusion_by_valid_reasoning(
+    same: bool, valid: bool, passes: bool
+) -> None:
     _, facts, stored = _checked("conceptual")
 
-    result = _cold(facts, stored, _reply(_solution()), _reply(reply))
+    result = _cold(facts, stored, _reply(_solution()), _reply(_compared(same=same, valid=valid)))
 
-    assert result is not None and result.check == "cold_solve"
-
-
-def test_a_conceptual_problem_with_no_graded_idea_cannot_pass() -> None:
-    _, facts, stored = _checked("conceptual")
-    ungraded = ProblemFacts(facts.problem_text, {}, facts.target_unknown, steps=())
-
-    result = _cold(ungraded, stored, _reply(_solution()))
-
-    assert result is not None and result.check == "cold_solve"
+    assert (result is None) == passes
+    if result is not None:
+        assert (result.check, result.repairable) == ("cold_solve", False)
 
 
 @pytest.mark.parametrize(

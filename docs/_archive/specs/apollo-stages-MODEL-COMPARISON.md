@@ -39,13 +39,36 @@ until then.
 
 - Three of the four are problems with no equations, thrown away because the
   blind solver took another valid route (a direct comparison where the script
-  used the limit comparison test, or a different bound). The problems look
-  solvable. The check asks for every reference idea, so it is strict on proofs
-  with more than one route. It was not loosened.
+  used the limit comparison test, or a different bound). They came from a rule
+  that asked for every reference idea. That rule has since been replaced: the
+  check now asks whether the blind solve reaches the same conclusion by valid
+  reasoning.
 - The `numbers` failure is an arithmetic slip in the 11th digit. The model
   claimed 16 digits (0.0947924047583556; the value is 0.0947924047590312), and
   the rounding rule holds a claimed value to the digits written. With it counted
   as a pass, `gpt-6.3-astra` would have 8 of 10, so the choice stands.
+
+## Discards from the replaced rule
+
+| Writer | Discards | From the replaced rule |
+|---|---|---|
+| gpt-6.2-sol high | 1 | 1 (comparison_tests hard) |
+| gpt-6.3-astra medium | 3 | 2 (comparison_tests standard and hard) |
+
+They do not decide the choice of model:
+
+| Reading | gpt-6.2-sol high | gpt-6.3-astra medium |
+|---|---|---|
+| As run | 9/10 | 7/10 |
+| Without the two briefs that had such a discard | 8/8 | 7/8 |
+| With those three counted as passes | 10/10 | 9/10 |
+
+What separates the writers is then one brief (the arithmetic slip above), too
+small to rank them on quality. `gpt-6.2-sol` stays because it costs about a
+third as much per problem and is no worse on any reading.
+
+No brief was run again, and the new comparison call has not been sent to the
+real API yet.
 
 ## Spend
 
@@ -62,7 +85,7 @@ until then.
 |---|---|---|---|
 | `problem_writer` | 27,000 | 310 | 9,023 tokens, 101 s |
 | `cold_solve` | 1,800 | 30 | 578 tokens, 7 s |
-| `idea_compare` | 1,000 | 30 | 111 tokens, 3 s |
+| `idea_compare` | 1,000 | 30 | 111 tokens, 3 s (the replaced rule's reply) |
 | `leak_judge` | 1,000 | 30 | 26 tokens, 1.5 s |
 
 The step scripts of hand-written problems do not need rewriting: the winner is

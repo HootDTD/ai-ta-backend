@@ -47,8 +47,10 @@ Run in this order, free before paid. All are synchronous, with no database. A
   up to 99. A test holds the one packaged pair the rule flags.
 - **Cold solve.** The solver is sent `{problem_text}` only. Numeric: the number
   must be accepted by `judge_numeric`; symbolic: `judge_symbolic` must say
-  `correct` (unreadable fails); conceptual: one `idea_compare` call must return
-  exactly the graded reference ideas, all present. Outage kinds (`timeout`,
+  `correct` (unreadable fails); conceptual: one `idea_compare` call, sent the
+  text, the reference steps and the blind solution, must answer yes to both
+  "same conclusion" and "valid reasoning". A different valid method passes: the
+  earlier rule (every reference idea present) threw good proofs away. Outage kinds (`timeout`,
   `transport`, `rate_limited`, `bad_request`) raise; an unusable reply fails.
 - **Leak.** A numeric script first fails when its final value, rounded or not,
   is in the text and is not a given. Then `check_problem_leak`, which calls a

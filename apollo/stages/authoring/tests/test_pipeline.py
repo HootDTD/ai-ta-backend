@@ -210,12 +210,10 @@ async def test_a_refusal_to_go_on_stops_the_calls_and_every_made_call_is_reporte
         if charge.purpose == "cold_solve":
             raise Stop
 
-    ideas = ("positive_terms", "p_series", "general_term", "lower_bound", "choose_series")
-    graded = [i for i in (*ideas, "conclude") if i not in ("p_series", "general_term")]
     client = _Client(
         _reply(fixture_draft("conceptual")),
         _solved(),
-        _reply({"ideas": [{"id": i, "present": True} for i in graded]}),
+        _reply({"same_conclusion": True, "valid_reasoning": True}),
     )
 
     with pytest.raises(Stop):
