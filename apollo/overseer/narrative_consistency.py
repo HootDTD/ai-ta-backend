@@ -45,6 +45,9 @@ not a teaching gap:
   ``topic_narrative``. The only coupling here is the shared reveal budget —
   see :data:`MAX_REFERENCE_NAME_QUOTES`.
 
+``exam=True`` serves the same gate with sentences that name no Apollo and no
+teaching, for a student who wrote an Exam answer alone (:data:`_EXAM_WORDING`).
+
 Pure, total, and idempotent — string/structural only, no second LLM call, no
 IO. Runs AFTER ``sanitize_narrative`` so it sees exactly the served text.
 """
@@ -54,6 +57,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from apollo.overseer.topic_narrative import (
@@ -132,6 +136,52 @@ _NEXT_STEP_NO_QUOTE = "Teach the idea Apollo did not get back in your own words,
 _UNSCORED_NOTE = "Apollo did not ask about this one, so it did not count toward your grade."
 _NAME_QUOTE_CHARS = 90
 
+
+@dataclass(frozen=True)
+class _Wording:
+    """Every sentence the gate writes itself.
+
+    Each gap sentence must read as naming a gap to :func:`_names_a_gap`, or a
+    second run of the gate would append it again.
+    """
+
+    fallback_headline: str
+    fallback_next_step_credited: str
+    zero_gap: str
+    zero_gap_no_name: str
+    next_step: str
+    next_step_no_quote: str
+    unscored_note: str
+
+
+_TEACHING_WORDING = _Wording(
+    fallback_headline=FALLBACK_HEADLINE,
+    fallback_next_step_credited=FALLBACK_NEXT_STEP_CREDITED,
+    zero_gap=_ZERO_GAP,
+    zero_gap_no_name=_ZERO_GAP_NO_NAME,
+    next_step=_NEXT_STEP,
+    next_step_no_quote=_NEXT_STEP_NO_QUOTE,
+    unscored_note=_UNSCORED_NOTE,
+)
+_EXAM_WORDING = replace(
+    _TEACHING_WORDING,
+    fallback_headline="Here is what your explanation did not cover yet.",
+    fallback_next_step_credited=(
+        "Write this one again from memory and see how much you can add without your notes."
+    ),
+    zero_gap=(
+        'Your explanation never covered this: "{name}" — walk through it explicitly next time.'
+    ),
+    zero_gap_no_name=(
+        "Your explanation never covered this idea — walk through it explicitly next time."
+    ),
+    next_step='Work this into your explanation in your own words: "{name}".',
+    next_step_no_quote=(
+        "Write out the idea your explanation did not cover, in your own words, start to finish."
+    ),
+    unscored_note="This one did not count toward your grade.",
+)
+
 # A credit claim is second person + an accomplishment verb ("you clearly
 # contrasted…", "you've shown…"), allowing two filler words in between.
 _CREDIT_VERBS = (
@@ -205,6 +255,7 @@ def enforce_narrative_consistency(
     feedback: dict[str, Any],
     *,
     topics: Sequence[TopicCredit],
+    exam: bool = False,
 ) -> dict[str, Any]:
     """Return a NEW feedback payload whose prose matches the per-node verdicts.
 
@@ -214,6 +265,7 @@ def enforce_narrative_consistency(
     a fully credited attempt is returned equal to its input. The input is never
     mutated.
     """
+    wording = _EXAM_WORDING if exam else _TEACHING_WORDING
     uncredited = {t.canonical_key: t for t in topics if _is_uncredited(t)}
     if not uncredited:
         # An EMPTY prose field still has to be repaired here (review wave). The
@@ -221,7 +273,7 @@ def enforce_narrative_consistency(
         # early return used to hand "" straight back — on precisely the attempts
         # (everything credited) where the model most wants to headline the score,
         # and where the grade scrub therefore most often empties the field.
-        return _fill_empty_prose(feedback)
+        return _fill_empty_prose(feedback, wording)
     credited = [t for t in topics if t.canonical_key not in uncredited]
     # P3.2 L3: whatever the prompt builder already spent on named misconceptions
     # comes off this gate's quota. Recomputed rather than passed in — it is a
@@ -237,7 +289,7 @@ def enforce_narrative_consistency(
     if isinstance(items, list):
         repaired_items = []
         for item in items:
-            repaired, quoted_key = _repair_item(item, uncredited, quotable)
+            repaired, quoted_key = _repair_item(item, uncredited, quotable, wording)
             repaired_items.append(repaired)
             if quoted_key is not None:
                 quoted_gap_keys.add(quoted_key)
@@ -247,9 +299,9 @@ def enforce_narrative_consistency(
     scored = {k: t for k, t in uncredited.items() if t.weight > 0.0}
     subject = min((scored or uncredited).values(), key=lambda t: (t.credit, t.canonical_key))
     next_step_fallback = (
-        _NEXT_STEP.format(name=_quotable_name(subject))
+        wording.next_step.format(name=_quotable_name(subject))
         if subject.canonical_key in quotable and subject.canonical_key not in quoted_gap_keys
-        else _NEXT_STEP_NO_QUOTE
+        else wording.next_step_no_quote
     )
     return {
         **feedback,
@@ -257,7 +309,7 @@ def enforce_narrative_consistency(
             feedback.get("headline"),
             uncredited=uncredited.values(),
             credited=credited,
-            fallback=FALLBACK_HEADLINE,
+            fallback=wording.fallback_headline,
         ),
         "topic_feedback": repaired_items,
         "next_step": _repair_prose(
@@ -269,7 +321,7 @@ def enforce_narrative_consistency(
     }
 
 
-def _fill_empty_prose(feedback: dict[str, Any]) -> dict[str, Any]:
+def _fill_empty_prose(feedback: dict[str, Any], wording: _Wording) -> dict[str, Any]:
     """Replace a blank headline / next step with the all-credited fallbacks.
 
     Pure and total: a non-blank field, a non-string field, and a payload with
@@ -279,7 +331,7 @@ def _fill_empty_prose(feedback: dict[str, Any]) -> dict[str, Any]:
     filled = dict(feedback)
     for key, fallback in (
         ("headline", FALLBACK_HEADLINE_CREDITED),
-        ("next_step", FALLBACK_NEXT_STEP_CREDITED),
+        ("next_step", wording.fallback_next_step_credited),
     ):
         value = filled.get(key)
         if isinstance(value, str) and not value.strip():
@@ -347,7 +399,10 @@ def _quotable_keys(
 
 
 def _repair_item(
-    item: Any, uncredited: dict[str, TopicCredit], quotable: frozenset[str]
+    item: Any,
+    uncredited: dict[str, TopicCredit],
+    quotable: frozenset[str],
+    wording: _Wording,
 ) -> tuple[Any, str | None]:
     """Rewrite one topic note; report whether its reference wording got quoted."""
     if not isinstance(item, dict):
@@ -357,11 +412,15 @@ def _repair_item(
     note = item.get("note")
     if topic is None or not isinstance(note, str):
         return dict(item), None
-    repaired, quoted = _repair_note(note, topic, may_quote=topic.canonical_key in quotable)
+    repaired, quoted = _repair_note(
+        note, topic, may_quote=topic.canonical_key in quotable, wording=wording
+    )
     return {**item, "note": repaired}, (topic.canonical_key if quoted else None)
 
 
-def _repair_note(note: str, topic: TopicCredit, *, may_quote: bool) -> tuple[str, bool]:
+def _repair_note(
+    note: str, topic: TopicCredit, *, may_quote: bool, wording: _Wording
+) -> tuple[str, bool]:
     """Strip pure praise, then guarantee the gap is named when it was graded.
 
     ``may_quote`` is this topic's share of the per-attempt reference-wording
@@ -389,11 +448,11 @@ def _repair_note(note: str, topic: TopicCredit, *, may_quote: bool) -> tuple[str
     if needs_gap:
         zeroed = topic.credit <= 0.0
         if may_quote:
-            template = _ZERO_GAP if zeroed else _PARTIAL_GAP
+            template = wording.zero_gap if zeroed else _PARTIAL_GAP
             kept.append(template.format(name=_quotable_name(topic)))
             quoted = True
         else:
-            kept.append(_ZERO_GAP_NO_NAME if zeroed else _PARTIAL_GAP_NO_NAME)
+            kept.append(wording.zero_gap_no_name if zeroed else _PARTIAL_GAP_NO_NAME)
         _LOG.info(
             "apollo_narrative_gap_named canonical_key=%s credit=%.2f quoted=%s",
             topic.canonical_key,
@@ -401,7 +460,7 @@ def _repair_note(note: str, topic: TopicCredit, *, may_quote: bool) -> tuple[str
             quoted,
         )
     if not kept:
-        kept.append(_UNSCORED_NOTE)
+        kept.append(wording.unscored_note)
     return " ".join(kept), quoted
 
 

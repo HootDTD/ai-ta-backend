@@ -40,7 +40,9 @@ _EXAM_OPENING = """You write feedback directly to a student who just wrote a com
 to solve a problem in an exam, with no help. Wherever the rules below mention Apollo or
 teaching, say "your explanation" instead, and never mention Apollo or teaching."""
 
-_TOPIC_SYSTEM_PROMPT = _TAUGHT_OPENING + """ The assessment is already complete. Use the supplied assessment evidence
+_TOPIC_SYSTEM_PROMPT = (
+    _TAUGHT_OPENING
+    + """ The assessment is already complete. Use the supplied assessment evidence
 to help the student recognize what worked and improve the explanation; do not re-grade it.
 
 AUDIENCE AND VOICE — never violate:
@@ -112,6 +114,7 @@ RESPONSE SHAPE:
   the transcript or invent, shorten, normalize, or combine a quote.
 - Do not include recap text, headings, bullets, the score, the letter grade, or any number
   standing in for a grade."""
+)
 
 # INTERACTION5 — appended to the system prompt ONLY when at least one supplied
 # topic is Hoot-assisted, so the unassisted build stays byte-identical. The note

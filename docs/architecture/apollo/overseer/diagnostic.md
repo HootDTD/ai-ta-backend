@@ -28,11 +28,11 @@ the grade. It never decides the grade — the [rubric](rubric.md) /
   model=None, topic_score=None, student_utterances=(), course_evidence=None, exam=False)
   -> (narrative, feedback_or_none)` — imported by `handlers/done.py`. Topic
   feedback is `{headline, topic_feedback: [{canonical_key, note, quote,
-  hoot_assisted}], recap, next_step}`. `exam` (forwarded only when True) selects [topic-narrative](topic-narrative.md)'s Exam opening; the axis prompt has no Exam wording.
+  hoot_assisted}], recap, next_step}`. `exam` (forwarded only when True) selects [topic-narrative](topic-narrative.md)'s Exam opening and the gate's Exam sentences (`_EXAM_WORDING`: "your explanation", never Apollo or teaching); the axis prompt has no Exam wording.
 - `add_remediation_reviews(*, db, search_space_id, topic_score, feedback,
   grounding_bundle) -> decorated_feedback_or_none` — copy-on-success citation
   decoration for at most three graded topics, weakest first: status `partial`/`missing` or credit <= 0.6 (Jev marks a 0.6 node `covered`).
-- `narrative_consistency.enforce_narrative_consistency(feedback, *, topics)
+- `narrative_consistency.enforce_narrative_consistency(feedback, *, topics, exam=False)
   -> feedback` — pure, total, idempotent verdict-consistency gate (P2.1);
   `PRAISE_FLOOR = 0.6`, `FALLBACK_HEADLINE` and `MAX_REFERENCE_NAME_QUOTES`
   (imported from [topic-score](topic-score.md)) are its public constants.

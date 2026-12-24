@@ -218,6 +218,7 @@ def _generate_diagnostic(
                 topic_score=topic_score,
                 coverage=coverage,
                 rubric=rubric,
+                **exam_kwargs,
             )
             return _flatten_topic_feedback(feedback), feedback
         except Exception as exc:  # noqa: BLE001
@@ -255,6 +256,7 @@ def _parse_topic_feedback(
     topic_score: TopicScoreResult,
     coverage: dict[str, Any],
     rubric: dict[str, Any],
+    exam: bool = False,
 ) -> dict[str, Any]:
     """Validate, gate, and sanitize the model's structured topic feedback."""
     payload = json.loads(raw)
@@ -317,6 +319,7 @@ def _parse_topic_feedback(
     # P2.1 (2026-08-07): the served prose may never praise a topic the ledger
     # did not credit. Runs LAST — on sanitized text, before flattening — so the
     # structured feedback and the flattened narrative carry the same repair.
+    exam_kwargs: dict[str, Any] = {"exam": True} if exam else {}
     return enforce_narrative_consistency(
         {
             "headline": sanitize_narrative(payload["headline"], canonical_keys=ledger_keys),
@@ -325,6 +328,7 @@ def _parse_topic_feedback(
             "next_step": sanitize_narrative(payload["next_step"], canonical_keys=ledger_keys),
         },
         topics=topic_score.topics,
+        **exam_kwargs,
     )
 
 

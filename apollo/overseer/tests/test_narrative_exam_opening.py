@@ -120,9 +120,13 @@ def test_generate_diagnostic_without_exam_passes_no_new_keyword() -> None:
     ) -> tuple[str, str]:
         return "system", "user"
 
+    def todays_gate(feedback: dict[str, Any], *, topics: tuple[TopicCredit, ...]) -> dict[str, Any]:
+        return feedback
+
     with (
         patch.object(diagnostic, "bounded_client", return_value=_client()),
         patch.object(diagnostic, "build_topic_narrative_prompt", new=todays_builder),
+        patch.object(diagnostic, "enforce_narrative_consistency", new=todays_gate),
     ):
         _, feedback = _generate()
     assert feedback is not None
