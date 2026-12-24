@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import ScalarResult, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import apollo.api as apollo_api
@@ -23,7 +24,7 @@ from apollo.persistence.models import Concept, Problem, ProvisioningRun
 from apollo.persistence.stage_models import ProblemAuthoringJob, ProblemStepScript
 from apollo.provisioning import concepts_api
 from apollo.provisioning.authored_sets import api as authored_sets_api
-from apollo.stages.authoring import pipeline, pull, worker
+from apollo.stages.authoring import jobs, pipeline, pull, worker
 from apollo.stages.authoring.tests.test_checks_free import brief
 from apollo.stages.selection import load_stage_pool
 from apollo.stages.tests import factories
@@ -34,7 +35,6 @@ from database.session import get_db_session
 from tests.database import _stages_runtime_db
 from tests.database.test_apollo_stage_authoring_pipeline_postgres import (
     _authored,
-    _claim,
     _passing,
 )
 
@@ -187,7 +187,10 @@ async def test_practice_only_setting_keeps_the_new_problem_out_of_stages_4_and_5
 async def test_retire_during_a_job_inserts_nothing(world: _World) -> None:
     await world.open_picker()
     async with world.maker() as db:
-        job = await _claim(db, world)
+        job = await jobs.claim_next(
+            db, course_ids=[world.course_id], lease_owner="w1", lease=timedelta(minutes=20)
+        )
+    assert job is not None
     authored = await _authored(_passing())
     before = await world.counts()
 
@@ -263,6 +266,8 @@ async def test_teacher_deletes_with_a_model_written_problem_present(
         assert deleted_set.json()["removed_problems"] == 1
         assert deleted_concept.status_code == 409, deleted_concept.text
         await _stages_runtime_db.as_owner(db)
-        left = await db.scalars(select(Problem.id).where(Problem.concept_id == concept_id))
+        left: ScalarResult[int] = await db.scalars(
+            select(Problem.id).where(Problem.concept_id == concept_id)
+        )
         assert list(left) == [written_id]
         assert await db.scalar(select(Concept.id).where(Concept.id == concept_id)) == concept_id
