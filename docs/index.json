@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-B",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -214,8 +214,11 @@
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
+    "apollo/stages/practice/engine.py": "apollo/stages/practice/engine",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/view.py": "apollo/stages/practice/engine",
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/residual.py": "apollo/stages/script_checks",
@@ -1552,6 +1555,16 @@
         "apollo/stages/practice/__init__.py"
       ]
     },
+    "apollo/stages/practice/engine": {
+      "path": "docs/architecture/apollo/stages/practice/engine.md",
+      "kind": "leaf",
+      "description": "The stored practice state, the code that decides what one Walkthrough turn does, and the practice view sent to the client.",
+      "owns": [
+        "apollo/stages/practice/state.py",
+        "apollo/stages/practice/engine.py",
+        "apollo/stages/practice/view.py"
+      ]
+    },
     "apollo/stages/practice/routes": {
       "path": "docs/architecture/apollo/stages/practice/routes.md",
       "kind": "leaf",
@@ -2618,6 +2631,7 @@
     "apollo/stages/practice/_index": {
       "path": "docs/architecture/apollo/stages/practice/_index.md",
       "children": [
+        "apollo/stages/practice/engine",
         "apollo/stages/practice/routes"
       ]
     },

@@ -1,0 +1,133 @@
+"""Stored scripts for packaged problems, and a player that runs messages through the engine.
+
+Built with the authoring evaluator, so every expected value and tolerance is the
+real one. Packaged subjects only.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from apollo.stages.model import WALKTHROUGH
+from apollo.stages.practice.engine import (
+    IdeaJudgement,
+    JudgeKind,
+    JudgeResult,
+    Transition,
+    decide,
+    needs_judge,
+    read_message,
+)
+from apollo.stages.practice.state import PracticeState, new_state
+from apollo.stages.script_eval import evaluate_script
+from apollo.stages.script_schema import ProblemFacts, ScriptDraft, StoredScript, script_sha
+
+_REPO = Path(__file__).resolve().parents[4]
+_DRAFTS = _REPO / "apollo/stages/tests/fixtures/scripts"
+
+
+def _load(name: str) -> tuple[dict[str, Any], ProblemFacts]:
+    document = json.loads((_DRAFTS / f"{name}.json").read_text())
+    payload = json.loads((_REPO / document["problem_file"]).read_text())
+    return document["draft"], ProblemFacts.from_payload(payload)
+
+
+def _stored(draft: dict[str, Any], facts: ProblemFacts) -> StoredScript:
+    evaluation = evaluate_script(ScriptDraft.model_validate(draft), facts, material_doc_ids=())
+    assert evaluation.stored is not None, evaluation.failures
+    return evaluation.stored
+
+
+@cache
+def fluid() -> StoredScript:
+    """Speed (v2 = 4 m/s), an idea step with no formula display, pressure (P2 = 194000 Pa)."""
+    return _stored(*_load("fluid_bernoulli_01"))
+
+
+@cache
+def fluid_numeric() -> StoredScript:
+    """The same problem as two numeric steps."""
+    draft, facts = _load("fluid_bernoulli_01")
+    speed, idea, pressure = draft["steps"]
+    pressure["covers"] = [*idea["covers"], *pressure["covers"]]
+    return _stored({**draft, "steps": [speed, pressure]}, facts)
+
+
+@cache
+def fluid_combined() -> StoredScript:
+    """One step: check 0 is v2, check 1 is P2, check 2 is an idea."""
+    draft, facts = _load("fluid_bernoulli_01")
+    speed, idea, pressure = draft["steps"]
+    inputs = {item["symbol"]: item for item in (*speed["inputs"], *pressure["inputs"])}
+    inputs.pop("v2")
+    step = {
+        **pressure,
+        "covers": [*speed["covers"], *idea["covers"], *pressure["covers"]],
+        "inputs": list(inputs.values()),
+        "checks": [*speed["checks"], *pressure["checks"], *idea["checks"]],
+    }
+    return _stored({**draft, "steps": [step]}, facts)
+
+
+@cache
+def ibp() -> StoredScript:
+    """Calculus: idea, symbolic v, idea, symbolic F."""
+    return _stored(*_load("calc_ibp_01"))
+
+
+@cache
+def conceptual() -> StoredScript:
+    """Idea checks only."""
+    draft, facts = _load("calc_limit_comparison_02")
+    conclude = draft["steps"][3]["checks"]
+    draft["steps"][2]["checks"] = conclude
+    return _stored(draft, facts)
+
+
+def judge(
+    kind: JudgeKind = "answer", *, met: Sequence[int] = (), unmet: Sequence[int] = ()
+) -> JudgeResult:
+    """A judge result whose quotes have already been verified."""
+    return JudgeResult(
+        kind=kind,
+        idea=[
+            *(IdeaJudgement(check=k, met=True, evidence_quote="x") for k in met),
+            *(IdeaJudgement(check=k, met=False) for k in unmet),
+        ],
+    )
+
+
+@dataclass(frozen=True)
+class Turn:
+    message: str
+    result: JudgeResult | None = None
+
+
+def answer(state: PracticeState, script: StoredScript, turn: Turn | str) -> Transition:
+    """One answer turn, run the way the turn path runs it."""
+    turn = Turn(turn) if isinstance(turn, str) else turn
+    readings = read_message(state, script, turn.message)
+    result = None
+    if needs_judge(state, script, WALKTHROUGH, readings):
+        result = turn.result or judge()
+    return decide(state, script, WALKTHROUGH, "answer", readings, result)
+
+
+def opened(script: StoredScript) -> Transition:
+    state = new_state(script, script_sha(script))
+    return decide(state, script, WALKTHROUGH, "open", None, None)
+
+
+def play(script: StoredScript, *turns: Turn | str) -> list[Transition]:
+    """The open turn and one transition per message, stopping at completion."""
+    played = [opened(script)]
+    for turn in turns:
+        if played[-1].completes:
+            break
+        played.append(answer(played[-1].state, script, turn))
+    return played
