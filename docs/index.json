@@ -222,6 +222,8 @@
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
     "apollo/stages/practice/turn_store.py": "apollo/stages/practice/turn-store",
+    "apollo/stages/practice/tutor.py": "apollo/stages/practice/tutor",
+    "apollo/stages/practice/tutor_prompt.py": "apollo/stages/practice/tutor",
     "apollo/stages/practice/view.py": "apollo/stages/practice/engine",
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
@@ -1596,6 +1598,15 @@
         "apollo/stages/practice/finish.py"
       ]
     },
+    "apollo/stages/practice/tutor": {
+      "path": "docs/architecture/apollo/stages/practice/tutor.md",
+      "kind": "leaf",
+      "description": "Hoot's two model calls in a practice turn (judge and writer), what each is sent, the draft checks, the regeneration and the code-written fallback.",
+      "owns": [
+        "apollo/stages/practice/tutor.py",
+        "apollo/stages/practice/tutor_prompt.py"
+      ]
+    },
     "apollo/stages/recommendation": {
       "path": "docs/architecture/apollo/stages/recommendation.md",
       "kind": "leaf",
@@ -2656,7 +2667,8 @@
         "apollo/stages/practice/engine",
         "apollo/stages/practice/routes",
         "apollo/stages/practice/sources-and-leaks",
-        "apollo/stages/practice/turn-store"
+        "apollo/stages/practice/turn-store",
+        "apollo/stages/practice/tutor"
       ]
     },
     "campaign/_index": {

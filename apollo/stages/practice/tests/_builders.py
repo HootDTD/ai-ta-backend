@@ -29,6 +29,12 @@ from apollo.stages.script_schema import ProblemFacts, ScriptDraft, StoredScript,
 
 _REPO = Path(__file__).resolve().parents[4]
 _DRAFTS = _REPO / "apollo/stages/tests/fixtures/scripts"
+_PROBLEMS = (
+    "fluid_bernoulli_01",
+    "calc_ibp_01",
+    "macro_real_gdp_growth",
+    "calc_limit_comparison_02",
+)
 
 
 def _load(name: str) -> tuple[dict[str, Any], ProblemFacts]:
@@ -43,6 +49,12 @@ def fluid_facts() -> ProblemFacts:
 
 def ibp_facts() -> ProblemFacts:
     return _load("calc_ibp_01")[1]
+
+
+def facts_of(script: StoredScript) -> ProblemFacts:
+    """The problem a script built here was written for."""
+    by_route = {_load(name)[0]["route"]: _load(name)[1] for name in _PROBLEMS}
+    return by_route[script.route]
 
 
 def _stored(draft: dict[str, Any], facts: ProblemFacts) -> StoredScript:
@@ -86,6 +98,12 @@ def fluid_combined() -> StoredScript:
 def ibp() -> StoredScript:
     """Calculus: idea, symbolic v, idea, symbolic F."""
     return _stored(*_load("calc_ibp_01"))
+
+
+@cache
+def macro() -> StoredScript:
+    """Economics: an idea step, the change (10739 billion dollars), the growth (375.56 %)."""
+    return _stored(*_load("macro_real_gdp_growth"))
 
 
 @cache

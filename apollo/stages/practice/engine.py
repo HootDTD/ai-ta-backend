@@ -56,6 +56,12 @@ _HALF_READ: Mapping[str, AskWhat] = {
     "unit_unknown": "unit",
     "ambiguous": "which_number",
 }
+# Readings the judge's transcription may replace; no number at all is one too.
+_REREADABLE = frozenset({"no_number", "unit_unknown", "ambiguous"})
+_PLAIN_NUMBER = re.compile(r"[-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?")
+# "P2 =": a name, not the writing of a unit.
+_NAMED = re.compile(r"[a-z]+_?\d*\s*[=≈]")
+_UNIT_TEXT = re.compile(r"[a-z%$€£°µμω]")
 
 
 class _JudgeModel(BaseModel):
@@ -69,11 +75,21 @@ class IdeaJudgement(_JudgeModel):
     evidence_quote: str = ""
 
 
+class StatedValue(_JudgeModel):
+    """What the student wrote for a numeric check, as the judge transcribed it."""
+
+    check: int
+    number: str
+    unit: str = ""
+    quote: str
+
+
 class JudgeResult(_JudgeModel):
     """The judge's answer. It has no field that says a number is right or wrong."""
 
     kind: JudgeKind
     idea: list[IdeaJudgement] = Field(default_factory=list)
+    stated: list[StatedValue] = Field(default_factory=list)
     # Stages 2 and 3; stage 1 does not ask for these.
     gave_reason: bool = False
     reason_quote: str | None = None
@@ -157,26 +173,13 @@ def read_message(state: PracticeState, script: StoredScript, message: str) -> Re
     current = state.current
     assert current is not None  # a finished attempt takes no turns
     step = script.steps[current]
-    own = state.steps[current]
-    met = set(own.met)
+    met = set(state.steps[current].met)
     values = _student_values(state)
-    # Numeric checks not yet satisfied, this step's first.
-    unmet = [
-        _Open(position, index, check)
-        for position, later_step in enumerate(script.steps)
-        if position >= current and position not in state.done_steps
-        for index, check in enumerate(later_step.checks)
-        if isinstance(check, StoredNumericCheck) and not (position == current and index in met)
-    ]
+    unmet = _unmet_numeric(state, script)
     numeric: dict[int, NumericVerdict | None] = {}
     early: dict[str, NumericVerdict] = {}
     claimed: set[str] = set()  # symbols this message has answered
-    # The numbers that already satisfied a check of this step, as written.
-    used = {
-        own.reported[check.symbol].text
-        for index, check in enumerate(step.checks)
-        if index in met and isinstance(check, StoredNumericCheck)
-    }
+    used = _used_numbers(state, script)
 
     def judge(target: _Open, text: str) -> NumericVerdict:
         taken = claimed | {target.check.symbol}
@@ -245,6 +248,79 @@ def read_message(state: PracticeState, script: StoredScript, message: str) -> Re
     return Readings(numeric=numeric, symbolic=symbolic, early=early)
 
 
+def _unmet_numeric(state: PracticeState, script: StoredScript) -> list[_Open]:
+    """Numeric checks not yet satisfied, this step's first."""
+    current = state.current
+    assert current is not None
+    met = state.steps[current].met
+    return [
+        _Open(position, index, check)
+        for position, step in enumerate(script.steps)
+        if position >= current and position not in state.done_steps
+        for index, check in enumerate(step.checks)
+        if isinstance(check, StoredNumericCheck) and not (position == current and index in met)
+    ]
+
+
+def _used_numbers(state: PracticeState, script: StoredScript) -> set[str]:
+    """The numbers that already satisfied a check of the current step, as written."""
+    assert state.current is not None
+    own = state.steps[state.current]
+    return {
+        own.reported[check.symbol].text
+        for index, check in enumerate(script.steps[state.current].checks)
+        if index in own.met and isinstance(check, StoredNumericCheck)
+    }
+
+
+def _with_stated(
+    state: PracticeState, script: StoredScript, readings: Readings, judge: JudgeResult
+) -> Readings:
+    """``readings`` with the judge's transcription where the raw message was not accepted.
+
+    Code still decides: the transcription goes through ``judge_numeric`` like any
+    other text.
+    """
+    current = state.current
+    assert current is not None
+    step = script.steps[current]
+    unmet = _unmet_numeric(state, script)
+    numeric = dict(readings.numeric)
+    values = _student_values(state)
+    used = _used_numbers(state, script)
+    answered = set(readings.early)
+    for index, raw in readings.numeric.items():
+        check = step.checks[index]
+        assert isinstance(check, StoredNumericCheck)
+        if raw is not None and raw.is_accepted:
+            answered.add(check.symbol)
+            used.add(_written(raw))
+            if raw.value is not None:
+                values[check.symbol] = raw.value
+    for item in judge.stated:
+        if item.check not in numeric:
+            continue
+        raw = numeric[item.check]
+        if raw is not None and not (raw.is_miss or raw.outcome in _REREADABLE):
+            continue
+        check = step.checks[item.check]
+        assert isinstance(check, StoredNumericCheck)
+        verdict = judge_numeric(
+            f"{item.number} {item.unit}".strip(),
+            check,
+            inputs=evaluation_inputs(step, item.check),
+            reported=values,
+            later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
+        )
+        if _written(verdict) in used:
+            continue
+        numeric[item.check] = verdict
+        if verdict.is_accepted:
+            answered.add(check.symbol)
+            used.add(_written(verdict))
+    return Readings(numeric=numeric, symbolic=readings.symbolic, early=readings.early)
+
+
 def _student_values(state: PracticeState) -> dict[str, Decimal]:
     values = {
         symbol: Decimal(item.value)
@@ -266,8 +342,32 @@ def _names(prepared: str, symbol: str) -> bool:
     return bool(spelled) and re.search(pattern, prepared, flags=re.IGNORECASE) is not None
 
 
+def _plain(text: str) -> str:
+    """Case, spacing and thousands separators levelled, for comparing a quote."""
+    words = " ".join(text.casefold().replace("−", "-").split())
+    return re.sub(r"(?<=\d)[, ](?=\d{3}(?!\d))", "", words)
+
+
+def _whole(part: str) -> str:
+    """A pattern for ``part`` that does not start or end inside a number."""
+    before = r"(?<![\d.,/\-])" if part[0] in "0123456789." else ""
+    after = r"(?![.,]?\d|e[-+]?\d|\s?/\s?\d|\s?[x*×]\s?10)" if part[-1].isdigit() else ""
+    return before + re.escape(part) + after
+
+
+def _is_transcribed(item: StatedValue, message: str) -> bool:
+    """Whether the message holds the quote, the quote the number, and the unit is backed."""
+    said, quote, number = _plain(message), _plain(item.quote), _plain(item.number)
+    if not quote or not _PLAIN_NUMBER.fullmatch(number):
+        return False
+    if not (re.search(_whole(quote), said) and re.search(_whole(number), quote)):
+        return False
+    rest = _NAMED.sub("", quote).replace(number, "", 1)
+    return not item.unit.strip() or _UNIT_TEXT.search(rest) is not None
+
+
 def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
-    """An accepting verdict stands only on words the student actually wrote."""
+    """An accepting verdict, or a transcribed value, stands only on what the student wrote."""
     said = " ".join(message.split())
 
     def quoted(quote: str | None) -> bool:
@@ -280,6 +380,7 @@ def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
                 item.model_copy(update={"met": item.met and quoted(item.evidence_quote)})
                 for item in judge.idea
             ],
+            "stated": [item for item in judge.stated if _is_transcribed(item, message)],
             "gave_reason": judge.gave_reason and quoted(judge.reason_quote),
         }
     )
@@ -297,11 +398,12 @@ def needs_judge(state: PracticeState, script: StoredScript, stage: int, readings
         isinstance(check, StoredIdeaCheck) and index not in met
         for index, check in enumerate(script.steps[state.current].checks)
     )
-    # A miss is never charged before the judge has had the chance to remove it.
+    # A miss is never charged before the judge has had the chance to remove it, and
+    # the judge reads what code could not before the student is asked again.
     return (
         open_idea
         or any(
-            v is None or v.outcome == "no_number" or v.is_miss for v in readings.numeric.values()
+            v is None or v.is_miss or v.outcome in _REREADABLE for v in readings.numeric.values()
         )
         or any(v != "correct" for v in readings.symbolic.values())
     )
@@ -469,6 +571,8 @@ def _answer_walkthrough(
     assert current is not None
     turns = state.turns + 1
     kind: JudgeKind = judge.kind if judge else "answer"
+    if judge:
+        readings = _with_stated(state, script, readings, judge)
     if kind == "hint_request":  # there is no hint control at this stage
         kind = "question"
     marks = _mark_step(state, script, readings, judge)

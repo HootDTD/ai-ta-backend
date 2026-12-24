@@ -29,15 +29,23 @@ Pure code: no database, no model call, no SymPy.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
 - `engine.verify_quotes(judge, message) -> JudgeResult`: an accepting verdict
-  without the student's own words (whitespace aside) is downgraded.
+  without the student's own words (whitespace aside) is downgraded, and a
+  `stated` item is dropped unless its quote is in the message, its number is
+  whole in the quote and a non-empty unit is backed by text in the quote.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open` and `answer`. A `retry` is decided as the action it re-runs.
 - `view.practice_view(...)`: names and statuses only, plus `in_flight`.
 
 ## Rules (Walkthrough)
 
-- Only code judges a number. The judge is asked before any miss is charged and
-  can only remove one (`question`, `off_topic`).
+- The model reads the answer, code does the maths. The judge is asked before any
+  miss is charged, and before a student is asked again about a unit or a number
+  (`unit_unknown`, `ambiguous`). It can remove a miss by calling the message a
+  `question` or `off_topic`, or by transcribing what was written (`stated`:
+  check, number, unit, quote). Where the raw reading was not accepted (a miss,
+  nothing, `no_number`, `unit_unknown`, `ambiguous`), `judge_numeric` on
+  `number unit` replaces it; a number that already satisfied a check is not
+  charged against another. Only code says right or wrong.
 - A half-read number (`too_coarse`, `unit_unknown`, `ambiguous`) is asked again:
   no miss, nothing stored. A number that answers another check is credited to it
   and is no miss on the check being read; the message's other numbers are then
