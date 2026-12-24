@@ -21,6 +21,8 @@ stub: false
   `<symbol> =`; after the last `=`/`≈`; the only number; the last number.
 - `normalise(text)`: unicode spaces, minus signs, super and subscripts, and the
   LaTeX subset students type.
+- `unit_after(tail, currency) -> (text, Unit | None, unknown, used)`: the unit
+  at the start of `tail`; `exprread` uses it to recognise unknown units.
 - `parse_unit(text) -> Unit | None`, `conversion_factor(from_unit, to_unit)`,
   `KNOWN_UNIT_TEXTS` (the units a step script may name).
 
@@ -42,7 +44,7 @@ unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
   split it. Numbers over 49 digits are dropped.
 - `start` and `end` index the normalised text, not the input.
 - Closed forms (`pi/16`, `sqrt(392.4)`) are not read here; their digits come
-  out as plain numbers.
+  out as plain numbers. `exprread.read_constant` reads them and runs first.
 - `unit_unknown` means something unit-like follows that the table cannot read
   (`ft/s`, `psi`, `$5m`). Callers must not treat it as a missing unit.
 - Unit symbols are case-sensitive (`Pa`, not `pa`); unit words are not.

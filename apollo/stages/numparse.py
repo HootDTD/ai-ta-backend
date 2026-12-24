@@ -160,7 +160,7 @@ def _is_binary_minus(text: str, sign_at: int) -> bool:
     return previous.isalpha() and (spaced_after or not spaced_before)
 
 
-def _unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
+def unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
     """(unit text, unit, unknown, characters used) for the text after a number."""
     tokens: list[tuple[str, int]] = []
     position = 0
@@ -269,7 +269,7 @@ def _read(text: str, match: re.Match[str]) -> tuple[NumberReading, int] | None:
     if percent:
         unit_text, unit, unknown, used = "%", parse_unit("%"), False, 0
     else:
-        unit_text, unit, unknown, used = _unit_after(text[end:], currency)
+        unit_text, unit, unknown, used = unit_after(text[end:], currency)
     number = NumberReading(
         readings=readings,
         raw=text[start:end].strip(),

@@ -20,6 +20,8 @@ storage exist; no stage other than 4 is served.
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py`, `practice/__init__.py`, `exam/__init__.py` |
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
 | [numparse](numparse.md) | Reading a student's numbers and units | `apollo/stages/numparse.py`, `units.py` |
+| [rounding](rounding.md) | Rule 10: rounded, too coarse, and the value Hoot shows | `apollo/stages/rounding.py` |
+| [exprread](exprread.md) | A student's expression or closed form, never evaluated | `apollo/stages/exprread.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is

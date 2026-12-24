@@ -198,9 +198,11 @@
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/exam/__init__.py": "apollo/stages/model",
+    "apollo/stages/exprread.py": "apollo/stages/exprread",
     "apollo/stages/model.py": "apollo/stages/model",
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
+    "apollo/stages/rounding.py": "apollo/stages/rounding",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/units.py": "apollo/stages/numparse",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
@@ -1425,6 +1427,14 @@
       "description": "Router for Apollo stages \u2014 the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).",
       "owns": []
     },
+    "apollo/stages/exprread": {
+      "path": "docs/architecture/apollo/stages/exprread.md",
+      "kind": "leaf",
+      "description": "The closed-grammar reader for a student's expression in one variable and for closed forms of constants. No eval, no SymPy.",
+      "owns": [
+        "apollo/stages/exprread.py"
+      ]
+    },
     "apollo/stages/model": {
       "path": "docs/architecture/apollo/stages/model.md",
       "kind": "leaf",
@@ -1443,6 +1453,14 @@
       "owns": [
         "apollo/stages/numparse.py",
         "apollo/stages/units.py"
+      ]
+    },
+    "apollo/stages/rounding": {
+      "path": "docs/architecture/apollo/stages/rounding.md",
+      "kind": "leaf",
+      "description": "Rule 10 \u2014 whether a written number is the expected value rounded, too coarse to credit, and how Hoot writes a value. Decimal only.",
+      "owns": [
+        "apollo/stages/rounding.py"
       ]
     },
     "apollo/stages/scripts": {
@@ -2366,8 +2384,10 @@
     "apollo/stages/_index": {
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
+        "apollo/stages/exprread",
         "apollo/stages/model",
         "apollo/stages/numparse",
+        "apollo/stages/rounding",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm"
       ]
