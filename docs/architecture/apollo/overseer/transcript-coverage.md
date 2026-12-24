@@ -14,35 +14,33 @@ related:
   - apollo/overseer/jev-node-judge
   - apollo/ontology/graph
   - apollo/conversation/handlers/done
-last_verified: 2026-10-29
+last_verified: 2026-12-23
 stub: false
 ---
 
 # Overseer transcript coverage — the grader of record
 
-Transcript-first, single-LLM-call coverage adjudication. This is the sole live grading lane (see
-[_index](_index.md)); it grades from the dialogue, never the frozen KG, so a Neo4j-degraded Done
-still grades.
+Transcript-first, single-LLM-call coverage adjudication, the sole live grading lane (see
+[_index](_index.md)): it grades from the dialogue, never the frozen KG, so Neo4j-degraded Done works.
 
 ## Interface
 
 - `compute_transcript_coverage_with_spans(transcript, reference_graph, problem, *,
-  course_evidence=None, hoot_asides=(), tally_context=None, wrongness_candidates=None) ->
-  (CoverageVerdict, spans)` — the live entry called by `handlers/done.py`; one call yields both
-  the verdict and the narrative spans map. `compute_transcript_coverage(...)` is the verdict-only
-  twin (same kwargs minus `hoot_asides`; spans are deliberately not a coverage key), so
-  `campaign/transcript_replay.py` can exercise the same lanes. `narrative_evidence_spans(verdicts,
+  course_evidence=None, hoot_asides=(), tally_context=None, wrongness_candidates=None,
+  reasoning_rule=False) -> (CoverageVerdict, spans)` — the live entry called by `handlers/done.py`
+  (and by `campaign/transcript_replay.py`); one call yields both the verdict and the narrative
+  spans map. `compute_transcript_coverage(...)` is the verdict-only twin (same kwargs minus
+  `hoot_asides`; spans are deliberately not a coverage key). `narrative_evidence_spans(verdicts,
   transcript)` is the per-attempt quote gate. Plus `validate_span`, `TallyContextEntry`,
   `NodeVerdict` (additive `hoot_assisted: bool = False`, `contradicted: bool = False`).
 - `build_transcript_grader_schema(include_hoot_assisted=False, *, credit_enum=True,
   include_contradicted=False)`, `build_system_prompt(problem, *, course_evidence=None,
-  hoot_asides=(), tally_context=None, reference_items=None, wrongness_candidates=None)`,
-  `build_user_message(problem, reference_items, transcript, *, course_evidence, hoot_asides,
+  hoot_asides=(), tally_context=None, reference_items=None, wrongness_candidates=None,
+  reasoning_rule=False)`, `build_user_message(problem, reference_items, transcript, *, course_evidence, hoot_asides,
   tally_context, wrongness_candidates)`. **A direct caller must hand BOTH builders the same
   `reference_items`** — that is what makes each optional rule agree with its data block (see
   invariants).
-- `CREDIT_ANCHORS = (0.0, 0.3, 0.6, 0.85, 1.0)` — the five-point credit scale (2026-08-07 P1.1; 0.3 added
-  2026-08-24), declared in the schema AND enforced in code; ASCENDING order is load-bearing (ties snap down).
+- `CREDIT_ANCHORS = (0.0, 0.3, 0.6, 0.85, 1.0)` — the five-point credit scale, declared in the schema AND enforced in code; ASCENDING order is load-bearing (ties snap down).
   `credit_enum_supported()` / `reset_credit_enum_support()` read and re-arm the process-level enum latch
   (observability + test isolation).
 - **`tally_context` (P1.3) is a cross-slice argument shape** `list[{node_id, state, times_asked,
@@ -67,8 +65,7 @@ still grades.
 
 ## Data flow
 
-`done.py` passes the `(role, content)` transcript + the reference `KGGraph` (+ optionally
-`tally_context` / `wrongness_candidates`). Only `_GRADED_NODE_TYPES` reference nodes become rubric
+`done.py` passes the `(role, content)` transcript + the reference `KGGraph`. Only `_GRADED_NODE_TYPES` reference nodes become rubric
 items. One `MAIN_MODEL` structured call (temperature 0) via `bounded_client()`
 (`agent/llm-client`) returns per-node verdicts (covered / credit / confidence / evidence_span /
 basis); each `credit` is snapped onto `CREDIT_ANCHORS` BEFORE any consumer sees it.
@@ -109,7 +106,11 @@ frames in the same order.
   `transcript_coverage_credit_enum_downgraded`, latches the enum off for the PROCESS (a restart
   re-arms it, when a provider fix lands), and earns an EXTRA attempt so it never spends the retry
   a transient fault is entitled to. `_snap_credit` anchors either way.
-- **All four optional frames are purely additive, and each RULE appears only with its DATA
+- **`reasoning_rule` (per-course "grade on reasoning") is the one optional block with no data
+  block.** Appended LAST, it overrides the credit guidance and calibration examples above it: a wrong
+  number costs an explained item nothing, a bare result earns 0. `REASONING_RULE_VERSION` hashes its
+  wording; prompt only (no clamp); user message, schema and coverage dict are unchanged.
+- **The other four optional frames are purely additive, and each RULE appears only with its DATA
   BLOCK.** `course_evidence=None` / `hoot_asides=()` / `tally_context=None` /
   `wrongness_candidates=None` each reproduce the prompts, the JSON schema AND the coverage dict
   BYTE-FOR-BYTE (P3.2's is sha256-pinned in `test_transcript_coverage_wrongness.py`).
@@ -165,5 +166,4 @@ frames in the same order.
 
 ## Related
 
-Grade-of-record and composite-retirement invariants live in [_index](_index.md). `MAIN_MODEL` is
-pinned in `platform/config-model-pins`.
+Grade-of-record invariants: [_index](_index.md). `MAIN_MODEL` pin: `platform/config-model-pins`.
