@@ -14,7 +14,7 @@ related:
   - apollo/overseer/jev-node-judge
   - apollo/ontology/graph
   - apollo/conversation/handlers/done
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -109,7 +109,7 @@ frames in the same order.
 - **`reasoning_rule` (per-course "grade on reasoning") is the one optional block with no data
   block.** Appended LAST, it overrides the credit guidance and calibration examples above it: a wrong
   number costs an explained item nothing, a bare result earns 0. `REASONING_RULE_VERSION` hashes its
-  wording; prompt only (no clamp); user message, schema and coverage dict are unchanged.
+  wording, which a test pins to the replayed bytes (a change needs a new replay); prompt only (no clamp); user message, schema and coverage dict are unchanged.
 - **The other four optional frames are purely additive, and each RULE appears only with its DATA
   BLOCK.** `course_evidence=None` / `hoot_asides=()` / `tally_context=None` /
   `wrongness_candidates=None` each reproduce the prompts, the JSON schema AND the coverage dict

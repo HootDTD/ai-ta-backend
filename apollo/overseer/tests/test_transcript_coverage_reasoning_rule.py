@@ -204,6 +204,15 @@ def test_block_covers_both_patterns_and_names_what_it_overrides() -> None:
     assert REASONING_RULE_VERSION == _sha(block)[:12]
 
 
+def test_reasoning_block_is_the_measured_wording() -> None:
+    # Changing this wording needs a new replay: the report under docs/_archive/experiments/
+    # was measured on exactly these bytes.
+    assert _sha(_REASONING_CREDIT_INSTRUCTION) == (
+        "3bd758bc103f7dcef586f68059bf448c030d1eb094e2715ef750957b83f9e804"
+    )
+    assert REASONING_RULE_VERSION == "3bd758bc103f"
+
+
 def test_block_names_no_optional_data_block_and_quotes_no_student() -> None:
     block = _REASONING_CREDIT_INSTRUCTION
     for data_block in (
