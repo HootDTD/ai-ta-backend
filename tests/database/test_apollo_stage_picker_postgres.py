@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from apollo.handlers.browse import handle_list_problems
+from apollo.stages import exam, practice
 from apollo.stages.tests import factories
 from tests.database import _stages_runtime_db
 
@@ -35,6 +36,9 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
             if user_id == _STUDENT:
                 mine = int(session.id)
 
+        # Pinned: later modules serve more stages.
+        monkeypatch.setattr(practice, "SERVED_STAGES", ())
+        monkeypatch.setattr(exam, "SERVED_STAGES", ())
         monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
         monkeypatch.setenv("APOLLO_STAGES_COURSE_IDS", str(course_id))
         await _stages_runtime_db.as_runtime(db, _STUDENT)
@@ -47,7 +51,7 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
         )
 
         stages = listing["stages"]
-        # Only stage 4 is served by this build; the other student's row is unseen.
+        # Only stage 4 is served here; the other student's row is unseen.
         assert stages["available"] == [4]
         assert stages["offered"] == {"4": ["p02"]}
         assert stages["started"] == {"p01": [1]}
