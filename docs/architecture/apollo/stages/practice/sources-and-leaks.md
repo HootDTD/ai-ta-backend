@@ -37,12 +37,11 @@ The one model call is `draft_check`; everything else here is code.
   writer_text="", withhold_answer=False, hinted_step=None) -> LeakContext`, from
   the state **after** the turn's transition. Walkthrough also reveals the current
   step's inputs.
-- `check_draft(reply, citations, context, stage, offered_ids, gives_next_step)`
+- `check_draft(reply, citations, context, stage, offered_ids)`
   returns codes: `number` (reply or a chip excerpt), `symbolic`, `token_run`
   (8 tokens of a withheld worked line or idea text), `citation` (an `[Sn]` not
   offered), `formula` (a withheld name in the reply or a chip's excerpt, label,
-  file or section). `gives_next_step`, the writer's word on its own draft, is
-  ignored.
+  file or section).
 - `scrub_script_text(text, context)`: the text, or `None` when it states an open
   number. For the judge, which must read formula names and idea text.
 - `scrub_for_student(text, context)`: also `None` when it names a withheld

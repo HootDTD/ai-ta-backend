@@ -48,7 +48,6 @@ def _check(reply: str, context: LeakContext | None = None, **kwargs: object) -> 
         context or _context(),
         WALKTHROUGH,
         kwargs.get("offered_ids", ()),  # type: ignore[arg-type]
-        False,
     )
 
 

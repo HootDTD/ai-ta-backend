@@ -76,7 +76,9 @@ idea text; all script text for the writer also loses withheld formula names
   `plan_failing_quote`; the prompts name those and `sources[*].text` as data.
 - Schemas are built per turn and never hold an empty enum: no `cited` without
   sources, no `idea` without an open idea or unreadable symbolic check, no
-  `stated` without an open numeric check.
+  `stated` without an open numeric check. Only the Walkthrough writer is asked
+  for `gives_next_step`, which nothing reads; at Guided and Coached
+  `draft_check` asks a model instead.
 - One `time.monotonic` deadline for the turn. Each blocking call runs in a thread
   under `asyncio.wait_for`; an abandoned thread is still billed and is logged.
 - A failed first writer call or judge call is `TutorUnavailableError`. A draft

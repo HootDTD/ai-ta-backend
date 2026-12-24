@@ -206,13 +206,8 @@ def check_draft(
     context: LeakContext,
     stage: int,
     offered_ids: Sequence[str],
-    gives_next_step: bool,
 ) -> list[str]:
-    """The violation codes of a draft reply; empty when it may be sent.
-
-    ``gives_next_step`` is the writer's word on its own draft and is not trusted:
-    ``draft_check`` asks a model instead.
-    """
+    """The violation codes of a draft reply; empty when it may be sent."""
     excerpts = [text for chip in citations for text in chip.get("excerpts") or []]
     headings = [
         str(chip[key])

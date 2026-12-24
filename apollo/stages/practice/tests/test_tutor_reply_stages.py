@@ -144,6 +144,34 @@ async def test_a_method_named_in_the_plan_may_be_repeated_many_turns_later(
     assert fake.calls[0]["payload"]["history"] == later[-8:]
 
 
+@pytest.mark.parametrize("stage", [WALKTHROUGH, GUIDED, COACHED])
+async def test_only_the_walkthrough_writer_is_asked_about_the_next_step(
+    monkeypatch: pytest.MonkeyPatch, stage: int
+) -> None:
+    """At Guided and Coached the model check judges that, so the writer's word is not asked for."""
+    script = _builders.fluid_numeric()
+    fake = _fake(monkeypatch, written("Go on."), _CLEAN)
+
+    await tutor.write_reply(
+        _builders.opened(script, stage=stage)
+        if stage != COACHED
+        else _stages.say(
+            _builders.opened(script, stage=stage).state,
+            script,
+            stage,
+            "my plan",
+            _stages.plan("reaches"),
+        ),
+        turn_context(script, message="my plan", attempt_text="my plan"),
+        deadline=_deadline(),
+    )
+
+    writer = fake.calls[0]
+    asked = stage == WALKTHROUGH
+    assert ("gives_next_step" in writer["schema"]["properties"]) is asked
+    assert ("gives_next_step" in writer["system"]) is asked
+
+
 def _fallback_turns(script: StoredScript, stage: int) -> list[Transition]:
     made = _stages.turns(script, stage)
     state = _builders.opened(script, stage=stage).state
@@ -180,7 +208,7 @@ def test_fallback_passes_every_check_at_stages_two_and_three(make: object, stage
         )
 
         assert content
-        assert check_draft(content, [], leaks, transition.stage, (), False) == []
+        assert check_draft(content, [], leaks, transition.stage, ()) == []
         if transition.stage != WALKTHROUGH:
             for position, step in enumerate(script.steps):
                 if position not in transition.state.done_steps:

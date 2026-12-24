@@ -138,10 +138,7 @@ _FIELDS = """The user message is one JSON object. A field with nothing to say is
 - `problem_finished`: say the problem is done. The recap is shown beside your message.
 - `history`: the recent messages, oldest first.
 - `sources`: the course passages you may cite.
-- `student_message`: what the student just wrote.
-
-Set `gives_next_step` honestly: true when your reply tells the student what to do
-next."""
+- `student_message`: what the student just wrote."""
 
 _EARNED = "`formula` that it named a relation the student has not earned yet"
 

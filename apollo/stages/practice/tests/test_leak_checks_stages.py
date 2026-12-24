@@ -64,8 +64,8 @@ def _context(
     )
 
 
-def _check(reply: str, context: LeakContext, stage: int = GUIDED, flag: bool = False) -> list[str]:
-    return check_draft(reply, [], context, stage, (), flag)
+def _check(reply: str, context: LeakContext, stage: int = GUIDED) -> list[str]:
+    return check_draft(reply, [], context, stage, ())
 
 
 @pytest.mark.parametrize(
@@ -126,18 +126,13 @@ def test_closing_a_step_does_not_free_its_name_for_a_later_step() -> None:
     assert _check("Bernoulli, as you saw.", in_play) == []
 
 
-def test_the_writers_own_flag_is_not_what_decides() -> None:
-    for stage in (GUIDED, COACHED):
-        assert _check("Keep going.", _context(stage), stage, flag=True) == []
-
-
 @pytest.mark.parametrize("field", ["excerpts", "label", "file", "section"])
 def test_a_chip_naming_the_formula_is_flagged(field: str) -> None:
     named = "The continuity equation"
     chip = {field: [named] if field == "excerpts" else named}
 
-    assert check_draft("See this.", [chip], _context(GUIDED), GUIDED, (), False) == ["formula"]
-    assert check_draft("See this.", [chip], _context(WALKTHROUGH), WALKTHROUGH, (), False) == []
+    assert check_draft("See this.", [chip], _context(GUIDED), GUIDED, ()) == ["formula"]
+    assert check_draft("See this.", [chip], _context(WALKTHROUGH), WALKTHROUGH, ()) == []
 
 
 def test_script_text_naming_another_steps_formula_is_scrubbed_for_the_student_only() -> None:

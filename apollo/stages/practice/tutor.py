@@ -198,7 +198,7 @@ async def write_reply(
         return TutorReply(fixed, [], usage_totals(spent), False)
     payload = build_writer_payload(transition, turn)
     offered = tuple(turn.sources.by_id())
-    schema = _writer_schema(offered)
+    schema = _writer_schema(offered, stage=transition.stage)
     leaks = _leak_context(
         turn,
         transition.state,
@@ -226,9 +226,7 @@ async def write_reply(
         on_draft()
         text = result.data["reply"]
         content, chips = render_sources(text, result.data.get("cited", []), turn.sources)
-        violations = check_draft(
-            text, chips, leaks, transition.stage, offered, result.data["gives_next_step"]
-        )
+        violations = check_draft(text, chips, leaks, transition.stage, offered)
         if not violations and transition.stage != WALKTHROUGH:
             violations, billed = await check_withheld(
                 text, leaks, ask=functools.partial(_call, deadline=deadline)
@@ -649,11 +647,12 @@ def _verdict(
     )
 
 
-def _writer_schema(offered: Sequence[str]) -> dict[str, Any]:
+def _writer_schema(offered: Sequence[str], *, stage: int = WALKTHROUGH) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     if offered:  # an empty enum is likely to be refused by the API
         fields["cited"] = _array({"type": "string", "enum": list(offered)})
-    fields["gives_next_step"] = {"type": "boolean"}
+    if stage == WALKTHROUGH:  # the one stage whose pinned prompt asks for it
+        fields["gives_next_step"] = {"type": "boolean"}
     fields["reply"] = {"type": "string"}
     return _object(fields)
 

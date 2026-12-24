@@ -500,7 +500,7 @@ async def _turn(
             writer_text=tutor._writer_text(tutor.build_writer_payload(transition, turn)),
             hinted_step=transition.hint_step,
         )
-        found = check_draft(reply.content, [], context, transition.stage, (), False)
+        found = check_draft(reply.content, [], context, transition.stage, ())
     found += second_reader(reply.content, script, done=transition.state.done_steps, student=student)
     return transition, reply, found
 

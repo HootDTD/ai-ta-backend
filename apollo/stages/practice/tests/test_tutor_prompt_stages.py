@@ -20,11 +20,11 @@ from apollo.stages.practice.tests.test_tutor_payload import _SCRIPTS
     [
         (
             tutor_prompt.GUIDED_WRITER_SYSTEM,
-            "7d497376b58ba00395567a3cfdb071814995465e4ec110a3b64ddf64201bd953",
+            "d0134466a29f4acbe20896902c885f1a522fb26ac56ad16183e500f1a464cbd2",
         ),
         (
             tutor_prompt.COACHED_WRITER_SYSTEM,
-            "0ce5b0f2c3240ef440e150570c12714c8719f7ecf8dbdd50b3f9aa5abea0d40c",
+            "30c54a540c6bb9e78918fff29f6c6c4057efec2d919ce47b9dfcaa5de9292a3f",
         ),
         (
             tutor_prompt.GUIDED_JUDGE_SYSTEM,
