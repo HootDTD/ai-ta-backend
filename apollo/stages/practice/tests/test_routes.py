@@ -163,7 +163,7 @@ def test_a_model_failure_is_503_with_the_stored_message(env: _Env, model: TurnMo
     response = env.turn(seeded.session_id, "answer", rev, "4 m/s")
 
     assert (response.status_code, response.json()["error_code"]) == (503, "tutor_unavailable")
-    assert response.json()["student_message"]["content"] == "4 m/s"
+    assert set(response.json()["student_message"]) == {"id", "turn_index"}
     assert env.messages(seeded.session_id)[-1] == ("student", "4 m/s")
 
 
