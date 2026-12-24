@@ -7,7 +7,8 @@ XP formula:
 
 where difficulty_multiplier is a lookup by the three DB-canonical values
 (intro / standard / hard) and reattempt_factor is 1.0 on first attempt,
-REATTEMPT_MULTIPLIER (0.25) otherwise.
+REATTEMPT_MULTIPLIER (0.25) otherwise. An Exam also multiplies by
+EXAM_MULTIPLIER (1.25) before the floor.
 
 Levels are a 5-tier progression with cumulative XP thresholds drawn from
 Section 5 of docs/superpowers/specs/2026-04-21-apollo-teaching-rigor-design.md."""
@@ -24,6 +25,8 @@ DIFFICULTY_MULTIPLIERS: dict[str, float] = {
 }
 
 REATTEMPT_MULTIPLIER: float = 0.25
+
+EXAM_MULTIPLIER: float = 1.25
 
 # P3.2 decision D7 (2026-08-12 wrongness spec §8): fixing a misconception Apollo
 # elicited is the one lever that CELEBRATES a mistake, and it is the counter to
@@ -71,6 +74,24 @@ def compute_xp_earned(
     base = max(0, int(overall_score))
     mult = DIFFICULTY_MULTIPLIERS[difficulty]
     raw = base * mult
+    if is_reattempt:
+        raw *= REATTEMPT_MULTIPLIER
+    return int(math.floor(raw))
+
+
+def compute_exam_xp(
+    *,
+    overall_score: int,
+    difficulty: str,
+    is_reattempt: bool,
+) -> int:
+    """``compute_xp_earned`` times EXAM_MULTIPLIER, floored once after all factors."""
+    if difficulty not in DIFFICULTY_MULTIPLIERS:
+        raise ValueError(
+            f"unknown difficulty {difficulty!r}; "
+            f"expected one of {sorted(DIFFICULTY_MULTIPLIERS)}"
+        )
+    raw = max(0, int(overall_score)) * DIFFICULTY_MULTIPLIERS[difficulty] * EXAM_MULTIPLIER
     if is_reattempt:
         raw *= REATTEMPT_MULTIPLIER
     return int(math.floor(raw))
@@ -198,11 +219,13 @@ def compute_progress_envelope(
 
 __all__ = [
     "DIFFICULTY_MULTIPLIERS",
+    "EXAM_MULTIPLIER",
     "LEVEL_TIERS",
     "MISCONCEPTION_CORRECTED_BONUS_XP",
     "REATTEMPT_MULTIPLIER",
     "LevelTier",
     "ProgressEnvelope",
+    "compute_exam_xp",
     "compute_misconception_bonus",
     "compute_progress_envelope",
     "compute_xp_earned",

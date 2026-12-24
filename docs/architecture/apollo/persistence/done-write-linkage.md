@@ -12,7 +12,7 @@ related:
   - apollo/projections/mastery
   - apollo/overseer/wrongness
   - apollo/projections/classroom
-last_verified: 2026-08-13
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -24,9 +24,11 @@ XP/mastery writers and the questioning loop call.
 ## Interface
 
 - **`has_prior_graded_attempt(*, db, user_id, course_id, problem_id,
-  exclude_attempt_id) → bool`** — counts any OTHER `ProblemAttempt` for the same
+  exclude_attempt_id, exam_only=False, exclude_exam=False) → bool`** — counts any OTHER `ProblemAttempt` for the same
   `(user, course, problem)` whose `result` is in `GRADED_ATTEMPT_RESULTS`. This
-  is the cross-session re-attempt signal the XP awarder uses.
+  is the cross-session re-attempt signal the XP awarder uses. `exam_only`
+  keeps only attempts with a stage-5 `app.stage_attempts` row, `exclude_exam`
+  drops them; both set is a `ValueError`. No caller passes either yet.
 - **`resolve_problem_id(db, *, concept_id, course_id, problem_identity) →
   int | None`** — resolves a public `problem_code` (str) OR an internal bigint,
   within one course/concept, to the durable `app.problems.id` for mastery-event
@@ -56,6 +58,9 @@ dedup the decision-7 XP bonus once per user × problem × node).
   grade); within-session `/retry` overwrites the same row, so it is handled
   upstream by checking the attempt's own `result` before this call — hence the
   `exclude_attempt_id` self-exclusion.
+- **With both Exam keywords False the statement never names `stage_attempts`**,
+  because an environment may not have the table yet. Pass a keyword only when
+  the stage tables exist (the latch).
 - **Tier-2 teachable rows win over Tier-1 inventory twins** (`ORDER BY tier DESC,
   id DESC`); newest id is the deterministic tiebreak; quarantined rows are
   excluded.

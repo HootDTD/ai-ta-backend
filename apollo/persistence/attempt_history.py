@@ -22,13 +22,15 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import exists, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.persistence.models import (
     GRADED_ATTEMPT_RESULTS,
     ProblemAttempt,
 )
+from apollo.persistence.stage_models import StageAttempt
+from apollo.stages.model import EXAM
 
 _LOG = logging.getLogger(__name__)
 
@@ -45,8 +47,15 @@ async def has_prior_graded_attempt(
     course_id: int,
     problem_id: int,
     exclude_attempt_id: int,
+    exam_only: bool = False,
+    exclude_exam: bool = False,
 ) -> bool:
-    """True iff another graded ProblemAttempt exists for this (user, problem)."""
+    """True iff another graded ProblemAttempt exists for this (user, problem).
+
+    ``exam_only`` counts only Exam attempts, ``exclude_exam`` all but those.
+    """
+    if exam_only and exclude_exam:
+        raise ValueError("exam_only and exclude_exam cannot both be set")
     stmt = (
         select(func.count())
         .select_from(ProblemAttempt)
@@ -58,6 +67,12 @@ async def has_prior_graded_attempt(
             ProblemAttempt.id != exclude_attempt_id,
         )
     )
+    # Only a keyword may name stage_attempts: an environment may not have the table.
+    if exam_only or exclude_exam:
+        is_exam = exists().where(
+            StageAttempt.attempt_id == ProblemAttempt.id, StageAttempt.stage == EXAM
+        )
+        stmt = stmt.where(is_exam if exam_only else ~is_exam)
     count = (await db.execute(stmt)).scalar_one()
     return count > 0
 

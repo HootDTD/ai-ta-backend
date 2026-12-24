@@ -6,7 +6,7 @@ owns:
 related:
   - apollo/overseer/problem-selector
   - apollo/conversation/handlers/done
-last_verified: 2026-08-12
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -17,6 +17,9 @@ Phase-2 gamification: pure, deterministic, no DB/LLM.
 ## Interface
 
 - `compute_xp_earned(*, overall_score, difficulty, is_reattempt) -> int`.
+- `compute_exam_xp(*, overall_score, difficulty, is_reattempt) -> int` — the
+  stage-5 Exam award: the same formula, clamp and `ValueError`, times
+  `EXAM_MULTIPLIER` (1.25). No caller yet.
 - `compute_misconception_bonus(*, newly_resolved_keys) -> int` (2026-08-12 P3.2
   decision D7) — `MISCONCEPTION_CORRECTED_BONUS_XP` (10) per DISTINCT key, pure
   arithmetic, structurally never negative.
@@ -41,6 +44,8 @@ level/threshold payload the FE renders directly.
 - **Formula:** `floor(max(0, overall_score) × difficulty_multiplier ×
   reattempt_factor)`. `DIFFICULTY_MULTIPLIERS` = intro 1.0 / standard 1.5 /
   hard 2.0; `REATTEMPT_MULTIPLIER` = 0.25 (first attempt = 1.0).
+- **One floor for the Exam:** `compute_exam_xp` floors once, after every factor.
+  Never multiply the already floored result of `compute_xp_earned`.
 - **Fail-loud:** an unknown `difficulty` raises `ValueError` rather than silently
   zero-awarding; negative scores clamp to 0 (never negative XP).
 - **5 tiers** (Apprentice→Archon) with cumulative thresholds 0/300/800/1600/3000;
