@@ -1,7 +1,8 @@
 """Hoot's two model calls in a practice turn, and what code does around them (contracts 6.7).
 
-The judge reports what the student said; the writer words a transition code has
-already made. The writer is sent only what may be revealed, its draft is checked
+The judge reads the message and compares it with the saved values; the writer words
+a transition code has already made, and is sent nothing the judge wrote. The writer
+is sent only what may be revealed, its draft is checked
 by ``leak_checks``, and a draft that fails twice is replaced by a reply written
 here. No SymPy, and no database.
 """
@@ -26,11 +27,13 @@ from apollo.stages.errors import TutorUnavailableError
 from apollo.stages.model import WALKTHROUGH
 from apollo.stages.practice.citations import SourceBundle, render_sources, source_note
 from apollo.stages.practice.engine import (
+    Ask,
     AskWhat,
     CheckVerdict,
     JudgeKind,
     JudgeResult,
     Readings,
+    Said,
     Transition,
     verify_quotes,
 )
@@ -77,6 +80,9 @@ _ASK_LINES: Mapping[AskWhat, str] = {
     "which_number": "Say which number is your answer.",
     "value": "Send the value you got.",
     "plain_form": "Write your expression in plain form, for example x^2 + 3*x.",
+    "confirm": "Send your final value once more, as one number.",
+    "explanation": "Say a little more about why.",
+    "more": "You have part of it. Add what is missing.",
 }
 
 
@@ -260,11 +266,8 @@ def _walkthrough_payload(transition: Transition, turn: TurnContext) -> dict[str,
                 if done not in just_closed
             ],
             "step": step,
-            "verdicts": [_verdict(script.steps[position], v) for v in transition.verdicts],
-            "asks": [
-                {"ask_for": ask.what, "about": _about(script.steps[position], ask.check)}
-                for ask in transition.asks
-            ],
+            "verdicts": [_verdict(script.steps[position], v, clean) for v in transition.verdicts],
+            "asks": [_ask(script.steps[position], ask) for ask in transition.asks],
             "next_step": _step_fields(turn, transition.entered_step, transition.say_mistake, clean)
             if closed and transition.entered_step is not None
             else None,
@@ -382,15 +385,38 @@ def _about(step: StoredStep, check_index: int) -> str:
     return "explanation" if isinstance(check, StoredIdeaCheck) else check.symbol
 
 
-def _verdict(step: StoredStep, verdict: CheckVerdict) -> dict[str, Any]:
-    # An idea check's part is an accept id, which only says that something is missing.
-    numeric = isinstance(step.checks[verdict.check], StoredNumericCheck)
+def _unit_wanted(step: StoredStep, check_index: int) -> str | None:
+    check = step.checks[check_index]
+    return check.unit if isinstance(check, StoredNumericCheck) else None
+
+
+def _ask(step: StoredStep, ask: Ask) -> dict[str, Any]:
+    return _present(
+        {
+            "ask_for": ask.what,
+            "about": _about(step, ask.check),
+            "unit": _unit_wanted(step, ask.check),
+        }
+    )
+
+
+def _verdict(
+    step: StoredStep, verdict: CheckVerdict, clean: Callable[[str], str | None]
+) -> dict[str, Any]:
+    check = step.checks[verdict.check]
+    numeric = isinstance(check, StoredNumericCheck)
+    missing = None
+    # A partly right explanation is told which listed part to draw out.
+    if isinstance(check, StoredIdeaCheck) and verdict.outcome == "partly":
+        texts = (part.text for part in check.accept if part.id == verdict.part)
+        missing = next((clean(text) for text in texts), None)
     return _present(
         {
             "about": _about(step, verdict.check),
             "outcome": verdict.outcome,
             "cause": verdict.cause,
             "part": verdict.part if numeric else None,
+            "missing_part": missing,
             "carried_from": list(verdict.carried) or None,
         }
     )
@@ -446,6 +472,10 @@ def _writer_text(payload: Mapping[str, Any]) -> str:
 
     own = {key: value for key, value in payload.items() if key != "student_message"}
     own["history"] = [line for line in payload["history"] if line["role"] != "student"]
+    own["verdicts"] = [
+        {key: value for key, value in verdict.items() if key != "missing_part"}
+        for verdict in payload["verdicts"]
+    ]
     return "\n".join(strings(own))
 
 
@@ -491,7 +521,7 @@ def _walkthrough_judge_fields(
             _object(
                 {
                     "check": {"type": "integer", "enum": sorted(idea + symbolic)},
-                    "met": {"type": "boolean"},
+                    "verdict": {"type": "string", "enum": ["right", "partly", "wrong"]},
                     "missing_part": missing,
                     "evidence_quote": {"type": "string"},
                 }
@@ -505,6 +535,7 @@ def _walkthrough_judge_fields(
                     "number": {"type": "string"},
                     "unit": {"type": "string"},
                     "quote": {"type": "string"},
+                    "verdict": {"type": "string", "enum": list(get_args(Said))},
                 }
             )
         )
@@ -516,10 +547,23 @@ _JUDGE_FIELDS: Mapping[int, Callable[[StoredScript, PracticeState, Readings], di
 }
 
 
+def _saved(step: StoredStep, check_index: int) -> dict[str, Any]:
+    check = step.checks[check_index]
+    assert isinstance(check, StoredNumericCheck)
+    return _present(
+        {
+            "check": check_index,
+            "symbol": check.symbol,
+            "saved_value": check.expected_value,
+            "unit": check.unit,
+        }
+    )
+
+
 def _judge_payload(
     turn: TurnContext, state: PracticeState, stage: int, readings: Readings
 ) -> dict[str, Any]:
-    """The criteria, without any open check's expected value."""
+    """The criteria, with the saved value and unit of each open numeric check."""
     assert state.current is not None
     step = turn.script.steps[state.current]
     numeric, idea, symbolic = _open_checks(turn.script, state, readings)
@@ -562,7 +606,7 @@ def _judge_payload(
     return {
         "problem": turn.problem.problem_text,
         "step": _present({"name": clean(step.name), "instruction": clean(step.instruction)}),
-        "numeric_checks": [{"check": index, "symbol": _about(step, index)} for index in numeric],
+        "numeric_checks": [_saved(step, index) for index in numeric],
         "idea_checks": ideas,
         "symbolic_checks": symbolics,
         "history": [dict(line) for line in turn.history],
@@ -608,7 +652,9 @@ def fallback_reply(transition: Transition, turn: TurnContext) -> str:
         lines += sorted(
             {_CAUSE_LINES[v.cause] for v in transition.verdicts if v.cause in _CAUSE_LINES}
         )
-    lines += [_ASK_LINES[ask.what] for ask in transition.asks]
+    for ask in transition.asks:
+        unit = _unit_wanted(script.steps[position], ask.check)
+        lines.append(_ASK_LINES[ask.what] + (f" Give it in {unit}." if unit else ""))
 
     if opening or closed:
         shown = transition.entered_step

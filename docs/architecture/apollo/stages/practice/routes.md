@@ -44,7 +44,9 @@ stub: false
 
 ## Data flow of a turn
 
-1. `answer` only: `empty_message`, `message_too_long` (over 8,000 characters).
+1. `answer` only: NUL and unpaired surrogates are dropped from the message first
+   (Postgres refuses them), then `empty_message`, `message_too_long` (over 8,000
+   characters).
 2. A stage outside `practice.SERVED_STAGES` is `stage_not_available`.
 3. `open` on an opened attempt returns the stored opening: no claim, no model
    call.
@@ -53,7 +55,9 @@ stub: false
    opened one is `step_script_changed`.
 5. [`accept_turn`](turn-store.md), then `received`. `retry` runs as an `answer`
    of the pending row's text.
-6. History, `read_message`, the judge if `needs_judge`, `decide`.
+6. History, `read_message`, the judge if `needs_judge`, `decide`, then one info
+   line per numeric check (`apollo_practice_numeric`: student message id, code's
+   reading, the judge's verdict, the cell; no text and no value).
 7. Unless declined, the sources of the step the reply teaches (the one in play
    after the transition, or the closed one when none is left), looked up once and
    kept in the state.

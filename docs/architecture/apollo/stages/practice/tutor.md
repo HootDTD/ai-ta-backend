@@ -34,11 +34,16 @@ time so tests and a spend meter can wrap it.
 ## Invariants
 
 - The writer is sent only what may be revealed. `expected_value`, `worked_line`
-  and `expected_text` appear only for the step this turn closed. An unmet idea
-  is sent as `unmet` with no accept id or text. Script text that states an open
+  and `expected_text` appear only for the step this turn closed. A wrong idea is
+  sent as `unmet` with no accept id or text; a partly right one carries the text
+  of the one accept part that is missing (`missing_part`), for the writer to
+  draw out and not state. An ask on a numeric check names its unit, and nothing
+  the judge wrote is sent. Script text that states an open
   number is left out (`scrub_script_text`).
-- The judge is sent the criteria and no expected value of an open check. A
-  symbolic check is described by its `verify` relation, not its expression.
+- The judge is sent the criteria and the saved value and unit of each open
+  numeric check of the step in play, never a later step's or a worked line. It
+  returns a verdict with each transcription (`same | different | unclear`) and
+  `right | partly | wrong` per idea or formula check. A symbolic check is described by its `verify` relation, not its expression.
 - Student text appears only in `student_message` and `history`; both prompts
   name those and `sources[*].text` as data.
 - Schemas are built per turn and never hold an empty enum: no `cited` without

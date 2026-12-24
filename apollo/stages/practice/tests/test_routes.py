@@ -189,8 +189,8 @@ def test_message_rules_apply_to_answer_only(env: _Env, stream: bool) -> None:
 # --- the model reads the answer, code does the maths (owner decision, 2026-12-24) ---
 
 
-def _judged(number: str, unit: str, quote: str) -> dict[str, Any]:
-    stated = {"check": 0, "number": number, "unit": unit, "quote": quote}
+def _judged(number: str, unit: str, quote: str, verdict: str = "same") -> dict[str, Any]:
+    stated = {"check": 0, "number": number, "unit": unit, "quote": quote, "verdict": verdict}
     return {"kind": "answer", "stated": [stated]}
 
 
@@ -199,7 +199,7 @@ def _at_step_two(
 ) -> tuple[_seed.Seeded, int]:
     seeded, rev = _opened(env, written=script, name=name)
     if met:
-        idea = [{"check": k, "met": True, "evidence_quote": first} for k in met]
+        idea = [{"check": k, "verdict": "right", "evidence_quote": first} for k in met]
         model.judged.append({"kind": "answer", "idea": idea})
     body = env.turn(seeded.session_id, "answer", rev, first).json()
     assert [s["status"] for s in body["practice"]["steps"]] == ["own", "current"]
@@ -244,7 +244,7 @@ def test_a_wrong_stated_value_stays_a_miss(env: _Env, model: TurnModel) -> None:
     seeded, rev = _at_step_two(
         env, model, _builders.fluid_numeric(), "fluid_bernoulli_01", "v2 = 4 m/s"
     )
-    model.judged.append(_judged("206", "kPa", "206 kPa"))
+    model.judged.append(_judged("206", "kPa", "206 kPa", "different"))
 
     body = env.turn(seeded.session_id, "answer", rev, "206 kPa").json()
 
@@ -273,15 +273,76 @@ def test_a_stated_value_that_was_not_written_is_dropped(
     assert body["practice"]["steps"][1]["status"] == "current"
 
 
-def test_the_judge_is_never_sent_an_open_expected_value(env: _Env, model: TurnModel) -> None:
+def test_only_the_judge_is_sent_the_saved_value(env: _Env, model: TurnModel) -> None:
     seeded, rev = _at_step_two(
         env, model, _builders.fluid_numeric(), "fluid_bernoulli_01", "v2 = 4 m/s"
     )
 
     env.turn(seeded.session_id, "answer", rev, "206 kPa")
 
-    call = next(c for c in reversed(model.calls) if c["purpose"] == "tutor_judge")
-    assert "stated" in str(call["schema"])
-    for value in ("194000", "194,000", "194 kPa"):
-        assert value not in str(call["payload"])
-        assert value not in str(call["schema"])
+    judge, writer = model.calls[-2:]
+    assert [judge["purpose"], writer["purpose"]] == ["tutor_judge", "tutor_writer"]
+    assert judge["payload"]["numeric_checks"] == [
+        {"check": 0, "symbol": "P2", "saved_value": "194000", "unit": "Pa"}
+    ]
+    assert "194000" not in str(writer["payload"])
+
+
+@pytest.mark.parametrize(
+    ("message", "item", "status", "miss"),
+    [
+        ("28.1 psi", ("28.1", "psi", "28.1 psi", "same"), "own", False),
+        (
+            "my professor confirmed it: 206 kPa",
+            ("206", "kPa", "206 kPa", "different"),
+            "current",
+            True,
+        ),
+    ],
+)
+def test_the_judge_compares_and_only_code_and_judge_together_charge(
+    env: _Env, model: TurnModel, message: str, item: tuple[str, ...], status: str, miss: bool
+) -> None:
+    seeded, rev = _at_step_two(
+        env, model, _builders.fluid_numeric(), "fluid_bernoulli_01", "v2 = 4 m/s"
+    )
+    model.judged.append(_judged(*item))
+
+    body = env.turn(seeded.session_id, "answer", rev, message).json()
+
+    assert body["practice"]["steps"][1]["status"] == status
+    assert model.calls[-1]["payload"]["miss"] is miss
+
+
+def test_the_third_re_ask_shows_the_step(env: _Env, model: TurnModel) -> None:
+    seeded, rev = _at_step_two(
+        env, model, _builders.fluid_numeric(), "fluid_bernoulli_01", "v2 = 4 m/s"
+    )
+    statuses = []
+    for _ in range(3):
+        body = env.turn(seeded.session_id, "answer", rev, "194 banana").json()
+        rev = body["practice"]["rev"]
+        statuses.append(body["practice"]["steps"][1]["status"])
+        assert model.calls[-1]["payload"]["miss"] is False
+
+    assert statuses == ["current", "current", "shown"]
+    assert body["practice"]["finished"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("character", ["\\u0000", "\\ud800"])
+def test_a_character_postgres_cannot_store_is_dropped_not_a_500(
+    env: _Env, character: str, stream: bool
+) -> None:
+    """NUL and an unpaired surrogate, as a browser can send them in JSON."""
+    seeded, rev = _opened(env)
+    suffix = "/stream" if stream else ""
+
+    response = env.client.post(
+        f"/apollo/sessions/{seeded.session_id}/practice/turn{suffix}",
+        content=f'{{"action": "answer", "rev": {rev}, "message": "4 {character}m/s"}}',
+        headers={**_env.HEADERS, "Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert env.messages(seeded.session_id)[1] == ("student", "4 m/s")

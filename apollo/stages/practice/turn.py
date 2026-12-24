@@ -36,6 +36,7 @@ from apollo.stages.practice.view import practice_view
 from apollo.stages.script_schema import ProblemFacts, StoredScript
 from apollo.stages.scripts import load_usable_script
 from config.settings import apollo_stages_enabled_for_course
+from indexing.text_sanitization import strip_nul
 
 _LOG = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ async def run_turn(
     """Run one turn and return the response body. The caller has run the route's guards."""
     deadline = time.monotonic() + TURN_DEADLINE_S
     if action == "answer":
-        _check_message(message)
+        message = _checked_message(message)
     assert context.attempt_id is not None  # a stage session has a current attempt
     attempt = await _attempt(db, context.attempt_id)
     if context.stage not in practice.SERVED_STAGES:
@@ -109,11 +110,15 @@ async def run_turn(
     return await _respond(db, context, accepted, transition, reply, finished, emit)
 
 
-def _check_message(message: str | None) -> None:
-    if message is None or not message.strip():
+def _checked_message(message: str | None) -> str:
+    """The message without what Postgres cannot store. An insert that failed on one
+    would put the student's text in the server log."""
+    storable = strip_nul(message or "").encode("utf-8", "ignore").decode("utf-8")
+    if not storable.strip():
         raise EmptyMessageError()
-    if len(message) > MAX_MESSAGE_CHARS:
+    if len(storable) > MAX_MESSAGE_CHARS:
         raise MessageTooLongError()
+    return storable
 
 
 async def _attempt(db: AsyncSession, attempt_id: int) -> Any:
@@ -181,6 +186,16 @@ async def _play(
                 turn, state, accepted.stage, readings, deadline=deadline, student_row=student
             )
     transition = engine.decide(state, script.stored, accepted.stage, action, readings, judged)
+    for made in transition.cells:  # for the pilot: no student text and no saved value
+        assert student is not None
+        _LOG.info(
+            "apollo_practice_numeric message_id=%s check=%s code=%s judge=%s cell=%s",
+            student["id"],
+            made.check,
+            made.code,
+            made.said,
+            made.cell,
+        )
 
     # The step the reply teaches: the one in play, or the last one when none is left.
     position = transition.state.current
