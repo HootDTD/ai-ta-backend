@@ -202,9 +202,11 @@
     "apollo/stages/authoring/checks.py": "apollo/stages/authoring/checks",
     "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/paid.py": "apollo/stages/authoring/writer",
+    "apollo/stages/authoring/pipeline.py": "apollo/stages/authoring/pipeline",
     "apollo/stages/authoring/problem_draft.py": "apollo/stages/authoring/writer",
     "apollo/stages/authoring/spend.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/topup.py": "apollo/stages/topup",
+    "apollo/stages/authoring/worker.py": "apollo/stages/authoring/pipeline",
     "apollo/stages/authoring/writer.py": "apollo/stages/authoring/writer",
     "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
@@ -1487,6 +1489,15 @@
         "apollo/stages/authoring/checks.py"
       ]
     },
+    "apollo/stages/authoring/pipeline": {
+      "path": "docs/architecture/apollo/stages/authoring/pipeline.md",
+      "kind": "leaf",
+      "description": "One model-written problem from brief to verdict, the single-transaction insert and the worker's job step.",
+      "owns": [
+        "apollo/stages/authoring/pipeline.py",
+        "apollo/stages/authoring/worker.py"
+      ]
+    },
     "apollo/stages/authoring/queue": {
       "path": "docs/architecture/apollo/stages/authoring/queue.md",
       "kind": "leaf",
@@ -2189,7 +2200,7 @@
     "platform/worker-and-procfile": {
       "path": "docs/architecture/platform/worker-and-procfile.md",
       "kind": "leaf",
-      "description": "Procfile + teacher_upload_worker.py \u2014 the Railway two-process split (web API vs background upload-ingestion worker)",
+      "description": "Procfile + teacher_upload_worker.py \u2014 the Railway two-process split (web API vs background worker for upload ingestion and problem authoring)",
       "owns": [
         "teacher_upload_worker.py",
         "Procfile"
@@ -2654,6 +2665,7 @@
       "path": "docs/architecture/apollo/stages/authoring/_index.md",
       "children": [
         "apollo/stages/authoring/checks",
+        "apollo/stages/authoring/pipeline",
         "apollo/stages/authoring/queue",
         "apollo/stages/authoring/writer"
       ]

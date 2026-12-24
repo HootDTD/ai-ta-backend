@@ -24,7 +24,8 @@ stub: false
   oldest due job (queued, or processing with an expired lease) of the listed
   courses, `FOR UPDATE SKIP LOCKED`. Commits.
 - `complete`, `discard`, `retry_or_fail`, `defer`: apply only while the caller's
-  owner still holds the job; return whether it did.
+  owner still holds the job; return whether it did. `discard_class(check)` is
+  `format` for the format check and `correctness` for the other four.
 - `add_usage(db, job, *, tokens_in, tokens_out, cost_usd, model) -> bool`.
 - `fail_open_jobs(db, *, course_id, error) -> int`: for retiring a course.
 

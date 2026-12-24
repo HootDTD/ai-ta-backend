@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.persistence.stage_models import ProblemAuthoringJob as Job
+from apollo.schemas.problem import Difficulty
 
 _LOG = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ class ClaimedJob:
     id: int
     course_id: int
     concept_id: int
-    difficulty: str
+    difficulty: Difficulty
     attempt_count: int
     lease_owner: str
 
@@ -152,6 +153,11 @@ async def complete(
     return held
 
 
+def discard_class(check: str) -> str:
+    """Whether a discard is about the reply's shape or about its being right."""
+    return "format" if check == "format" else "correctness"
+
+
 async def discard(db: AsyncSession, job: ClaimedJob, *, check: str, reason: str) -> bool:
     """A problem was written and failed ``check``; the job is over."""
     held = await _update_held(
@@ -162,11 +168,12 @@ async def discard(db: AsyncSession, job: ClaimedJob, *, check: str, reason: str)
         discard_reason=reason,
     )
     _LOG.info(
-        "apollo_authoring_discarded job_id=%s concept_id=%s held=%s check=%s reason=%s",
+        "apollo_authoring_discarded job_id=%s concept_id=%s held=%s check=%s class=%s reason=%s",
         job.id,
         job.concept_id,
         held,
         check,
+        discard_class(check),
         reason,
     )
     return held

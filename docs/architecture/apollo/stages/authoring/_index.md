@@ -9,6 +9,7 @@ related:
   - apollo/stages/authoring/queue
   - apollo/stages/authoring/writer
   - apollo/stages/authoring/checks
+  - apollo/stages/authoring/pipeline
   - apollo/persistence/stage-models
 last_verified: 2026-12-24
 stub: false
@@ -29,6 +30,7 @@ imported or copied.
 | [queue](queue.md) | Job queue, lease and claim; daily spend cap and concept pause | `jobs.py`, `spend.py` |
 | [writer](writer.md) | Reply format, paid-call record and the one `problem_writer` call | `problem_draft.py`, `paid.py`, `writer.py` |
 | [checks](checks.md) | The five checks: format, numbers, near-copy, blind solve, answer leak | `checks.py` |
+| [pipeline](pipeline.md) | Brief to verdict, the one-transaction insert and the worker job step | `pipeline.py`, `worker.py` |
 | [../topup](../topup.md) | The request-path top-up | `topup.py`, `apollo/stages/topup_hook.py` |
 
 ## Cross-cutting invariants
