@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.overseer.rubric import score_to_letter
 from apollo.projections import performance_insights, performance_problems
+from apollo.projections.practice_filter import practice_attempt_filter
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ async def _attempt_totals(db: AsyncSession, *, search_space_id: int) -> list[dic
         (
             await db.execute(
                 text(
-                    """
+                    f"""
                 SELECT
                     pa.user_id AS user_id,
                     count(*) AS attempts,
@@ -126,7 +127,7 @@ async def _attempt_totals(db: AsyncSession, *, search_space_id: int) -> list[dic
                     count(DISTINCT pa.problem_id) AS problems_tried,
                     max(pa.created_at) AS last_active
                 FROM app.problem_attempts pa
-                WHERE pa.course_id = :search_space_id
+                WHERE pa.course_id = :search_space_id{practice_attempt_filter()}
                 GROUP BY pa.user_id
                 """
                 ),
@@ -153,13 +154,13 @@ async def _activity_by_day(db: AsyncSession, *, search_space_id: int) -> list[di
         (
             await db.execute(
                 text(
-                    """
+                    f"""
                 SELECT
                     (pa.created_at AT TIME ZONE 'UTC')::date AS day,
                     count(*) FILTER (WHERE pa.result = 'graded') AS graded,
                     count(*) FILTER (WHERE pa.result IS DISTINCT FROM 'graded') AS other
                 FROM app.problem_attempts pa
-                WHERE pa.course_id = :search_space_id
+                WHERE pa.course_id = :search_space_id{practice_attempt_filter()}
                 GROUP BY 1
                 ORDER BY 1
                 """
@@ -242,7 +243,7 @@ async def _concept_rollup(db: AsyncSession, *, search_space_id: int) -> list[dic
                 FROM app.problem_attempts pa
                 JOIN app.problems p ON p.id = pa.problem_id
                 JOIN app.concepts c ON c.id = p.concept_id
-                WHERE pa.course_id = :search_space_id
+                WHERE pa.course_id = :search_space_id{practice_attempt_filter()}
                 GROUP BY c.id, c.display_name
                 ORDER BY attempts DESC, c.display_name ASC
                 """

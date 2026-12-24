@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-A",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -127,6 +127,7 @@
     "apollo/projections/performance.py": "apollo/projections/performance",
     "apollo/projections/performance_insights.py": "apollo/projections/performance-insights",
     "apollo/projections/performance_problems.py": "apollo/projections/performance-problems",
+    "apollo/projections/practice_filter.py": "apollo/projections/practice-filter",
     "apollo/projections/scorecard.py": "apollo/projections/scorecard",
     "apollo/provisioning/__init__.py": "apollo/provisioning/_index",
     "apollo/provisioning/authored_problem.py": "apollo/provisioning/authored-problem",
@@ -1042,6 +1043,14 @@
       "description": "performance_problems \u2014 the class-performance payload's per-problem problems[] block (best-wins letter distribution, full text, per-problem student list, and the per-reference-node right/wrong/unprobed breakdown that reuses the served topic score's own credit helper).",
       "owns": [
         "apollo/projections/performance_problems.py"
+      ]
+    },
+    "apollo/projections/practice-filter": {
+      "path": "docs/architecture/apollo/projections/practice-filter.md",
+      "kind": "leaf",
+      "description": "practice_filter \u2014 the two SQL fragments that keep practice attempts (stages 1 to 3) out of the teacher readers, empty while the stages latch is off.",
+      "owns": [
+        "apollo/projections/practice_filter.py"
       ]
     },
     "apollo/projections/scorecard": {
@@ -2380,6 +2389,7 @@
         "apollo/projections/performance",
         "apollo/projections/performance-insights",
         "apollo/projections/performance-problems",
+        "apollo/projections/practice-filter",
         "apollo/projections/scorecard"
       ]
     },

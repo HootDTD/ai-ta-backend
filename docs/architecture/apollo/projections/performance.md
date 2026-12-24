@@ -6,10 +6,11 @@ owns:
 related:
   - apollo/projections/performance-insights
   - apollo/projections/performance-problems
+  - apollo/projections/practice-filter
   - apollo/projections/classroom
   - apollo/overseer/topic-score
   - apollo/conversation/routing/router
-last_verified: 2026-08-12
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -83,6 +84,9 @@ byte-identical to best-wins.
 
 ## Invariants & gotchas
 
+- **Practice attempts are not counted.** With the stages latch on, attempt
+  totals, activity by day and the concept rollup add
+  [practice-filter](practice-filter.md)'s fragment.
 - **Reads what the LIVE path writes.** Unlike `classroom.mastery_heatmap`
   (over `app.learner_state`, empty until `APOLLO_GRAPH_SIM_LAYER3_ENABLED`
   flips), every source here is populated by the flag-independent grading /
