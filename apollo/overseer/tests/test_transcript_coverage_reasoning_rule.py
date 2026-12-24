@@ -173,6 +173,26 @@ async def test_readjudication_for_a_missing_verdict_keeps_the_rule() -> None:
     assert coverage["procedure_scores"] == {"p1": 0.85, "p2": 0.85}
 
 
+@pytest.mark.parametrize(
+    "entrypoint", [compute_transcript_coverage, compute_transcript_coverage_with_spans]
+)
+async def test_rule_off_adds_the_block_to_no_call_of_either_entry_point(
+    entrypoint: Callable[..., Any],
+) -> None:
+    runs = []
+    for kwargs in ({}, {"reasoning_rule": False}):
+        # p2 gets no verdict at first, so the re-adjudication call is covered too.
+        client = _client(_response("p1"), _response("p2"))
+        with patch("apollo.overseer.transcript_coverage.bounded_client", return_value=client):
+            result = await entrypoint(_TRANSCRIPT, _graph("p1", "p2"), _problem(), **kwargs)
+        runs.append((result, _requests(client)))
+
+    default, off = runs
+    assert off == default
+    assert len(off[1]) == 2
+    assert not any(_REASONING_CREDIT_INSTRUCTION in system for system, _u, _s in off[1])
+
+
 async def test_verdict_only_twin_accepts_the_rule() -> None:
     client = _client(_response("p1"))
     with patch("apollo.overseer.transcript_coverage.bounded_client", return_value=client):

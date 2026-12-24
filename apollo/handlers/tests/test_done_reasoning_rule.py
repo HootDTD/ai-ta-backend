@@ -135,3 +135,46 @@ async def test_attempt_without_a_course_id_grades_as_today(
     done.gpt.assert_awaited_once()
     assert "reasoning_rule" not in done.gpt.await_args_list[0].kwargs
     _assert_no_marker(done)
+
+
+async def _second_done(report: dict[str, Any]) -> dict[str, Any]:
+    """Done on an already graded attempt whose stored report is ``report``."""
+    db, sess, attempt, patches = _old_path_patches()  # type: ignore[no-untyped-call]
+    attempt.course_id = 7
+    attempt.result = "graded"
+    attempt.diagnostic_report = report
+    attempts = MagicMock()
+    attempts.scalars.return_value.first.return_value = attempt
+    db.execute = AsyncMock(
+        side_effect=[
+            MagicMock(scalar_one=MagicMock(return_value=sess)),
+            attempts,
+            MagicMock(scalar_one_or_none=MagicMock(return_value=MagicMock(xp_total=140))),
+        ]
+    )
+    # The replay computes its own zero-delta XP envelope, so the fixed stub goes.
+    patches = [p for p in patches if getattr(p, "attribute", None) != "compute_progress_envelope"]
+    for p in patches:
+        p.start()
+    try:
+        return await handle_done(db=db, neo=MagicMock(), session_id=11)
+    finally:
+        for p in reversed(patches):
+            p.stop()
+
+
+async def test_stored_grade_replay_keeps_todays_payload_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(_ENV, "7")
+    today: dict[str, Any] = {
+        "narrative": "You explained continuity well.",
+        "rubric": {"overall": {"score": 71, "letter": "B-"}},
+        "coverage": {"per_step": {"a": "covered"}},
+        "served_overall": {"score": 71, "letter": "B-"},
+    }
+
+    marked = await _second_done({**today, "reasoning_rule": REASONING_RULE_VERSION})
+
+    assert marked["already_graded"] is True
+    assert marked == await _second_done(today)
