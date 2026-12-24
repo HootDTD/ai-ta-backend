@@ -7,7 +7,7 @@ related:
   - apollo/overseer/diagnostic
   - apollo/overseer/topic-score
   - apollo/overseer/grounding
-last_verified: 2026-12-07
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -23,7 +23,7 @@ structured-JSON completion.
 ## Interface
 
 - `build_topic_narrative_prompt(result, *, problem_text, student_utterances=(),
-  course_evidence=None) -> (system, user)` — the `(system, user)` message pair.
+  course_evidence=None, exam=False) -> (system, user)` — the `(system, user)` message pair. `exam=True` (an Exam answer) replaces ONLY the system prompt's opening (`_TAUGHT_OPENING` → `_EXAM_OPENING`, which also tells the writer to say "your explanation" where the rules say Apollo or teaching); user message and schema are unchanged.
 - `sanitize_narrative(text, canonical_keys=()) -> str` — deterministic,
   idempotent output-side gate.
 - `humanize_key(key) -> str` — public since 2026-08-07: the same student-facing
