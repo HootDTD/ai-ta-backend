@@ -428,6 +428,7 @@ _AT = datetime(2026, 12, 23, tzinfo=UTC)
         # Stage 4 is never given a row.
         ({"stage": 4, "started_stage": 4}, {"stage", "started_stage"}),
         ({"stage": 1, "started_stage": 4}, {"started_stage"}),
+        ({"stage": 0, "started_stage": 2}, {"stage"}),
         # A session only ever drops to more help.
         ({"stage": 3, "started_stage": 2}, {"stage_order"}),
         # Exam and practice never turn into each other.
@@ -624,8 +625,57 @@ async def test_insert_rejects_a_problem_that_is_not_the_attempts(conn, ids):
         await _insert(conn, "app.stage_attempts", _stage_row(ids, problem_id=ids["p2"]))
 
 
+async def test_insert_is_bound_to_the_attempts_owner(conn, ids):
+    """The teacher can read a student's attempt and must not take its key."""
+    await _as(conn, TEACHER)
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids, user_id=TEACHER))
+
+
+async def test_insert_is_bound_to_the_attempts_course(conn, ids):
+    await conn.execute(
+        "INSERT INTO app.course_memberships (user_id, course_id, role) VALUES ($1, $2, 'student')",
+        OWNER,
+        ids["course_b"],
+    )
+    await _as(conn, OWNER)
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids, course_id=ids["course_b"]))
+
+
+async def test_a_removed_member_loses_access_to_their_own_rows(conn, ids):
+    await _insert(conn, "app.stage_attempts", _stage_row(ids))
+    await conn.execute("DELETE FROM app.course_memberships WHERE user_id = $1", OWNER)
+    await _as(conn, OWNER)
+    assert await conn.fetchval(_COUNT) == 0
+    assert await conn.execute(_CAS, ids["owner_p1"], 0) == "UPDATE 0"
+    # An UPDATE that reads no column skips the SELECT policy, so only the
+    # UPDATE policy can stop this one.
+    assert await conn.execute("UPDATE app.stage_attempts SET practice_rev = 1") == "UPDATE 0"
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids, "owner_p2"))
+
+
+async def test_insert_requires_membership_whatever_the_parent_table_allows(conn, ids):
+    # The parent's own RLS also hides it from a removed member; switching that off
+    # leaves the stage policy's membership clause as the only guard.
+    await conn.execute("ALTER TABLE app.problem_attempts DISABLE ROW LEVEL SECURITY")
+    await conn.execute("DELETE FROM app.course_memberships WHERE user_id = $1", OWNER)
+    await _as(conn, OWNER)
+    async with _rejected(conn, asyncpg.InsufficientPrivilegeError):
+        await _insert(conn, "app.stage_attempts", _stage_row(ids))
+
+
 @pytest.mark.parametrize(
-    "assignment", ["attempt_id = attempt_id", "started_stage = 3", "user_id = user_id"]
+    "assignment",
+    [
+        "attempt_id = attempt_id",
+        "started_stage = 3",
+        "user_id = user_id",
+        "course_id = course_id",
+        "problem_id = problem_id",
+        "created_at = created_at",
+    ],
 )
 async def test_identity_columns_cannot_be_updated(conn, ids, assignment):
     await _insert(conn, "app.stage_attempts", _stage_row(ids))
@@ -731,6 +781,31 @@ async def test_a_problem_with_a_stage_row_cannot_be_deleted(conn, ids):
         )
         == "r"
     )
+
+
+async def test_every_foreign_key_has_its_delete_action(conn):
+    """c = CASCADE, r = RESTRICT, n = SET NULL."""
+    rows = await conn.fetch(
+        "SELECT c.conrelid::regclass::text AS source, a.attname, "
+        "c.confrelid::regclass::text AS target, c.confdeltype::text AS action "
+        "FROM pg_constraint AS c JOIN pg_attribute AS a "
+        "ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] "
+        "WHERE c.contype = 'f' AND c.conrelid = ANY ($1::regclass[])",
+        [f"{schema}.{table}" for schema, table in _TABLES],
+    )
+    stage, script, job = (f"{schema}.{table}" for schema, table in _TABLES)
+    assert {tuple(row) for row in rows} == {
+        (stage, "attempt_id", "app.problem_attempts", "c"),
+        (stage, "course_id", "app.courses", "c"),
+        (stage, "user_id", "auth.users", "c"),
+        (stage, "problem_id", "app.problems", "r"),
+        (script, "problem_id", "app.problems", "c"),
+        (script, "course_id", "app.courses", "c"),
+        (job, "course_id", "app.courses", "c"),
+        (job, "concept_id", "app.concepts", "c"),
+        (job, "problem_id", "app.problems", "c"),
+        (job, "result_problem_id", "app.problems", "n"),
+    }
 
 
 async def test_teacher_deletes_still_work_with_job_rows(conn, ids):

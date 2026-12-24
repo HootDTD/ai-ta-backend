@@ -160,6 +160,9 @@ async def test_enqueue_is_deduplicated_on_one_connection(db_session, kind):
     )
     inserted = [(await db_session.execute(statement)).rowcount for _ in range(8)]
     assert inserted == [1, 0, 0, 0, 0, 0, 0, 0]
+    # A finished job frees its slot.
+    await db_session.execute(update(ProblemAuthoringJob).values(state="completed"))
+    assert (await db_session.execute(statement)).rowcount == 1
 
 
 @pytest.mark.parametrize(
