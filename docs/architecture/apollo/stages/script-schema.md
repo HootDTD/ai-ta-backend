@@ -30,7 +30,8 @@ stub: false
   input values plus earlier numeric results of the step.
 - `ProblemFacts`: `problem_text`, `given_values`, `target_unknown`, `steps`;
   `from_row(Problem)` or `from_payload(dict)`.
-- `strict_json_schema(model)`, `SCRIPT_DRAFT_SCHEMA`, `script_sha(stored)`.
+- `strict_json_schema(model)`, `SCRIPT_DRAFT_SCHEMA`, `script_sha(stored)`,
+  `document_sha(column_value)`.
 
 ## Invariants & gotchas
 

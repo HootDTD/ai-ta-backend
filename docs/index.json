@@ -209,6 +209,7 @@
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/script_eval.py": "apollo/stages/script_eval",
     "apollo/stages/script_schema.py": "apollo/stages/script_schema",
+    "apollo/stages/script_store.py": "apollo/stages/script_writer",
     "apollo/stages/script_writer.py": "apollo/stages/script_writer",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
@@ -354,6 +355,7 @@
     "retrieval/reranker.py": "rag-pipeline/reranker",
     "retrieval/store_bias.py": "rag-pipeline/store-bias",
     "ruff.toml": "platform/ci-workflows",
+    "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
     "scripts/db/check-migration-drift.mjs": "platform/ops-db-tooling",
@@ -1510,9 +1512,10 @@
     "apollo/stages/script_writer": {
       "path": "docs/architecture/apollo/stages/script-writer.md",
       "kind": "leaf",
-      "description": "Writes a problem's step script with one model call and at most one repair, from the problem and excerpts of the course material.",
+      "description": "Writes a problem's step script with one model call and at most one repair, stores it, and runs that over a course's problems.",
       "owns": [
-        "apollo/stages/script_writer.py"
+        "apollo/stages/script_writer.py",
+        "apollo/stages/script_store.py"
       ]
     },
     "apollo/stages/scripts": {
@@ -1979,14 +1982,15 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer) and the web-textbook ingest CLI, run manually via python -m scripts.<name>",
+      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
         "scripts/seed_canon_projection.py",
         "scripts/seed_premade_concepts.py",
         "scripts/seed_andes_classroom.py",
-        "scripts/ingest_web_textbook.py"
+        "scripts/ingest_web_textbook.py",
+        "scripts/apollo_write_step_scripts.py"
       ]
     },
     "platform/vendor-openai-client": {

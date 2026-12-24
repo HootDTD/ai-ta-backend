@@ -306,7 +306,12 @@ def _strict(node: Mapping[str, Any]) -> dict[str, Any]:
 SCRIPT_DRAFT_SCHEMA: dict[str, Any] = strict_json_schema(ScriptDraft)
 
 
-def script_sha(script: StoredScript) -> str:
-    """sha256 of the script in canonical JSON; an attempt pins the one it started with."""
-    canonical = json.dumps(script.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+def document_sha(document: Mapping[str, Any]) -> str:
+    """sha256 of a stored ``script`` column value in canonical JSON."""
+    canonical = json.dumps(document, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def script_sha(script: StoredScript) -> str:
+    """The sha of a usable script; an attempt pins the one it started with."""
+    return document_sha(script.model_dump(mode="json"))

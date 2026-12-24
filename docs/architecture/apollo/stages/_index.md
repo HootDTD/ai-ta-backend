@@ -27,7 +27,7 @@ storage exist; no stage other than 4 is served.
 | [sympy-eval](sympy-eval.md) | Authoring-time SymPy: exact values, rounding tolerance, symbolic checks | `apollo/stages/sympy_eval.py` |
 | [script-checks](script-checks.md) | The residual check against reference equations and the wrong-answer diagnostics | `apollo/stages/residual.py`, `diagnostics.py` |
 | [script-eval](script-eval.md) | From a draft to a stored script or the reasons it is not usable | `apollo/stages/script_eval.py` |
-| [script-writer](script-writer.md) | Excerpts, the writing prompt, one call and at most one repair | `apollo/stages/script_writer.py` |
+| [script-writer](script-writer.md) | Excerpts, the writing prompt, one call and at most one repair; storing and the course run | `apollo/stages/script_writer.py`, `script_store.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is
