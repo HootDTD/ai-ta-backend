@@ -206,6 +206,7 @@
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/units.py": "apollo/stages/numparse",
+    "apollo/stages/worked_line.py": "apollo/stages/safe_expr",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -1467,9 +1468,10 @@
     "apollo/stages/safe_expr": {
       "path": "docs/architecture/apollo/stages/safe-expr.md",
       "kind": "leaf",
-      "description": "The AST allowlist every model-written expression passes, and the SymPy-free evaluator and perturbations over it.",
+      "description": "The AST allowlist every model-written expression passes, the SymPy-free evaluator and perturbations over it, and the worked-line printer.",
       "owns": [
-        "apollo/stages/safe_expr.py"
+        "apollo/stages/safe_expr.py",
+        "apollo/stages/worked_line.py"
       ]
     },
     "apollo/stages/scripts": {
