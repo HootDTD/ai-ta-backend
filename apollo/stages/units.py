@@ -100,7 +100,39 @@ KNOWN_UNIT_TEXTS: tuple[str, ...] = (
     *("%", "deg", "rad"),
 )
 
+# Words that carry a unit on into the next one.
+UNIT_CONNECTORS = frozenset("per a an each every over square cubic sq cu".split())
+_JOINED_WORDS = re.compile(r"(?<![A-Za-z])([A-Za-z]+)([.-])(?=([A-Za-z]+))")
+
+
+def is_unit_word(word: str) -> bool:
+    return word in _SYMBOLS or word.lower() in _WORDS
+
+
+def join_unit_words(text: str) -> str:
+    """``"N.m"`` and ``"meters-per-second"`` spelled the way the table reads them.
+
+    Same length as ``text``, so positions still point into the original.
+    """
+
+    def joined(match: re.Match[str]) -> str:
+        left, right = match[1], match[3]
+        parts = [
+            is_unit_word(word) or word.lower() in UNIT_CONNECTORS | {"squared", "cubed"}
+            for word in (left, right)
+        ]
+        if not all(parts):
+            return match[0]
+        return left + ("*" if is_unit_word(left) and is_unit_word(right) else " ")
+
+    return _JOINED_WORDS.sub(joined, text)
+
+
 _TOKEN = re.compile(r"(?P<word>[A-Za-z$%°]+)|(?P<power>\^-?\d|-?\d)|(?P<op>[*/])|(?P<gap>\s+)")
+
+
+def _powered(match: re.Match[str]) -> str:
+    return f"{match[2]}^{2 if match[1].lower() == 'square' else 3}"
 
 
 def parse_unit(text: str) -> Unit | None:
@@ -112,7 +144,10 @@ def parse_unit(text: str) -> Unit | None:
     # numparse imports this module, so its normaliser is imported here.
     from apollo.stages.numparse import normalise
 
-    expression = normalise(text).strip().rstrip(".,;:!?")
+    expression = join_unit_words(normalise(text).strip().rstrip(".,;:!?"))
+    expression = re.sub(
+        r"\b(square|cubic)\s+([A-Za-z]+)", _powered, expression, flags=re.IGNORECASE
+    )
     expression = re.sub(r"\bper\b", "/", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\s*\bsquared\b", "^2", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\s*\bcubed\b", "^3", expression, flags=re.IGNORECASE)

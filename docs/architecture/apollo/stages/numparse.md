@@ -19,18 +19,24 @@ stub: false
 - `select_answer(text, symbol) -> (NumberReading | None, all)`: the number to
   judge. In order: after the last `=`/`≈` of the clause starting at the last
   `<symbol> =`; after the last `=`/`≈`; the only number; the last number.
+- `select_with_certainty(text, symbol)`: the same, plus whether the choice is
+  more than a guess: the only number; the one number of the symbol's clause; or
+  the last number, after an `=` with no name in front of it.
 - `prepare(text)`: the text `start`/`end` index (normalised, `(1)/(2)` as `1/2`).
 - `normalise(text, *, fraction)`: unicode spaces, minus signs, super and
   subscripts, and the LaTeX subset students type. `fraction` is what `\frac`
   becomes.
 - `unit_after(tail, currency) -> (text, Unit | None, unknown, used)`: the unit
   at the start of `tail`; `exprread` uses it to recognise unknown units.
+- `unit_stops(rest)`: nothing after a unit could still belong to it.
+- `join_unit_words(text)` (same length), `is_unit_word`, `UNIT_CONNECTORS`.
 - `parse_unit(text) -> Unit | None`, `conversion_factor(from_unit, to_unit)`,
   `KNOWN_UNIT_TEXTS` (the units a step script may name), `NO_DIMS`,
   `CURRENCY_DIMS`.
 
 `NumberReading(readings, raw, start, end, exact, percent, unit, unit_text,
-unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
+unit_unknown, unit_open)`. `unit_open`: the message goes on after the unit
+(anything but the end, punctuation, a bracket or `=`). `readings` holds `(value, quantum)` pairs, most likely first.
 
 ## Invariants & gotchas
 
@@ -41,8 +47,16 @@ unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
   trailing zeros gives one reading per possible quantum; 0 marks an exact
   integer fraction. Space-grouped digits also give the readings without the
   leading groups (`section 2 162 555 Pa`).
-- A comma followed by three digits is a thousands separator, never a decimal
-  comma.
+- A comma followed by three digits is read as a thousands separator, except
+  after a lone 0 (`0,697` is a decimal). `numeric_verdict` asks again when the
+  decimal reading of `1,500` would not be a miss.
+- Rule for misses (stated in `numeric_verdict._only_if_understood`): the reader
+  must say when it has not read all of a unit. `.`, `·` or `-` between unit
+  words, `per`, `square`, `cubic`, `squared`, `cubed` and signed exponents are
+  read. Any other unit-like text after a unit (`m.p.s`, `meters a second`,
+  `m s -1`, `m persecond`) makes the whole run `unit_unknown`, so none of its
+  digits is a second number. "Unit-like": a table word, a foreign unit, a
+  connector, or a word of 3 letters or fewer that is not ordinary prose.
 - Only the first 8000 characters are read. A caller scanning longer text must
   split it. Numbers over 49 digits are dropped.
 - `start` and `end` index `prepare(text)`, not the input.

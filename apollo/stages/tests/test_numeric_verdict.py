@@ -16,6 +16,7 @@ from hypothesis import strategies as st
 
 from apollo.stages.exprread import read_constant
 from apollo.stages.numeric_verdict import NumericVerdict, judge_numeric, judge_symbolic
+from apollo.stages.numparse import find_numbers
 from apollo.stages.script_schema import Diagnostic, StoredNumericCheck, StoredSymbolicCheck
 from apollo.stages.tests.source_scan import REPO, scanned_files
 
@@ -602,3 +603,230 @@ def test_ms_to_the_minus_one_is_asked_again_not_missed(message: str) -> None:
     """Rule 9: courses write ms^-1 for m/s, SI reads it as per millisecond."""
     verdict = judge_numeric(message, _check("4", "m/s", symbol="v2"))
     assert verdict.outcome == "unit_unknown"
+
+
+def _plain(symbol: str, expected: str, unit: str | None) -> StoredNumericCheck:
+    return _check(expected, unit, symbol=symbol)
+
+
+_SPEED = _plain("v2", "4", "m/s")
+_DENSITY = _plain("rho", "1000", "kg/m^3")
+_PRESSURE = _plain("P2", "194000", "Pa")
+_WORK = _plain("W", "500", "J")
+_GRAVITY = _plain("g", "9.81", "m/s^2")
+_PRICE = _plain("C", "250", "dollars")
+_RATIO = _plain("T", "0.697", None)
+
+
+@pytest.mark.parametrize(
+    ("check", "text", "readable"),
+    [
+        (_SPEED, "4 m.s^-1", True),
+        (_SPEED, "4 m.s-1", True),
+        (_SPEED, "4 m·s⁻¹", True),
+        (_SPEED, "4 meters a second", False),
+        (_SPEED, "4 meters-per-second", True),
+        (_SPEED, "4 meters each second", False),
+        (_SPEED, "4 m.p.s", False),
+        (_SPEED, "4 m (per second)", False),
+        (_SPEED, "4 m s -1", False),
+        (_SPEED, "4 metres persecond", False),
+        (_SPEED, "4 m s to the minus one", False),
+        (_SPEED, "4 m over s", False),
+        (_SPEED, "4 m . s^-1", False),
+        (_SPEED, "4 m s- 1", False),
+        (_SPEED, "4 m•s^-1", True),
+        (_DENSITY, "1000 kg per cubic metre", True),
+        (_DENSITY, "1000 kg.m^-3", True),
+        (_DENSITY, "1000 kg per cu. m", False),
+        (_DENSITY, "1000 kg per metre cubed", True),
+        (_PRESSURE, "194000 newtons per square metre", True),
+        (_PRESSURE, "194000 N.m^-2", True),
+        (_GRAVITY, "9.81 m.s^-2", True),
+        (_WORK, "500 N.m", True),
+        (_WORK, "500 newton-meters", True),
+        (_RATIO, "0,697", True),
+        (_RATIO, "T = 0,697", True),
+        (_RATIO, "0,6970", True),
+        (_PRESSURE, "194 kPa (to 3 sig figs)", False),
+        (_PRESSURE, "P2 = 194000 Pa (v1 = 2 m/s)", True),
+        (_SPEED, "P2 = 194000 Pa (v2 is 4 m/s, v1 = 2 m/s)", False),
+        (_RATIO, "1.000,697", False),
+        (_plain("x", "1.5", None), "1,500", False),
+        (_plain("x", "1.5", "m"), "x = 1,500 m", False),
+    ],
+)
+def test_a_correct_answer_in_an_awkward_spelling_is_never_a_miss(
+    check: StoredNumericCheck, text: str, readable: bool
+) -> None:
+    """Rule 9: a miss only on a fully read answer; readable spellings are accepted."""
+    verdict = judge_numeric(text, check)
+    assert not verdict.is_miss, verdict
+    if readable:
+        assert verdict.outcome == "correct", verdict
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        (_PRESSURE, "200 kPa (to 3 sig figs)"),
+        (_SPEED, "I used 2 and 9 and got 7"),
+        (_SPEED, "v1 = 2 and then it is 7"),
+        (_SPEED, "v2 = 2*9 m/s"),
+        (_SPEED, "5 m.p.s"),
+        (_PRESSURE, "P2 = 5 psi.m-2"),
+        (_RATIO, "5 ft.s^-1"),
+    ],
+)
+def test_a_guess_or_a_half_read_answer_is_not_a_miss(check: StoredNumericCheck, text: str) -> None:
+    """Rule 9: unsure which number, or what unit, means asking again."""
+    verdict = judge_numeric(text, check)
+    assert verdict.outcome in ("ambiguous", "unit_unknown"), verdict
+
+
+@pytest.mark.parametrize(
+    ("text", "unit_text"),
+    [("4 m.p.s", "m.p.s"), ("4 m s -1", "m s -1"), ("4 meters a second", "meters a second")],
+)
+def test_an_unread_unit_run_is_consumed_whole(text: str, unit_text: str) -> None:
+    """No digit of a unit nobody could read is taken for a second number."""
+    (number,) = find_numbers(text)
+    assert (number.unit_unknown, number.unit_text) == (True, unit_text)
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        (_SPEED, "5 m/s"),
+        (_SPEED, "4 kg"),
+        (_SPEED, "v2 = 5 m/s."),
+        (_SPEED, "I think it's 4 kg"),
+        (_SPEED, "v2 = 3*2 = 6 m/s"),
+        (_SPEED, "3 * 2 = 6"),
+        (_DENSITY, "1000 kg"),
+        (_PRESSURE, "P2 = 200,500 Pa"),
+        (_WORK, "500 N"),
+        (_GRAVITY, "9.81 m/s"),
+        (_PRICE, "$310"),
+        (_RATIO, "0,9"),
+        (_RATIO, "1,500"),
+        (_SPEED, "3 m/s a lot"),
+    ],
+)
+def test_a_plainly_written_mistake_is_still_a_miss(check: StoredNumericCheck, text: str) -> None:
+    """Rule 9: asking again must not swallow real mistakes."""
+    assert judge_numeric(text, check).is_miss
+
+
+_SPELLINGS: list[tuple[StoredNumericCheck, str, list[str]]] = [
+    (
+        _SPEED,
+        "4",
+        [
+            " m/s",
+            " m.s^-1",
+            " m.s-1",
+            " m·s⁻¹",
+            " m s^-1",
+            " m*s^-1",
+            " meters per second",
+            " meters-per-second",
+            " meters a second",
+            " metres each second",
+            " m.sec^-1",
+            " m per sec",
+            " m persecond",
+            " m.p.s",
+            " mps",
+            " m s -1",
+            " ms^-1",
+            " m/sec",
+            r" \text{m}\cdot\text{s}^{-1}",
+            " m over s",
+            " m . s^-1",
+            " m s- 1",
+            " m÷s",
+            " m_s^-1",
+            "",
+        ],
+    ),
+    (
+        _DENSITY,
+        "1000",
+        [
+            " kg/m^3",
+            " kg/m³",
+            " kg.m^-3",
+            " kg m-3",
+            " kg per cubic metre",
+            " kg/cubic metre",
+            " kilograms per metre cubed",
+            " kg per cu m",
+            " kg a cubic meter",
+            " kg/m.m.m",
+        ],
+    ),
+    (
+        _PRESSURE,
+        "194000",
+        [
+            " Pa",
+            " N/m^2",
+            " N.m^-2",
+            " newtons per square metre",
+            " N per sq m",
+            " newton/square-metre",
+            " pascals",
+            " N m-2",
+        ],
+    ),
+    (_WORK, "500", [" J", " N.m", " N·m", " newton-meters", " newton meters", " N-m", " joules"]),
+    (
+        _GRAVITY,
+        "9.81",
+        [
+            " m/s^2",
+            " m.s^-2",
+            " m s-2",
+            " m/s/s",
+            " meters per second squared",
+            " metres per square second",
+            " m per second per second",
+            " m/sec2",
+        ],
+    ),
+    (_PRICE, "250", [" dollars", " USD", "", " dollars total", " dollars per unit"]),
+    (_RATIO, "0.697", ["", " units", " ratio", " - no units"]),
+]
+_DECORATIONS = [
+    ("", ""),
+    ("", "."),
+    ("{s} = ", ""),
+    ("I think it is ", " I guess"),
+    ("≈ ", ", roughly"),
+    ("", " (to 3 sig figs)"),
+    ("", " (v1 = 2 m/s)"),
+    ("after 2 tries: ", "!"),
+]  # fmt: skip
+_DECORATED = [
+    (check, f"{before.format(s=check.symbol)}{value}{unit}{after}")
+    for check, value, units in _SPELLINGS
+    for unit in units
+    for before, after in _DECORATIONS
+]
+
+
+def test_no_decorated_correct_answer_is_a_miss() -> None:
+    """Rule 9 itself: whatever surrounds a right answer, it never costs a try."""
+    assert len(_DECORATED) >= 200
+    missed = [(text, v) for check, text in _DECORATED if (v := judge_numeric(text, check)).is_miss]
+    assert not missed, (len(missed), missed[:10])
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [(_SPEED, "4 m/s a lot"), (_SPEED, "4 m/s per the table"), (_SPEED, "4 m/s-ish")],
+)
+def test_prose_after_a_unit_does_not_make_it_unread(check: StoredNumericCheck, text: str) -> None:
+    """Rule 10: only unit-like text after a unit is more unit."""
+    assert judge_numeric(text, check).outcome == "correct"

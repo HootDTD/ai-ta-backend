@@ -48,6 +48,18 @@ in the check's unit.
 5. `wrong`, with a cause from `check.diagnostics` only for 4 or more written
    figures or an exact match, and only what every match shares.
 
+## The rule for a miss
+
+The misses are `wrong` and `wrong_unit`, the only outcomes that cost a try. One
+gate (`_only_if_understood`) lets them stand only when the answer was fully
+understood. Otherwise the outcome is:
+
+- `unit_unknown`: the unit was not read in full, or (`wrong_unit` only) the
+  message goes on after the unit (`4 m in one second`).
+- `ambiguous`: which number answers is a guess (`select_with_certainty`);
+  another number in the message is not a miss; or the decimal-comma reading of
+  `1,500` is not a miss.
+
 ## Invariants & gotchas
 
 - The script writer's claimed value, the cold solve and the student all go

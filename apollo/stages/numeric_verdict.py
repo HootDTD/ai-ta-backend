@@ -10,12 +10,18 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from typing import Literal
 
 from apollo.stages.exprread import matches_samples, read_constant, read_expression
-from apollo.stages.numparse import NumberReading, prepare, select_answer, unit_after
+from apollo.stages.numparse import (
+    NumberReading,
+    prepare,
+    select_with_certainty,
+    unit_after,
+    unit_stops,
+)
 from apollo.stages.rounding import accept, is_too_coarse, written_sig_figs
 from apollo.stages.safe_expr import (
     ExpressionError,
@@ -54,6 +60,8 @@ SymbolicVerdict = Literal["correct", "wrong", "unreadable"]
 _ACCEPTED = frozenset({"correct", "correct_rounded", "unit_missing"})
 _DIAGNOSIS_SIG_FIGS = 4
 _EXACT_ALLOWANCE = Decimal("1e-9")
+# One comma and three digits: "1,500" may be fifteen hundred or one and a half.
+_COMMA_EITHER_WAY = re.compile(r"\D*[1-9]\d{0,2},\d{3}(?![\d.,])[^\d,]*")
 # Scale words (thousand and up) are the only dimensionless units that do not say
 # what kind of quantity was written, unlike a percent or an angle.
 _SMALLEST_SCALE_WORD = 1000
@@ -143,10 +151,67 @@ def _judge(
     reported: Mapping[str, Decimal],
     later: Sequence[StoredNumericCheck],
 ) -> NumericVerdict:
-    number, numbers = _answer(message, check.symbol)
+    number, numbers, certain = _answer(message, check.symbol)
     if number is None:
         return NumericVerdict("no_number")
     target = _target(check)
+    verdict = _decide(number, numbers, check, target, inputs, reported, later)
+    return _only_if_understood(verdict, number, numbers, target, certain)
+
+
+def _only_if_understood(
+    verdict: NumericVerdict,
+    number: NumberReading,
+    numbers: tuple[NumberReading, ...],
+    target: _Target,
+    certain: bool,
+) -> NumericVerdict:
+    """The one gate on a miss (``wrong``, ``wrong_unit``), which costs the student a try.
+
+    It stands only when the answer was fully understood: the whole unit was
+    read, it is certain which number answers, and no other reading of the
+    message is right. Anything less is asked again.
+    """
+    if not verdict.is_miss:
+        return verdict
+    outcome: Outcome
+    if number.unit_unknown or (verdict.outcome == "wrong_unit" and number.unit_open):
+        outcome = "unit_unknown"
+    elif not certain or _other_reading_holds(number, numbers, target):
+        outcome = "ambiguous"
+    else:
+        return verdict
+    return NumericVerdict(
+        outcome,
+        value=None if outcome == "unit_unknown" else verdict.value,
+        written=verdict.written,
+        unit=verdict.unit,
+    )
+
+
+def _other_reading_holds(
+    number: NumberReading, numbers: tuple[NumberReading, ...], target: _Target
+) -> bool:
+    others = [n for n in numbers if n.start != number.start]
+    if _COMMA_EITHER_WAY.fullmatch(number.raw):
+        value, quantum = number.readings[0]
+        others.append(replace(number, readings=((value.scaleb(-3), quantum.scaleb(-3)),)))
+    return any(
+        (match := _compare(other, target)) is not None and match.outcome != "wrong_unit"
+        for other in others
+    )
+
+
+def _decide(
+    number: NumberReading,
+    numbers: tuple[NumberReading, ...],
+    check: StoredNumericCheck,
+    target: _Target,
+    inputs: Mapping[str, Decimal],
+    reported: Mapping[str, Decimal],
+    later: Sequence[StoredNumericCheck],
+) -> NumericVerdict:
+    """What the number read says, before asking whether it was read well enough."""
     if match := _compare(number, target):
         return _verdict(number, match)
 
@@ -162,7 +227,6 @@ def _judge(
             return _verdict(number, _Match("early", value), matched_symbol=other.symbol)
     if any(_accepted(n, target) for n in numbers if n.start != number.start):
         return _verdict(number, _Match("ambiguous", value))
-
     cause, part = _diagnose(number, check, target)
     return _verdict(
         number,
@@ -195,16 +259,21 @@ def _verdict(
     )
 
 
-def _answer(message: str, symbol: str) -> tuple[NumberReading | None, tuple[NumberReading, ...]]:
-    """(what to judge, every plain number). A closed form wins over its own digits."""
-    number, numbers = select_answer(message, symbol)
+def _answer(
+    message: str, symbol: str
+) -> tuple[NumberReading | None, tuple[NumberReading, ...], bool]:
+    """(what to judge, every plain number, whether that choice is certain).
+
+    A closed form wins over its own digits.
+    """
+    number, numbers, certain = select_with_certainty(message, symbol)
     if constant := read_constant(message):
         value, unit_text = constant
         unit = parse_unit(unit_text) if unit_text else None
         unknown = bool(unit_text) and unit is None
-        return _closed_form(value, unit_text, unit, unknown), numbers
+        return _closed_form(value, unit_text, unit, unknown), numbers, True
     if number is None:
-        return None, numbers
+        return None, numbers, False
 
     text = prepare(message)
     breaks = _CONSTANT_THEN_NUMBER.sub(lambda m: m[1] + ";" * len(m[2]), text)
@@ -213,10 +282,15 @@ def _answer(message: str, symbol: str) -> tuple[NumberReading | None, tuple[Numb
             constant = read_constant(span[0])
             if constant is None:
                 # Part of an expression nobody can read: its digits are not the answer.
-                return None, numbers
-            unit_text, unit, unknown, _ = unit_after(text[span.end() :], False)
-            return _closed_form(constant[0], unit_text, unit, unknown), numbers
-    return number, numbers
+                return None, numbers, False
+            tail = text[span.end() :]
+            unit_text, unit, unknown, used = unit_after(tail, False)
+            # The expression's own digits are not rival answers.
+            alone = all(span.start() <= n.start < span.end() for n in numbers)
+            closed = _closed_form(constant[0], unit_text, unit, unknown)
+            unit_open = used > 0 and not unit_stops(tail[used:])
+            return replace(closed, unit_open=unit_open), numbers, certain or alone
+    return number, numbers, certain
 
 
 def _closed_form(value: Decimal, unit_text: str, unit: Unit | None, unknown: bool) -> NumberReading:

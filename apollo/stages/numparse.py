@@ -10,7 +10,15 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
-from apollo.stages.units import CURRENCY_DIMS, NO_DIMS, Unit, parse_unit
+from apollo.stages.units import (
+    CURRENCY_DIMS,
+    NO_DIMS,
+    UNIT_CONNECTORS,
+    Unit,
+    is_unit_word,
+    join_unit_words,
+    parse_unit,
+)
 
 MAX_TEXT_CHARS = 8000
 # A longer run of digits is not an answer, and its trailing zeros would give one
@@ -24,7 +32,9 @@ _CHARACTERS = str.maketrans(
         **dict.fromkeys("\u00a0\u2007\u2008\u2009\u202f", " "),
         "\u2212": "-",
         "\u2013": "-",
-        **dict.fromkeys("×·⋅∙", "*"),
+        "\u2010": "-",
+        "\u2011": "-",
+        **dict.fromkeys("×·⋅∙•‧", "*"),
     }
 )
 _LATEX_TEXT = (
@@ -96,6 +106,8 @@ class NumberReading:
     unit: Unit | None
     unit_text: str
     unit_unknown: bool
+    # The message goes on after the unit, so the unit may not be all of it.
+    unit_open: bool = False
 
 
 _NUMBER = re.compile(
@@ -106,7 +118,8 @@ _NUMBER = re.compile(
     (?:
         10\^\(?(?P<power>[-+]?\d{1,3})(?!\d)\)?
       | (?:
-            (?P<whole>\d{1,3}(?:[,\ ]\d{3})+(?!\d)|\d+)
+            # "0,697" is a decimal comma: nobody groups thousands after a lone 0.
+            (?P<whole>(?!0[,\ ])\d{1,3}(?:[,\ ]\d{3})+(?!\d)|\d+)
             # "375,56" is a decimal comma; "1,2,3" is a list.
             (?P<fraction>\.\d+|,(?<!\d,\d,)(?<!\d,\d\d,)\d+(?!,\d))?
           | (?P<bare>\.\d+)
@@ -132,7 +145,7 @@ _UNIT_TOKEN = re.compile(
 )
 _MAX_UNIT_TOKENS = 5
 _SHORT_WORDS = frozenset(
-    "a all am an and any are as at be but by can did do due eg for fee get go got had has he how "
+    "ish lot bit few big tad a all am an and any are as at be but by can did do due eg for fee get go got had has he how "
     "i ie if in is it its me my net new no not now of off ok on one or our out per pm set so tax "
     "the then to too two up us use via vs was way we who why yes yet you".split()
 )
@@ -166,8 +179,92 @@ def _is_binary_minus(text: str, sign_at: int) -> bool:
     return previous.isalpha() and (spaced_after or not spaced_before)
 
 
+_RUN_PART = re.compile(
+    r"(?P<mark>\ ?[.*/^_(\-÷⁄]{0,3}\ ?)(?:(?P<word>[A-Za-z$°]+)|(?P<digit>\d{1,2}(?!\d)))\)?"
+)
+_AFTER_CONNECTOR = re.compile(r"[\ -]*(?:(?:1|one)\ )?\(?([A-Za-z°]+)")
+# Where a unit can stop: the end, punctuation, a bracket or an equals sign.
+# A full stop or comma counts only when it is written against the unit: "m . s" goes on.
+_UNIT_END = re.compile(r"[\ \"'*]*(?:$|[;!?\n()\[\]{}=≈])|[.,:](?![A-Za-z0-9])")
+
+
+def _unit_like(word: str) -> bool:
+    lowered = word.lower()
+    return (
+        is_unit_word(word)
+        or lowered in _FOREIGN_UNIT_WORDS | UNIT_CONNECTORS
+        or (len(word) <= 3 and lowered not in _SHORT_WORDS)
+        or any(
+            lowered.startswith(head) and is_unit_word(lowered[len(head) :])
+            for head in ("per", "square", "cubic")
+        )
+    )
+
+
+def unit_stops(rest: str) -> bool:
+    """Whether nothing after a unit could still belong to it."""
+    return bool(_UNIT_END.match(rest))
+
+
+def _more_unit(tail: str, position: int, read: bool) -> int:
+    """Where the unit-like text starting at ``position`` stops (``position`` if none does).
+
+    ``read`` says a unit was read up to here.
+    """
+    connected = False
+    while match := _RUN_PART.match(tail, position):
+        mark, word, digit = match["mark"].strip(), match["word"], match["digit"]
+        glued = match["mark"] == mark
+        if "." in mark and not (glued and mark == "."):
+            break
+        if digit:
+            # An exponent ("m.s-1", "m s -1"), or the 1 of "every 1 second".
+            exponent = (
+                read
+                and (
+                    glued
+                    or (
+                        mark in ("-", "^")
+                        and match["mark"].strip(" ") == mark
+                        and not (match["mark"][0] == match["mark"][-1] == " ")
+                    )
+                )
+                and not (not glued and re.match(r"\ ?[A-Za-z]", tail[match.end() :]))
+            )
+            if not (exponent or (connected and digit == "1")):
+                break
+        elif word.lower() in UNIT_CONNECTORS:
+            following = _AFTER_CONNECTOR.match(tail, match.end())
+            after_per = read and word.lower() == "per"
+            if not following or not (
+                _unit_like(following[1])
+                or (after_per and following[1].lower() not in _SHORT_WORDS | {"unit", "units"})
+            ):
+                break
+        elif word.lower() in ("squared", "cubed"):
+            if not read:
+                break
+        elif word.lower() == "to":
+            if not (read and re.match(r"\ the\b", tail[match.end() :])):
+                break
+        elif mark in (".", "-") or (not mark and glued):
+            # Glued to the unit, a letter or a digit is part of it.
+            if not (_unit_like(word) or (read and not mark)):
+                break
+        elif mark in ("", "("):
+            if not (connected or (read and is_unit_word(word))):
+                break
+        elif not (read or _unit_like(word)):
+            break
+        connected = True
+        position = match.end()
+    return position
+
+
 def unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
     """(unit text, unit, unknown, characters used) for the text after a number."""
+    # Only the start of the tail can be a unit, and the whole tail can be long.
+    written, tail = tail, join_unit_words(tail[:200]) + tail[200:]
     tokens: list[tuple[str, int]] = []
     position = 0
     while len(tokens) < _MAX_UNIT_TOKENS:
@@ -196,6 +293,12 @@ def unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
             or (len(first) <= 3 and lowered not in _SHORT_WORDS)
         ):
             unknown = first
+
+    start = tokens[0][1] if unknown else used
+    end = _more_unit(tail, start, bool(unknown) or (found is not None and used > 0))
+    if end > start:
+        # Half a unit is no unit, and none of its digits is another number.
+        return written[:end].strip(), None, True, end
 
     if currency and not unknown:
         if found is not None and found.dims not in (NO_DIMS, CURRENCY_DIMS):
@@ -288,6 +391,7 @@ def _read(text: str, match: re.Match[str]) -> tuple[NumberReading, int] | None:
         unit=unit,
         unit_text=unit_text,
         unit_unknown=unknown,
+        unit_open=used > 0 and not unit_stops(text[end + used :]),
     )
     return number, end + used
 
@@ -317,10 +421,11 @@ _CLAUSE_END = re.compile(
 
 def _after_symbol(
     text: str, symbol: str, numbers: tuple[NumberReading, ...]
-) -> NumberReading | None:
+) -> tuple[NumberReading, ...]:
+    """The numbers after the last ``=`` of the clause starting at ``<symbol> =``."""
     parts = re.findall(r"[A-Za-z]+|\d+", symbol)
     if not parts:
-        return None
+        return ()
     spelled = "_?".join(parts)
     heads = list(
         re.finditer(
@@ -328,12 +433,16 @@ def _after_symbol(
         )
     )
     if not heads:
-        return None
+        return ()
     start = heads[-1].end()
     stop = _CLAUSE_END.search(text, start)
     end = stop.start() if stop else len(text)
     start = max(start, text.rfind("=", start, end) + 1, text.rfind("≈", start, end) + 1)
-    return next((n for n in numbers if start <= n.start < end), None)
+    return tuple(n for n in numbers if start <= n.start < end)
+
+
+# "v1 =", "h =": the equals sign belongs to something with a name.
+_NAMED = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\^\*|\*)?\s*$")
 
 
 def select_answer(
@@ -342,13 +451,23 @@ def select_answer(
     """(the number to judge, every number). In order: after the last ``=``/``≈``
     of the clause starting at the last ``<symbol> =``; after the last ``=``/``≈``;
     the only number; the last number."""
+    chosen, numbers, _ = select_with_certainty(text, symbol)
+    return chosen, numbers
+
+
+def select_with_certainty(
+    text: str, symbol: str | None
+) -> tuple[NumberReading | None, tuple[NumberReading, ...], bool]:
+    """``select_answer``, and whether the choice is more than a guess."""
     prepared = prepare(text)
     numbers = _numbers_in(prepared)
     if not numbers:
-        return None, numbers
-    if symbol and (chosen := _after_symbol(prepared, symbol, numbers)):
-        return chosen, numbers
+        return None, numbers, False
+    only = len(numbers) == 1
+    if symbol and (clause := _after_symbol(prepared, symbol, numbers)):
+        return clause[0], numbers, only or len(clause) == 1
     equals = max(prepared.rfind("="), prepared.rfind("≈"))
     if equals >= 0 and (chosen := next((n for n in numbers if n.start > equals), None)):
-        return chosen, numbers
-    return numbers[-1], numbers
+        unnamed = not _NAMED.search(prepared[:equals])
+        return chosen, numbers, only or (chosen is numbers[-1] and unnamed)
+    return numbers[-1], numbers, only
