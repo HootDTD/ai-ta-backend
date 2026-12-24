@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-A",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -202,10 +202,12 @@
     "apollo/stages/exam/snapshot.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/submit.py": "apollo/stages/exam/routes",
     "apollo/stages/guards.py": "apollo/stages/guards",
+    "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
+    "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/topup_hook.py": "apollo/stages/topup",
@@ -1466,6 +1468,14 @@
         "apollo/stages/replay.py"
       ]
     },
+    "apollo/stages/history": {
+      "path": "docs/architecture/apollo/stages/history.md",
+      "kind": "leaf",
+      "description": "A student's stage history in one course - finished, started and practised problems, grades per graded stage, the resumable session.",
+      "owns": [
+        "apollo/stages/history.py"
+      ]
+    },
     "apollo/stages/model": {
       "path": "docs/architecture/apollo/stages/model.md",
       "kind": "leaf",
@@ -1490,6 +1500,14 @@
       "owns": [
         "apollo/stages/practice/routes.py",
         "apollo/stages/practice/snapshot.py"
+      ]
+    },
+    "apollo/stages/recommendation": {
+      "path": "docs/architecture/apollo/stages/recommendation.md",
+      "kind": "leaf",
+      "description": "Plain rules that pick the preselected stage from the latest finished attempt on a concept.",
+      "owns": [
+        "apollo/stages/recommendation.py"
       ]
     },
     "apollo/stages/scripts": {
@@ -2416,8 +2434,10 @@
         "apollo/stages/errors",
         "apollo/stages/exam/_index",
         "apollo/stages/guards",
+        "apollo/stages/history",
         "apollo/stages/model",
         "apollo/stages/practice/_index",
+        "apollo/stages/recommendation",
         "apollo/stages/scripts",
         "apollo/stages/topup"
       ]
