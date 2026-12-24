@@ -20,6 +20,7 @@ from apollo.persistence.models import (
     SessionStatus,
     TutoringSession,
 )
+from apollo.stages.selection import teach_exclusions
 
 _ABANDON_PHASES = {SessionPhase.TEACHING.value, SessionPhase.PROBLEM_REVEAL.value}
 _ADVANCE_PHASES = {SessionPhase.REPORT.value}
@@ -74,6 +75,9 @@ async def handle_next(
         )
         .scalars()
         .all()
+    )
+    attempted_ids += await teach_exclusions(
+        db, user_id=sess.user_id, course_id=sess.search_space_id, concept_id=sess.concept_id
     )
 
     problem = await select_problem_personalized(

@@ -11,7 +11,9 @@ related:
   - apollo/conversation/agent/persona-reply
   - apollo/persistence/neo4j-client
   - apollo/provisioning/_index
-last_verified: 2026-08-23
+  - apollo/stages/errors
+  - apollo/stages/guards
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -28,13 +30,16 @@ stub: false
 - `close_neo4j_client()` — closes + clears the singleton (shutdown hook).
 - `register_exception_handlers(app)` — installs every `apollo.errors` → JSON handler (incl. `EmptyAttemptError` → 409 `empty_attempt`, 2026-08-07).
 - `GradingInProgressError` → 409 `grading_in_progress` (`grading_in_progress_handler`).
+- `stage_error_handler` serves every `apollo.stages.errors.StageError`, registered once.
 - Request models: `FromHootRequest`, `SessionCreateRequest`, `ChatRequest`,
-  `NextRequest`. `ChatRequest` is `{message: str, ask_hoot: bool = false}`;
+  `NextRequest`. `SessionCreateRequest.stage` (1 to 5, optional) is passed to
+  `init_session_direct` only when sent. `ChatRequest` is `{message: str, ask_hoot: bool = false}`;
   omitting `ask_hoot` preserves the ordinary teaching-turn contract. The
   blocking and streaming chat routes share it verbatim.
 - `chat_stream(...) -> StreamingResponse` — the 2026-08-23 B.1 Tier 1 sibling of
   `chat`. Adds `Depends(get_turn_session_opener)` (the DETACHED turn's own DB
-  session) and is the only route that `await db.rollback()`s its gate session,
+  session) and is the only route that `await db.rollback()`s its gate session
+  (after the stage guard, so a refusal is a real status),
   so a streaming turn holds one pool slot, not two. Event contract + the
   disconnect invariant: `handlers/chat-stream`. The blocking `chat` route is
   UNCHANGED and stays the fallback / kill switch.
@@ -62,13 +67,33 @@ Route → handler → auth dep (owned by `routing/auth-deps`):
 | GET `/teacher/classroom/{id}/heatmap`,`/struggles` | `mastery_heatmap`/`struggle_signals` | course_teacher |
 | GET `/teacher/classroom/{id}/performance` | `class_performance` (projections/performance) | course_teacher |
 
-Session-scoped routes inject the auth dep only for its gate side-effect (401/403/404); the identity is unused at this layer. Teacher classroom routes are teacher-gated (they expose every student's state).
+Session-scoped routes inject the auth dep for its gate side-effect (401/403/404); only `done` reads the identity. Teacher classroom routes are teacher-gated (they expose every student's state).
+
+### Stage guards (only while `APOLLO_STAGES_TABLES_READY` is set)
+
+Each runs after the owner gate and before the handler, adding one query
+(`apollo/stages/guards`). "Stage" means a session whose current attempt has a
+stage row; "practised" and "withdrawn" are refusals of a stage 4 session.
+
+| Route | Stage 1 to 3 | Stage 5 | Stage 4 refuses |
+|---|---|---|---|
+| `chat`, `chat/stream` | 409 `wrong_stage_route` | 409 | practised, withdrawn |
+| `done` | 409 | `handle_exam_done` | practised, withdrawn, unless already graded |
+| `retry`, `restart_problem` | 409 | 409 | practised |
+| `next`, the four `kg` routes | 409 | 409 | nothing (`next` selection skips practised) |
+| `end`, GET snapshot | unguarded | unguarded | unguarded |
+
+With the latch on, `done` goes through `_done_by_stage`: a graded attempt on a
+withdrawn problem is replayed by `apollo/stages/replay`, and after a successful
+submit on a course that is on it awaits `topup_hook.request_topup`, whose
+failure is logged and never changes the response.
 
 ## Invariants & gotchas
 
 - **Neo4j is a process singleton, degraded-first**: `get_neo4j_client` never raises — a construction failure logs and returns None, and **there is NO negative caching**, so the next request retries fresh. KG-touching handlers degrade explicitly on None.
 - **`ContextOverflowError` is registered lazily**: `register_exception_handlers` imports it from `apollo.agent.apollo_llm` inside the function to avoid a top-level circular import — see `agent/persona-reply` (it is only raised inside dead code).
 - The router `include_router`-mounts three **provisioning** routers (authored-sets, problem-generation, concepts) owned by `provisioning/_index` — no double-ownership of `api.py`.
+- It also mounts the practice and Exam stage routers (`apollo/stages/`), both empty today.
 - **Apollo-WIDE surface**: exception-handler registration covers grading/KG/provisioning error classes, and the Neo4j singleton serves every KG-touching handler across all apollo sub-domains — not conversation-only.
 
 ## Related

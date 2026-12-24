@@ -8,7 +8,8 @@ related:
   - apollo/knowledge-graph/store
   - apollo/persistence/models
   - apollo/schemas/problem
-last_verified: 2026-08-12
+  - apollo/stages/snapshot
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -40,7 +41,9 @@ stub: false
   are not exposed) plus an `aside: {text, citations, in_scope}` payload
   rebuilt from the row's `message_metadata` (written by `handlers/chat` since
   2026-07-30; older aside rows come back with the intent but no payload, so
-  the UI's card renders without chips).
+  the UI's card renders without chips). With `APOLLO_STAGES_TABLES_READY` on,
+  `apollo/stages/snapshot.build_stage_snapshot` is laid over this dict (see
+  `stages/snapshot`); off, the dict is returned as built here.
 
 ## Data flow
 

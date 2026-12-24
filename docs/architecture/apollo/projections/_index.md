@@ -3,7 +3,7 @@ doc: apollo/projections/_index
 description: Router for the read-side projections over the canonical grading artifact (Campaign-plan Phase B).
 owns: []
 related: []
-last_verified: 2026-07-31
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -25,6 +25,7 @@ artifact row is durable.
 | [performance](performance.md) | `class_performance` — teacher class-performance payload over served grade snapshots | `apollo/projections/performance.py` |
 | [performance-insights](performance-insights.md) | Algorithmic engagement / retry / correlation / quartile / flag helpers behind the performance payload | `apollo/projections/performance_insights.py` |
 | [performance-problems](performance-problems.md) | Per-problem `problems[]` block — best-wins distribution, full text, student list, and the served-grade-faithful per-node right/wrong/unprobed breakdown | `apollo/projections/performance_problems.py` |
+| [practice-filter](practice-filter.md) | SQL fragments that keep practice attempts (stages 1 to 3) out of the teacher readers | `apollo/projections/practice_filter.py` |
 
 ## Cross-cutting invariants
 

@@ -1,0 +1,52 @@
+---
+doc: apollo/stages/picker
+description: The `stages` block of GET /apollo/problems - offered problems, the student's marks and grades, the recommendation and the resumable session.
+owns:
+  - apollo/stages/picker.py
+related:
+  - apollo/stages/_index
+  - apollo/stages/selection
+  - apollo/stages/recommendation
+  - apollo/stages/topup
+  - apollo/conversation/handlers/browse
+last_verified: 2026-12-24
+stub: false
+---
+
+# apollo/stages/picker
+
+## Interface
+
+- `async build_picker(db, *, user_id, course_id, concept_id, difficulty) -> dict`.
+  `handlers/browse` sets it as `stages` for a course with stages on.
+
+| Key | Value |
+|---|---|
+| `available` | `implemented_stages()` |
+| `recommended` | `{stage, reason_code, reason, harder}` |
+| `finished` | stages finished on the concept |
+| `offered` | stage → problem codes, `available` stages only |
+| `done`, `started` | code → stages; codes with none are left out |
+| `grades` | `"4"` and `"5"` → code → `{score, letter, band, feedback}` |
+| `empty` | stage with nothing offered → `{reason_code, reason, topup_queued, other_difficulties}` |
+| `resume` | `{session_id, stage, problem_id, concept_id, difficulty}`, only when there is one |
+
+## Data flow
+
+`load_stage_pool` (which carries the student's history), `recommend`, and one
+`topup_hook.request_topup` per call. No model call and no SymPy.
+
+## Invariants & gotchas
+
+- Stage keys are strings. Problems are named by code.
+- `finished` and `recommended` span difficulties, pulled problems included.
+  `offered`, `done`, `started`, `grades` and `empty` follow the request's
+  difficulty; `done` and `started` cover only today's pool.
+- `resume` is course-wide: any concept.
+- A failed top-up request is logged and reads as not queued. Only a queued one
+  adds "New ones are being written." to `reason`.
+- Never carries solution, given or target values, provenance or script content.
+
+## Env flags
+
+None read here; `handlers/browse` gates on the latch and the course list.

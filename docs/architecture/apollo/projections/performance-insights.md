@@ -5,9 +5,10 @@ owns:
   - apollo/projections/performance_insights.py
 related:
   - apollo/projections/performance
+  - apollo/projections/practice-filter
   - apollo/projections/classroom
   - apollo/conversation/handlers/done
-last_verified: 2026-08-12
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -65,6 +66,8 @@ rows to the pure folders above.
 
 ## Invariants & gotchas
 
+- **Practice is left out.** `load_engagement` and the latest-attempt query add
+  [practice-filter](practice-filter.md)'s fragments (empty with the latch off).
 - **Suppression:** `correlation` + `effort_quartiles` are null below
   `MIN_CORRELATION_N` (8) students-with-a-grade; `retry_payoff` AND
   `retry_timing` are null when no (student, problem) has >= 2 graded attempts

@@ -127,6 +127,7 @@
     "apollo/projections/performance.py": "apollo/projections/performance",
     "apollo/projections/performance_insights.py": "apollo/projections/performance-insights",
     "apollo/projections/performance_problems.py": "apollo/projections/performance-problems",
+    "apollo/projections/practice_filter.py": "apollo/projections/practice-filter",
     "apollo/projections/scorecard.py": "apollo/projections/scorecard",
     "apollo/provisioning/__init__.py": "apollo/provisioning/_index",
     "apollo/provisioning/authored_problem.py": "apollo/provisioning/authored-problem",
@@ -196,10 +197,24 @@
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
-    "apollo/stages/exam/__init__.py": "apollo/stages/model",
+    "apollo/stages/errors.py": "apollo/stages/errors",
+    "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
+    "apollo/stages/exam/routes.py": "apollo/stages/exam/routes",
+    "apollo/stages/exam/snapshot.py": "apollo/stages/exam/routes",
+    "apollo/stages/exam/submit.py": "apollo/stages/exam/routes",
+    "apollo/stages/guards.py": "apollo/stages/guards",
+    "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
-    "apollo/stages/practice/__init__.py": "apollo/stages/model",
+    "apollo/stages/picker.py": "apollo/stages/picker",
+    "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
+    "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
+    "apollo/stages/recommendation.py": "apollo/stages/recommendation",
+    "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
+    "apollo/stages/selection.py": "apollo/stages/selection",
+    "apollo/stages/snapshot.py": "apollo/stages/snapshot",
+    "apollo/stages/topup_hook.py": "apollo/stages/topup",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -1032,6 +1047,14 @@
         "apollo/projections/performance_problems.py"
       ]
     },
+    "apollo/projections/practice-filter": {
+      "path": "docs/architecture/apollo/projections/practice-filter.md",
+      "kind": "leaf",
+      "description": "practice_filter \u2014 the two SQL fragments that keep practice attempts (stages 1 to 3) out of the teacher readers, empty while the stages latch is off.",
+      "owns": [
+        "apollo/projections/practice_filter.py"
+      ]
+    },
     "apollo/projections/scorecard": {
       "path": "docs/architecture/apollo/projections/scorecard.md",
       "kind": "leaf",
@@ -1424,15 +1447,89 @@
       "description": "Router for Apollo stages \u2014 the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).",
       "owns": []
     },
+    "apollo/stages/errors": {
+      "path": "docs/architecture/apollo/stages/errors.md",
+      "kind": "leaf",
+      "description": "Every refusal the stages answer with, one exception class per wire error code, served by one handler.",
+      "owns": [
+        "apollo/stages/errors.py"
+      ]
+    },
+    "apollo/stages/exam/_index": {
+      "path": "docs/architecture/apollo/stages/exam/_index.md",
+      "kind": "router",
+      "description": "Router for the Exam (stage 5).",
+      "owns": [
+        "apollo/stages/exam/__init__.py"
+      ]
+    },
+    "apollo/stages/exam/routes": {
+      "path": "docs/architecture/apollo/stages/exam/routes.md",
+      "kind": "leaf",
+      "description": "The Exam (stage 5), its router and what it adds to the session snapshot, stubs today.",
+      "owns": [
+        "apollo/stages/exam/routes.py",
+        "apollo/stages/exam/snapshot.py",
+        "apollo/stages/exam/submit.py"
+      ]
+    },
+    "apollo/stages/guards": {
+      "path": "docs/architecture/apollo/stages/guards.md",
+      "kind": "leaf",
+      "description": "What a route knows about its session's stage, the refusals it makes from that, and the stored-grade replay.",
+      "owns": [
+        "apollo/stages/guards.py",
+        "apollo/stages/replay.py"
+      ]
+    },
+    "apollo/stages/history": {
+      "path": "docs/architecture/apollo/stages/history.md",
+      "kind": "leaf",
+      "description": "A student's stage history in one course - finished, started and practised problems, grades per graded stage, the resumable session.",
+      "owns": [
+        "apollo/stages/history.py"
+      ]
+    },
     "apollo/stages/model": {
       "path": "docs/architecture/apollo/stages/model.md",
       "kind": "leaf",
       "description": "Stage numbers, stage groups, the Python mirrors of the stage tables' CHECK enums, and which stages this build serves.",
       "owns": [
         "apollo/stages/__init__.py",
-        "apollo/stages/model.py",
-        "apollo/stages/practice/__init__.py",
-        "apollo/stages/exam/__init__.py"
+        "apollo/stages/model.py"
+      ]
+    },
+    "apollo/stages/picker": {
+      "path": "docs/architecture/apollo/stages/picker.md",
+      "kind": "leaf",
+      "description": "The `stages` block of GET /apollo/problems - offered problems, the student's marks and grades, the recommendation and the resumable session.",
+      "owns": [
+        "apollo/stages/picker.py"
+      ]
+    },
+    "apollo/stages/practice/_index": {
+      "path": "docs/architecture/apollo/stages/practice/_index.md",
+      "kind": "router",
+      "description": "Router for the practice stages (1 Walkthrough, 2 Guided, 3 Coached).",
+      "owns": [
+        "apollo/stages/practice/__init__.py"
+      ]
+    },
+    "apollo/stages/practice/routes": {
+      "path": "docs/architecture/apollo/stages/practice/routes.md",
+      "kind": "leaf",
+      "description": "The practice stages (1 Walkthrough, 2 Guided, 3 Coached), its router and what it adds to the session snapshot, stubs today.",
+      "owns": [
+        "apollo/stages/practice/routes.py",
+        "apollo/stages/practice/snapshot.py"
+      ]
+    },
+    "apollo/stages/recommendation": {
+      "path": "docs/architecture/apollo/stages/recommendation.md",
+      "kind": "leaf",
+      "description": "Plain rules that pick the preselected stage from the latest finished attempt on a concept.",
+      "owns": [
+        "apollo/stages/recommendation.py"
       ]
     },
     "apollo/stages/scripts": {
@@ -1441,6 +1538,30 @@
       "description": "Solution fingerprint for staleness, and the reads that return only usable step scripts.",
       "owns": [
         "apollo/stages/scripts.py"
+      ]
+    },
+    "apollo/stages/selection": {
+      "path": "docs/architecture/apollo/stages/selection.md",
+      "kind": "leaf",
+      "description": "Which problem a stage may offer and start - per-stage offers, why a list is empty, and what Teach Apollo must skip.",
+      "owns": [
+        "apollo/stages/selection.py"
+      ]
+    },
+    "apollo/stages/snapshot": {
+      "path": "docs/architecture/apollo/stages/snapshot.md",
+      "kind": "leaf",
+      "description": "What the stages add to GET /apollo/sessions/{id} - the stage, the public tutor message fields, a pulled problem and why a session is closed.",
+      "owns": [
+        "apollo/stages/snapshot.py"
+      ]
+    },
+    "apollo/stages/topup": {
+      "path": "docs/architecture/apollo/stages/topup.md",
+      "kind": "leaf",
+      "description": "The request for more model-written problems, called where the pool is read and after a graded submit.",
+      "owns": [
+        "apollo/stages/topup_hook.py"
       ]
     },
     "campaign/_index": {
@@ -2279,6 +2400,7 @@
         "apollo/projections/performance",
         "apollo/projections/performance-insights",
         "apollo/projections/performance-problems",
+        "apollo/projections/practice-filter",
         "apollo/projections/scorecard"
       ]
     },
@@ -2357,8 +2479,30 @@
     "apollo/stages/_index": {
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
+        "apollo/stages/errors",
+        "apollo/stages/exam/_index",
+        "apollo/stages/guards",
+        "apollo/stages/history",
         "apollo/stages/model",
-        "apollo/stages/scripts"
+        "apollo/stages/picker",
+        "apollo/stages/practice/_index",
+        "apollo/stages/recommendation",
+        "apollo/stages/scripts",
+        "apollo/stages/selection",
+        "apollo/stages/snapshot",
+        "apollo/stages/topup"
+      ]
+    },
+    "apollo/stages/exam/_index": {
+      "path": "docs/architecture/apollo/stages/exam/_index.md",
+      "children": [
+        "apollo/stages/exam/routes"
+      ]
+    },
+    "apollo/stages/practice/_index": {
+      "path": "docs/architecture/apollo/stages/practice/_index.md",
+      "children": [
+        "apollo/stages/practice/routes"
       ]
     },
     "campaign/_index": {
