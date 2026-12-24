@@ -88,7 +88,8 @@ async def _add(factory: _Factory, *rows: Any) -> None:
         await db.commit()
 
 
-async def _scripts(factory: _Factory) -> dict[int, ProblemStepScript]:
+# Any: the legacy Column typing makes strict mypy reject comparing a row's fields.
+async def _scripts(factory: _Factory) -> dict[int, Any]:
     async with factory() as db:
         rows = (await db.execute(select(ProblemStepScript))).scalars()
         return {cast(int, row.problem_id): row for row in rows}

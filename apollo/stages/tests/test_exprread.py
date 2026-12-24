@@ -6,6 +6,7 @@ import math
 import time
 from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -119,7 +120,7 @@ _STYLES = [
 ]
 
 
-def _printed(tree: tuple, style: dict) -> str:
+def _printed(tree: tuple[Any, ...], style: dict[str, Any]) -> str:
     kind = tree[0]
     if kind == "x":
         return "x"
@@ -137,7 +138,7 @@ def _printed(tree: tuple, style: dict) -> str:
     return f"({left}){mark}({right})"
 
 
-def _meaning(tree: tuple, x: float) -> float:
+def _meaning(tree: tuple[Any, ...], x: float) -> float:
     kind = tree[0]
     if kind == "x":
         return x
@@ -156,7 +157,7 @@ def _meaning(tree: tuple, x: float) -> float:
 
 
 @given(tree=_TREES, style=st.sampled_from(_STYLES), x=st.floats(-5, 5))
-def test_expression_round_trip(tree: tuple, style: dict, x: float) -> None:
+def test_expression_round_trip(tree: tuple[Any, ...], style: dict[str, Any], x: float) -> None:
     # LaTeX braces nest no deeper than the normaliser undoes for these trees.
     fn = _read(_printed(tree, style))
     expected = _value(lambda at: _meaning(tree, at), x)
