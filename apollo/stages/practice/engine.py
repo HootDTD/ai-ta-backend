@@ -435,6 +435,7 @@ def _judged_numbers(
                 later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
             )
             others = {_written(v) for i, v in raw_accepted.items() if i != index}
+            others |= {_written(v) for v in readings.early.values()}
             # A number that satisfied another check is not this check's answer.
             taken = _written(verdict) in used | others
             judged[index] = _Judged(verdict, "unclear" if taken else items[0].verdict, text)

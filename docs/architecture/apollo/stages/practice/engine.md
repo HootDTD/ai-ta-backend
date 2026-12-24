@@ -82,7 +82,7 @@ writes reaches the reply writer or the student.
   third closes the step as `shown` with `misses` unchanged. Progress or a charged
   miss clears the count; other kinds of message leave it.
 - A number that answers another check is credited to it and is no miss on the
-  check being read; the message's other numbers are then tried for that check,
+  check being read, even when the judge transcribes it as this check's value; the message's other numbers are then tried for that check,
   for acceptance only.
 - A result of a later step is kept in `early` and satisfies its check when the
   step is reached; a step covered that way closes as `own` in the same turn. It
