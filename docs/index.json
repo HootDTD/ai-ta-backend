@@ -198,6 +198,19 @@
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
+    "apollo/stages/authoring/__init__.py": "apollo/stages/authoring/_index",
+    "apollo/stages/authoring/checks.py": "apollo/stages/authoring/checks",
+    "apollo/stages/authoring/compare.py": "apollo/stages/authoring/compare",
+    "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
+    "apollo/stages/authoring/paid.py": "apollo/stages/authoring/writer",
+    "apollo/stages/authoring/pipeline.py": "apollo/stages/authoring/pipeline",
+    "apollo/stages/authoring/preflight.py": "apollo/stages/authoring/pull",
+    "apollo/stages/authoring/problem_draft.py": "apollo/stages/authoring/writer",
+    "apollo/stages/authoring/pull.py": "apollo/stages/authoring/pull",
+    "apollo/stages/authoring/spend.py": "apollo/stages/authoring/queue",
+    "apollo/stages/authoring/topup.py": "apollo/stages/topup",
+    "apollo/stages/authoring/worker.py": "apollo/stages/authoring/pipeline",
+    "apollo/stages/authoring/writer.py": "apollo/stages/authoring/writer",
     "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
@@ -210,6 +223,8 @@
     "apollo/stages/guards.py": "apollo/stages/guards",
     "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/number_note.py": "apollo/stages/number-note",
+    "apollo/stages/number_reader.py": "apollo/stages/number-note",
     "apollo/stages/numeric_verdict.py": "apollo/stages/rounding",
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
@@ -385,6 +400,7 @@
     "retrieval/reranker.py": "rag-pipeline/reranker",
     "retrieval/store_bias.py": "rag-pipeline/store-bias",
     "ruff.toml": "platform/ci-workflows",
+    "scripts/apollo_stage_problems.py": "platform/ops-seed-scripts",
     "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
@@ -1476,6 +1492,67 @@
       "description": "Router for Apollo stages \u2014 the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).",
       "owns": []
     },
+    "apollo/stages/authoring/_index": {
+      "path": "docs/architecture/apollo/stages/authoring/_index.md",
+      "kind": "router",
+      "description": "Router for model-written problems (queue, spend ledger, top-up and what writes and checks them).",
+      "owns": [
+        "apollo/stages/authoring/__init__.py"
+      ]
+    },
+    "apollo/stages/authoring/checks": {
+      "path": "docs/architecture/apollo/stages/authoring/checks.md",
+      "kind": "leaf",
+      "description": "The five checks a model-written problem passes before it is stored, what each failure means and which one may be repaired.",
+      "owns": [
+        "apollo/stages/authoring/checks.py"
+      ]
+    },
+    "apollo/stages/authoring/compare": {
+      "path": "docs/architecture/apollo/stages/authoring/compare.md",
+      "kind": "leaf",
+      "description": "The model comparison that picks the problem writer \u2014 packaged briefs, the guarded runner with its dollar limit, and the report.",
+      "owns": [
+        "apollo/stages/authoring/compare.py"
+      ]
+    },
+    "apollo/stages/authoring/pipeline": {
+      "path": "docs/architecture/apollo/stages/authoring/pipeline.md",
+      "kind": "leaf",
+      "description": "One model-written problem from brief to verdict, the single-transaction insert and the worker's job step.",
+      "owns": [
+        "apollo/stages/authoring/pipeline.py",
+        "apollo/stages/authoring/worker.py"
+      ]
+    },
+    "apollo/stages/authoring/pull": {
+      "path": "docs/architecture/apollo/stages/authoring/pull.md",
+      "kind": "leaf",
+      "description": "Pulling and restoring model-written problems, retiring a course, and the operator CLI's preflight and listings.",
+      "owns": [
+        "apollo/stages/authoring/pull.py",
+        "apollo/stages/authoring/preflight.py"
+      ]
+    },
+    "apollo/stages/authoring/queue": {
+      "path": "docs/architecture/apollo/stages/authoring/queue.md",
+      "kind": "leaf",
+      "description": "The authoring job queue (lease, skip-locked claim, guarded updates) and the daily spend cap and concept pause.",
+      "owns": [
+        "apollo/stages/authoring/jobs.py",
+        "apollo/stages/authoring/spend.py"
+      ]
+    },
+    "apollo/stages/authoring/writer": {
+      "path": "docs/architecture/apollo/stages/authoring/writer.md",
+      "kind": "leaf",
+      "description": "The problem writer's reply format, the one paid-call record, and the single problem_writer call with what it is told about a concept.",
+      "owns": [
+        "apollo/stages/authoring/problem_draft.py",
+        "apollo/stages/authoring/paid.py",
+        "apollo/stages/authoring/writer.py"
+      ]
+    },
     "apollo/stages/errors": {
       "path": "docs/architecture/apollo/stages/errors.md",
       "kind": "leaf",
@@ -1536,6 +1613,15 @@
       "owns": [
         "apollo/stages/__init__.py",
         "apollo/stages/model.py"
+      ]
+    },
+    "apollo/stages/number-note": {
+      "path": "docs/architecture/apollo/stages/number-note.md",
+      "kind": "leaf",
+      "description": "The wrong-number note of a graded report \u2014 one model transcription of the stated values, checked against the student's words, judged by code.",
+      "owns": [
+        "apollo/stages/number_reader.py",
+        "apollo/stages/number_note.py"
       ]
     },
     "apollo/stages/numparse": {
@@ -1716,7 +1802,8 @@
       "kind": "leaf",
       "description": "The request for more model-written problems, called where the pool is read and after a graded submit.",
       "owns": [
-        "apollo/stages/topup_hook.py"
+        "apollo/stages/topup_hook.py",
+        "apollo/stages/authoring/topup.py"
       ]
     },
     "campaign/_index": {
@@ -2168,7 +2255,7 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>",
+      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI, the step-script writer CLI and the model-written-problem CLI, run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
@@ -2176,7 +2263,8 @@
         "scripts/seed_premade_concepts.py",
         "scripts/seed_andes_classroom.py",
         "scripts/ingest_web_textbook.py",
-        "scripts/apollo_write_step_scripts.py"
+        "scripts/apollo_write_step_scripts.py",
+        "scripts/apollo_stage_problems.py"
       ]
     },
     "platform/vendor-openai-client": {
@@ -2199,7 +2287,7 @@
     "platform/worker-and-procfile": {
       "path": "docs/architecture/platform/worker-and-procfile.md",
       "kind": "leaf",
-      "description": "Procfile + teacher_upload_worker.py \u2014 the Railway two-process split (web API vs background upload-ingestion worker)",
+      "description": "Procfile + teacher_upload_worker.py \u2014 the Railway two-process split (web API vs background worker for upload ingestion and problem authoring)",
       "owns": [
         "teacher_upload_worker.py",
         "Procfile"
@@ -2635,12 +2723,14 @@
     "apollo/stages/_index": {
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
+        "apollo/stages/authoring/_index",
         "apollo/stages/errors",
         "apollo/stages/exam/_index",
         "apollo/stages/exprread",
         "apollo/stages/guards",
         "apollo/stages/history",
         "apollo/stages/model",
+        "apollo/stages/number-note",
         "apollo/stages/numparse",
         "apollo/stages/picker",
         "apollo/stages/practice/_index",
@@ -2657,6 +2747,17 @@
         "apollo/stages/structured-llm",
         "apollo/stages/sympy_eval",
         "apollo/stages/topup"
+      ]
+    },
+    "apollo/stages/authoring/_index": {
+      "path": "docs/architecture/apollo/stages/authoring/_index.md",
+      "children": [
+        "apollo/stages/authoring/checks",
+        "apollo/stages/authoring/compare",
+        "apollo/stages/authoring/pipeline",
+        "apollo/stages/authoring/pull",
+        "apollo/stages/authoring/queue",
+        "apollo/stages/authoring/writer"
       ]
     },
     "apollo/stages/exam/_index": {

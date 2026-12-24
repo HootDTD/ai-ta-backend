@@ -56,8 +56,9 @@ from apollo.persistence.models import (
 from apollo.persistence.neo4j_client import KG_DEGRADED_ERRORS, Neo4jClient
 from apollo.schemas.problem import Problem
 from apollo.smart_questions import plan_next_question
+from apollo.stages.model import TEACH_APOLLO
 from apollo.subjects.curriculum_db import load_concept_definition
-from config.settings import interaction_allowed_for_concept
+from config.settings import apollo_stages_tables_ready, interaction_allowed_for_concept
 
 _LOG = logging.getLogger(__name__)
 
@@ -422,6 +423,16 @@ async def _handle_pending_done(
         attempt_id=attempt_id,
         stage="handle_pending_done",
     )
+    if apollo_stages_tables_ready():
+        from apollo.stages.number_note import with_number_note  # noqa: PLC0415
+
+        done_result = await with_number_note(
+            db,
+            done_result,
+            stage=TEACH_APOLLO,
+            attempt_id=attempt_id,
+            problem_id=sess.current_problem_id,
+        )
     return {
         "apollo_reply": apollo_reply,
         "kg_entries_added": 0,
@@ -950,6 +961,16 @@ async def handle_chat(
                 int(current_attempt.id),
             )
             done_result = None
+        if done_result is not None and apollo_stages_tables_ready():
+            from apollo.stages.number_note import with_number_note  # noqa: PLC0415
+
+            done_result = await with_number_note(
+                db,
+                done_result,
+                stage=TEACH_APOLLO,
+                attempt_id=int(current_attempt.id),
+                problem_id=sess.current_problem_id,
+            )
         payload = {
             "apollo_reply": validated,
             "kg_entries_added": nodes_added,
