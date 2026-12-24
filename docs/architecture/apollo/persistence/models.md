@@ -8,6 +8,7 @@ related:
   - apollo/persistence/_index
   - apollo/persistence/learner-model-seed
   - apollo/persistence/progress-repo
+  - apollo/persistence/stage-models
   - apollo/persistence/done-write-linkage
   - apollo/schemas/problem
   - apollo/projections/mastery
@@ -15,7 +16,7 @@ related:
   - apollo/overseer/_index
   - database/models
   - database/supabase-migrations
-last_verified: 2026-07-26
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -27,6 +28,8 @@ The Apollo ORM hub: every SQLAlchemy model for Apollo's Postgres tables under th
 Imports `Base` + `LearningActivity` from `database/models`; the fast test suite
 runs on SQLite through the `_JSONType` / `_RealArrayType` / `_TextArrayType`
 `with_variant` columns (array-CHECK semantics are exercised only on real Postgres).
+Its last line imports [stage-models](stage-models.md), which registers the three
+stage tables on the same `Base`.
 
 ## Interface
 

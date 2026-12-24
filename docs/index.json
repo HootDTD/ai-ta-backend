@@ -1,8 +1,8 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-21",
-  "repo": "andes-jev-classroom",
+  "generated_at": "2026-12-23",
+  "repo": "ai-ta-backend-stages-w0",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -120,6 +120,7 @@
     "apollo/persistence/neo4j_schema.cypher": "apollo/persistence/neo4j-client",
     "apollo/persistence/problem_linkage.py": "apollo/persistence/done-write-linkage",
     "apollo/persistence/progress_repo.py": "apollo/persistence/progress-repo",
+    "apollo/persistence/stage_models.py": "apollo/persistence/stage-models",
     "apollo/projections/__init__.py": "apollo/projections/mastery",
     "apollo/projections/classroom.py": "apollo/projections/classroom",
     "apollo/projections/mastery.py": "apollo/projections/mastery",
@@ -194,6 +195,10 @@
     "apollo/solver/narrator.py": "apollo/solver/narrator",
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
+    "apollo/stages/__init__.py": "apollo/stages/model",
+    "apollo/stages/exam/__init__.py": "apollo/stages/model",
+    "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/practice/__init__.py": "apollo/stages/model",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -370,6 +375,7 @@
     "supabase/migrations/20260730120000_auth_users_identity_grant.sql": "database/supabase-migrations",
     "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql": "database/supabase-migrations",
     "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql": "database/supabase-migrations",
+    "supabase/migrations/20261223120000_apollo_stages.sql": "database/supabase-migrations",
     "supabase/seed.sql": "database/supabase-migrations",
     "teacher_upload_worker.py": "platform/worker-and-procfile",
     "vendors/__init__.py": "platform/vendor-openai-client",
@@ -389,7 +395,7 @@
     "apollo/_index": {
       "path": "docs/architecture/apollo/_index.md",
       "kind": "router",
-      "description": "Apollo mega-domain router \u2014 two index tiers over the teach-a-confused-AI mode (365 files); routes to 12 sub-domain indexes.",
+      "description": "Apollo mega-domain router \u2014 two index tiers over the teach-a-confused-AI mode; routes to 13 sub-domain indexes.",
       "owns": []
     },
     "apollo/conversation/_index": {
@@ -968,6 +974,14 @@
         "apollo/persistence/progress_repo.py"
       ]
     },
+    "apollo/persistence/stage-models": {
+      "path": "docs/architecture/apollo/persistence/stage-models.md",
+      "kind": "leaf",
+      "description": "ORM models for the three Apollo stage tables \u2014 stage attempts, step scripts, and the problem authoring job queue.",
+      "owns": [
+        "apollo/persistence/stage_models.py"
+      ]
+    },
     "apollo/projections/_index": {
       "path": "docs/architecture/apollo/projections/_index.md",
       "kind": "router",
@@ -1401,6 +1415,23 @@
         "apollo/solver/__init__.py"
       ]
     },
+    "apollo/stages/_index": {
+      "path": "docs/architecture/apollo/stages/_index.md",
+      "kind": "router",
+      "description": "Router for Apollo stages \u2014 the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).",
+      "owns": []
+    },
+    "apollo/stages/model": {
+      "path": "docs/architecture/apollo/stages/model.md",
+      "kind": "leaf",
+      "description": "Stage numbers, stage groups, the Python mirrors of the stage tables' CHECK enums, and which stages this build serves.",
+      "owns": [
+        "apollo/stages/__init__.py",
+        "apollo/stages/model.py",
+        "apollo/stages/practice/__init__.py",
+        "apollo/stages/exam/__init__.py"
+      ]
+    },
     "campaign/_index": {
       "path": "docs/architecture/campaign/_index.md",
       "kind": "router",
@@ -1608,6 +1639,7 @@
         "supabase/migrations/20260730120000_auth_users_identity_grant.sql",
         "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql",
         "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql",
+        "supabase/migrations/20261223120000_apollo_stages.sql",
         "supabase/config.toml",
         "supabase/seed.sql",
         "supabase/.gitignore"
@@ -2116,7 +2148,8 @@
         "apollo/provisioning/_index",
         "apollo/resolution/_index",
         "apollo/schemas/_index",
-        "apollo/solver/_index"
+        "apollo/solver/_index",
+        "apollo/stages/_index"
       ]
     },
     "apollo/conversation/_index": {
@@ -2214,7 +2247,8 @@
         "apollo/persistence/learner-model-seed",
         "apollo/persistence/models",
         "apollo/persistence/neo4j-client",
-        "apollo/persistence/progress-repo"
+        "apollo/persistence/progress-repo",
+        "apollo/persistence/stage-models"
       ]
     },
     "apollo/projections/_index": {
@@ -2298,6 +2332,12 @@
         "apollo/solver/narrator",
         "apollo/solver/sufficiency",
         "apollo/solver/sympy-exec"
+      ]
+    },
+    "apollo/stages/_index": {
+      "path": "docs/architecture/apollo/stages/_index.md",
+      "children": [
+        "apollo/stages/model"
       ]
     },
     "campaign/_index": {

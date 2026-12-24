@@ -12,17 +12,19 @@ owns:
   - supabase/migrations/20260730120000_auth_users_identity_grant.sql
   - supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql
   - supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql
+  - supabase/migrations/20261223120000_apollo_stages.sql
   - supabase/config.toml
   - supabase/seed.sql
   - supabase/.gitignore
 related:
   - apollo/persistence/models
+  - apollo/persistence/stage-models
   - database/models
   - database/session
   - platform/ops-db-sql
   - platform/ops-db-tooling
   - rag-pipeline/hybrid-search
-last_verified: 2026-07-31
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -32,7 +34,7 @@ The timestamped `supabase/migrations/` chain is the **CURRENT forward schema**
 (pinned Supabase CLI 2.109.0 per `config.toml`, applied in ascending 14-digit
 order). `database/models.py` ORM MUST track it.
 
-## Interface — the ten migrations, in order
+## Interface — the eleven migrations, in order
 
 1. **`…_legacy_public_snapshot`** — the loud, non-authoritative DB-03 draft
    reconstruction of legacy `public`. MUST be replaced by a reviewed human
@@ -85,6 +87,13 @@ order). `database/models.py` ORM MUST track it.
     unused in real traffic; the only other referrers
     (`internal.hybrid_search()`/`fetch_items()`, migration 4 above) are dead
     legacy RPCs, deliberately not repointed — see the migration's own header.
+11. **`…_apollo_stages`** — three new tables and nothing else:
+    `app.stage_attempts` (forced RLS, three `authenticated` policies, granted to
+    `app_runtime` only, column-level UPDATE, no DELETE; INSERT bound to the
+    caller's own parent attempt), `internal.problem_step_scripts`
+    (`app_runtime` SELECT) and `internal.problem_authoring_jobs` (owner only).
+    Brings the schema to 19 `app` + 12 `internal` tables. Re-runnable.
+    Coverage: `tests/database/test_apollo_stages_migration.py`.
 
 ## Data flow
 

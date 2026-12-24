@@ -10,7 +10,7 @@ owns:
 related:
   - database/supabase-migrations
   - platform/ops-db-tooling
-last_verified: 2026-07-25
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -41,6 +41,9 @@ cutover. **Mostly historical/manual — NOT part of the numbered migration chain
   precisely so `supabase db reset` / `reset-local.mjs` never runs them, and the
   CI drift check (which only inspects `database/migrations/` + `supabase/
   migrations/`) treats them as inert.
+- `reconcile_copy.sql` and `remove_legacy_public_schema.sql` require exactly 28
+  `app`/`internal` tables and leave the three Apollo stage tables out of that
+  count by name. A later new table needs the same treatment.
 - `remove_legacy_public_schema.sql` and `unused_index_review.sql` are deliberately
   sequenced for a **later, separately-gated window** — do not fold them into the
   initial cutover.

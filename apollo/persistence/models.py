@@ -1217,3 +1217,7 @@ class GradingRun(Base):
         ),
         {"schema": "internal"},
     )
+
+
+# Registers the stage tables on ``Base.metadata`` for ``create_all`` harnesses.
+import apollo.persistence.stage_models  # noqa: E402,F401

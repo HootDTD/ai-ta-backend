@@ -1,9 +1,9 @@
 ---
 doc: apollo/_index
-description: Apollo mega-domain router — two index tiers over the teach-a-confused-AI mode (365 files); routes to 12 sub-domain indexes.
+description: Apollo mega-domain router — two index tiers over the teach-a-confused-AI mode; routes to 13 sub-domain indexes.
 owns: []
 related: []
-last_verified: 2026-07-25
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -29,6 +29,7 @@ level further (`authored-sets/`, `problem-generation/`).
 | learner-model | [learner-model/_index](learner-model/_index.md) | Bayesian belief filter + the live personalization wedge |
 | schemas | [schemas/_index](schemas/_index.md) | the central Problem schema + small hand-authored-JSON schemas |
 | provisioning | [provisioning/_index](provisioning/_index.md) | teacher reference-content pipelines + the auto-provision stages |
+| stages | [stages/_index](stages/_index.md) | the practice stages and Exam around Teach Apollo |
 
 ## Cross-cutting orientation
 
