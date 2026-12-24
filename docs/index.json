@@ -199,6 +199,7 @@
     "apollo/stages/exam/__init__.py": "apollo/stages/model",
     "apollo/stages/model.py": "apollo/stages/model",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
+    "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -1432,6 +1433,14 @@
         "apollo/stages/exam/__init__.py"
       ]
     },
+    "apollo/stages/scripts": {
+      "path": "docs/architecture/apollo/stages/scripts.md",
+      "kind": "leaf",
+      "description": "Solution fingerprint for staleness, and the reads that return only usable step scripts.",
+      "owns": [
+        "apollo/stages/scripts.py"
+      ]
+    },
     "campaign/_index": {
       "path": "docs/architecture/campaign/_index.md",
       "kind": "router",
@@ -2337,7 +2346,8 @@
     "apollo/stages/_index": {
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
-        "apollo/stages/model"
+        "apollo/stages/model",
+        "apollo/stages/scripts"
       ]
     },
     "campaign/_index": {

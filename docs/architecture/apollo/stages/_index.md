@@ -18,6 +18,7 @@ storage exist; no stage other than 4 is served.
 | Doc | One-liner | Owns |
 |---|---|---|
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py`, `practice/__init__.py`, `exam/__init__.py` |
+| [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
 
 The ORM for the three stage tables is
 [apollo/persistence/stage-models](../persistence/stage-models.md); the DDL is in
