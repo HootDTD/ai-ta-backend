@@ -22,7 +22,8 @@ related:
   - apollo/persistence/done-write-linkage
   - apollo/persistence/progress-repo
   - apollo/schemas/problem
-last_verified: 2026-12-23
+  - apollo/stages/exam/routes
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -32,7 +33,7 @@ stub: false
 
 ## Interface
 
-- `handle_done(*, db, neo, session_id, auto_done=False) -> dict` — the only public entry (called by `routing/router`, and by `handlers/chat` when the intent/questioning gate decides "done"; that gate passes `auto_done=True`). Returns the student grade payload (`rubric`, `topics`, `progress`, `scorecard`, `grading_provenance`, `transcript`, …).
+- `handle_done(*, db, neo, session_id, auto_done=False, stage=None) -> dict` — the only public entry (called by `routing/router`, and by `handlers/chat` when the intent/questioning gate decides "done"; that gate passes `auto_done=True`). Returns the student grade payload (`rubric`, `topics`, `progress`, `scorecard`, `grading_provenance`, `transcript`, …).
 - **M1 (P3.4) claim primitives** (wired into `handle_done`; see Invariants "Claim lifecycle"): `_CLAIM_PHASE`, `_STALE_CLAIM_AFTER`, `_claim_grading_slot`, `_release_grading_claim`, `_fence_grade_commit`, `_progress_block`, `_stored_grade_payload`.
 
 ## Data flow
@@ -51,6 +52,17 @@ Ordered grade assembly (each step delegates to the owner doc):
 6. `generate_diagnostic` (`overseer/diagnostic`) — grounded narrative plus, on topic-score JSON success, structured per-topic feedback from the student's verbatim utterances. Handed `graded_topics_only(topic_score)`, NOT the full result (an `unprobed` topic is excluded from the grade, so narrating it as a gap would contradict served `topics[]`, P2.1/U2); the remediation pass (`INTERACTION3`, ≤3 weak topics, citation-only) shares that view. Runs via `asyncio.to_thread` so the narrative LLM never blocks the event loop.
 7. XP: `compute_xp_earned` / `compute_progress_envelope` / `apply_xp` (`overseer/xp` + `persistence/progress-repo`); reattempt detection via `has_prior_graded_attempt` (`persistence/done-write-linkage`). At level ≥3 `_wrongness_bonus_xp` adds decision-7's +10 per resolved node.
 8. Persist canonical artifact `write_artifacts` (`grading-artifact-writer`) → then project mastery `_project_mastery` → `update_mastery_from_artifact` (`projections/mastery`), and render `render_scorecard` (`projections/scorecard`). From level 1 up, `_shadow_misconceptions` also hands `write_artifacts` the INTERNAL findings array as `shadow_misconceptions`, which lands in the persisted `grader_payload -> 'misconceptions'` column and NOWHERE else.
+
+## The Exam (`stage=5`)
+
+`handle_done` forwards `stage` only when given. With `EXAM`, `_grade_claimed_attempt` differs in these ways, each an added `if stage == EXAM` branch or keyword:
+
+- Step 5 gets `asked_node_ids=None`, so no idea leaves the grade as unasked.
+- After either judge (before the Hoot cap) `require_every_verdict` (`apollo/stages/exam/routes`) runs a second pass for graded nodes without a verdict, with the same arguments as the first (a `partial` beside each call: a new keyword goes on both). Still missing → `CoverageGradingError(stage="exam_missing_verdict")`.
+- A soft-failed topic score raises `CoverageGradingError(stage="exam_topic_score")`; an Exam never falls back to the legacy rubric.
+- `generate_diagnostic` gets `exam=True`.
+
+The payload, report and artifacts carry no stage marker.
 
 ## Invariants & gotchas
 

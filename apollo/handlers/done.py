@@ -15,6 +15,7 @@ import os
 import time
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any, cast
 
 from sqlalchemy import func, or_, select, update
@@ -22,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from apollo.errors import (
+    CoverageGradingError,
     EmptyAttemptError,
     GradingInProgressError,
     KGUnavailableError,
@@ -89,6 +91,8 @@ from apollo.persistence.progress_repo import apply_xp
 from apollo.projections.mastery import update_mastery_from_artifact
 from apollo.projections.scorecard import render_scorecard
 from apollo.schemas.problem import Problem
+from apollo.stages.exam.verdicts import require_every_verdict
+from apollo.stages.model import EXAM
 from config.settings import (
     NODE_JUDGE_JEV,
     apollo_node_judge_for_course,
@@ -1052,6 +1056,7 @@ async def handle_done(
     neo: Neo4jClient | None,
     session_id: int,
     auto_done: bool = False,
+    stage: int | None = None,
 ) -> dict[str, Any]:
     store = KGStore(db, neo)
 
@@ -1188,6 +1193,7 @@ async def handle_done(
             problem=problem,
             attempt=attempt,
             auto_done=auto_done,
+            **({} if stage is None else {"stage": stage}),
         )
     except BaseException:
         await asyncio.shield(
@@ -1204,6 +1210,7 @@ async def _grade_claimed_attempt(
     problem: Problem,
     attempt: ProblemAttempt,
     auto_done: bool,
+    stage: int | None = None,
 ) -> dict[str, Any]:
     """The grading pipeline proper — run ONLY by the Done that owns the claim.
 
@@ -1254,6 +1261,9 @@ async def _grade_claimed_attempt(
     ledger_rows = await _question_ledger(db, attempt_id=int(attempt.id))
     tally_context = None if ledger_rows is None else _tally_context(ledger_rows)
     asked_node_ids = None if ledger_rows is None else _probed_node_ids(ledger_rows)
+    if stage == EXAM:
+        # Nothing is asked in an Exam, so every idea counts.
+        asked_node_ids = None
 
     # INTERACTION5 (default OFF) — the Hoot-assist grading cap. Gated on the flag
     # AND the problem concept passing the shared allowlist. Its own failure
@@ -1328,6 +1338,10 @@ async def _grade_claimed_attempt(
         coverage, narrative_spans = await _jev_coverage(
             transcript, reference_graph, attempt_id=int(attempt.id)
         )
+        if stage == EXAM:
+            second_pass = partial(
+                _jev_coverage, transcript, reference_graph, attempt_id=int(attempt.id)
+            )
     else:
         coverage, narrative_spans = await compute_transcript_coverage_with_spans(
             transcript=transcript,
@@ -1346,6 +1360,32 @@ async def _grade_claimed_attempt(
                 attempt_course_id,
                 REASONING_RULE_VERSION,
             )
+        if stage == EXAM:
+            # Repeats the call above so that stage 4's statement stays as it is.
+            second_pass = partial(
+                compute_transcript_coverage_with_spans,
+                transcript=transcript,
+                reference_graph=reference_graph,
+                problem=problem,
+                course_evidence=evidence_block(course_evidence),
+                hoot_asides=hoot_asides,
+                tally_context=tally_context,
+                wrongness_candidates=wrongness_candidates,
+                **({"reasoning_rule": True} if reasoning_rule else {}),
+            )
+
+    if stage == EXAM:
+        coverage, narrative_spans = await require_every_verdict(
+            coverage,
+            narrative_spans,
+            graded_ids=[
+                node.node_id
+                for node in reference_graph.nodes
+                if node.node_type in _GRADED_NODE_TYPES
+            ],
+            readjudicate=second_pass,
+            attempt_id=int(attempt.id),
+        )
 
     # Apply the flat cap to the coverage BEFORE rubric / topic-score / diagnostic
     # / artifacts, so every downstream consumer sees the SAME capped values. Any
@@ -1384,6 +1424,11 @@ async def _grade_claimed_attempt(
         evidence_spans=narrative_spans,
         asked_node_ids=asked_node_ids,
     )
+    if stage == EXAM and topic_score is None:
+        # No fallback to the legacy rubric: that would be a different grade.
+        raise CoverageGradingError(
+            stage="exam_topic_score", last_error="the topic score could not be computed"
+        )
 
     # P3.2: S2′ over the RAW result (it needs the raw score for `would_ceiling`),
     # then level >=3 SUPERSEDES that result with the container-bearing one, so
@@ -1456,6 +1501,7 @@ async def _grade_claimed_attempt(
     # payload say both things at once. The served/artifact `topic_score` below
     # is still the FULL result, so nothing is hidden from the UI or the record.
     narrative_topic_score = graded_topics_only(topic_score)
+    exam_kwargs: dict[str, Any] = {"exam": True} if stage == EXAM else {}
     diagnostic_result = await asyncio.to_thread(
         generate_diagnostic,
         coverage=coverage,
@@ -1465,6 +1511,7 @@ async def _grade_claimed_attempt(
         topic_score=narrative_topic_score,
         student_utterances=narrative_utterances,
         course_evidence=evidence_block(course_evidence),
+        **exam_kwargs,
     )
     # ``generate_diagnostic`` now returns the flattened back-compat narrative
     # plus optional structured topic feedback. Accept string-only test doubles
