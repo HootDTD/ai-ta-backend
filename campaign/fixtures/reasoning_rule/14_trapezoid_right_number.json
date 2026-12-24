@@ -1,0 +1,99 @@
+{
+  "case_version": 1,
+  "name": "trapezoid_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/numerical_integration/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "What do you need before anything else?"
+    },
+    {
+      "role": "student",
+      "content": "The width of each slice. h = (b - a)/n because we cut the interval into n equal pieces, so here it's (2 - 0)/4 = 0.5."
+    },
+    {
+      "role": "apollo",
+      "content": "What comes next?"
+    },
+    {
+      "role": "student",
+      "content": "I need the height of the curve at every cut point, 0, 0.5, 1, 1.5 and 2. I just square each x value since f(x) is x squared, which gives 0, 0.25, 1, 2.25 and 4."
+    },
+    {
+      "role": "apollo",
+      "content": "How do those turn into one number?"
+    },
+    {
+      "role": "student",
+      "content": "With the trapezoidal rule, T = (h/2)(f0 + 2 f1 + 2 f2 + 2 f3 + f4). Each slice is a trapezoid that averages its two sides, so the inside points get counted twice because two slices share them and the end points only once."
+    },
+    {
+      "role": "apollo",
+      "content": "And the result?"
+    },
+    {
+      "role": "student",
+      "content": "T = (0.5/2)(0 + 0.5 + 2 + 4.5 + 4) = 0.25 times 11 = 2.75."
+    }
+  ],
+  "question_opportunities": [
+    {
+      "reference_node_id": "step_size",
+      "state": "understood",
+      "times_asked": 0,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "h = (b - a)/n because we cut the interval into n equal"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "trapezoidal_rule",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 5,
+          "quote": "T = (h/2)(f0 + 2 f1 + 2 f2 + 2 f3 + f4)"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_compute_step_size",
+      "state": "understood",
+      "times_asked": 0,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "so here it's (2 - 0)/4 = 0.5"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_evaluate_nodes",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 3,
+          "quote": "I just square each x value"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_apply_trapezoidal",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 7,
+          "quote": "0.25 times 11 = 2.75"
+        }
+      ]
+    }
+  ]
+}

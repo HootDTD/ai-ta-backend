@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "bernoulli_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "tune",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "The pressure in the narrow part is 194000 Pa. That's my answer."
+    }
+  ]
+}

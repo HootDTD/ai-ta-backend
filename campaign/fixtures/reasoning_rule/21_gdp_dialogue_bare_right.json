@@ -1,0 +1,63 @@
+{
+  "case_version": 1,
+  "name": "gdp_dialogue_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "How would you begin on this one?"
+    },
+    {
+      "role": "student",
+      "content": "560"
+    },
+    {
+      "role": "apollo",
+      "content": "Can you walk me through that?"
+    },
+    {
+      "role": "student",
+      "content": "I don't really know how to explain it, it's just 560."
+    }
+  ],
+  "question_opportunities": [
+    {
+      "reference_node_id": "net_exports",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "gdp_expenditure",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "final_goods_only",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "compute_net_exports",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "sum_components",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "560"
+        }
+      ]
+    }
+  ]
+}

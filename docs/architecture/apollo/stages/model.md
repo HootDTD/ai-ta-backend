@@ -4,13 +4,11 @@ description: Stage numbers, stage groups, the Python mirrors of the stage tables
 owns:
   - apollo/stages/__init__.py
   - apollo/stages/model.py
-  - apollo/stages/practice/__init__.py
-  - apollo/stages/exam/__init__.py
 related:
   - apollo/stages/_index
   - apollo/persistence/stage-models
   - database/supabase-migrations
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -27,7 +25,7 @@ stub: false
 
 ## Data flow
 
-`practice/` and `exam/` each declare their own `SERVED_STAGES`, so the two
+[practice](practice/_index.md) and [exam](exam/_index.md) each declare their own `SERVED_STAGES`, so the two
 modules enable their stages without editing a shared line.
 `implemented_stages()` reads both at call time.
 

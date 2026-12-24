@@ -25,7 +25,8 @@ from apollo.persistence.models import (
 )
 from apollo.persistence.neo4j_client import KG_DEGRADED_ERRORS, Neo4jClient
 from apollo.schemas.problem import Problem as ProblemSchema
-from config.settings import interaction_allowed_for_concept
+from apollo.stages.snapshot import build_stage_snapshot
+from config.settings import apollo_stages_tables_ready, interaction_allowed_for_concept
 
 _LOG = logging.getLogger(__name__)
 
@@ -194,7 +195,7 @@ async def handle_get_session(
         and interaction_allowed_for_concept(problem_concept_slug)
     )
 
-    return {
+    payload = {
         "session_id": sess.id,
         "user_id": sess.user_id,
         "search_space_id": sess.search_space_id,
@@ -206,6 +207,13 @@ async def handle_get_session(
         "ask_hoot_available": ask_hoot_available,
         "messages": [_snapshot_message(m) for m in msgs],
     }
+    if apollo_stages_tables_ready():
+        payload.update(
+            await build_stage_snapshot(
+                db, session=sess, attempt_id=current_attempt_id, messages=msgs
+            )
+        )
+    return payload
 
 
 def _snapshot_message(m: TutoringMessage) -> dict[str, Any]:

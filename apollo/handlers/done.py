@@ -62,7 +62,10 @@ from apollo.overseer.topic_score import (
     graded_topics_only,
 )
 from apollo.overseer.topic_score_serialize import serialize_topics
-from apollo.overseer.transcript_coverage import compute_transcript_coverage_with_spans
+from apollo.overseer.transcript_coverage import (
+    REASONING_RULE_VERSION,
+    compute_transcript_coverage_with_spans,
+)
 from apollo.overseer.xp import (
     compute_misconception_bonus,
     compute_progress_envelope,
@@ -89,6 +92,7 @@ from apollo.schemas.problem import Problem
 from config.settings import (
     NODE_JUDGE_JEV,
     apollo_node_judge_for_course,
+    apollo_reasoning_grading_for_course,
     interaction2_enabled,
     interaction3_enabled,
     interaction5_enabled,
@@ -1305,12 +1309,22 @@ async def _grade_claimed_attempt(
     # failure raises (no fallback). Every other course stays byte-identical to
     # the GPT-only path.
     attempt_course_id = getattr(attempt, "course_id", None)
+    reasoning_rule = apollo_reasoning_grading_for_course(
+        int(attempt_course_id) if attempt_course_id is not None else None
+    )
     if (
         apollo_node_judge_for_course(
             int(attempt_course_id) if attempt_course_id is not None else None
         )
         == NODE_JUDGE_JEV
     ):
+        if reasoning_rule:
+            _LOG.warning(
+                "apollo_reasoning_rule_inert judge=jev attempt_id=%s course_id=%s",
+                attempt.id,
+                attempt_course_id,
+            )
+            reasoning_rule = False
         coverage, narrative_spans = await _jev_coverage(
             transcript, reference_graph, attempt_id=int(attempt.id)
         )
@@ -1323,7 +1337,15 @@ async def _grade_claimed_attempt(
             hoot_asides=hoot_asides,
             tally_context=tally_context,
             wrongness_candidates=wrongness_candidates,
+            **({"reasoning_rule": True} if reasoning_rule else {}),
         )
+        if reasoning_rule:
+            _LOG.info(
+                "apollo_reasoning_rule_applied attempt_id=%s course_id=%s version=%s",
+                attempt.id,
+                attempt_course_id,
+                REASONING_RULE_VERSION,
+            )
 
     # Apply the flat cap to the coverage BEFORE rubric / topic-score / diagnostic
     # / artifacts, so every downstream consumer sees the SAME capped values. Any
@@ -1565,6 +1587,8 @@ async def _grade_claimed_attempt(
     # Done, keeping those rows byte-identical to the pre-stamp shape.
     if auto_done:
         diagnostic_report = {**diagnostic_report, "auto_done": True}
+    if reasoning_rule:
+        diagnostic_report = {**diagnostic_report, "reasoning_rule": REASONING_RULE_VERSION}
     attempt.diagnostic_report = diagnostic_report
     # `_fence_grade_commit` already wrote `phase='REPORT'` durably (guarded on
     # `phase = _CLAIM_PHASE`, above).
@@ -1738,6 +1762,8 @@ async def _grade_claimed_attempt(
             "cap": _ASIDE_CREDIT_CAP,
             "assisted_node_ids": list(aside_assisted_ids),
         }
+    if reasoning_rule:
+        grading_provenance["reasoning_rule"] = {"enabled": True, "version": REASONING_RULE_VERSION}
     student_response["grading_provenance"] = grading_provenance
 
     return student_response

@@ -30,6 +30,11 @@ from typing import Any, NamedTuple
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.projections.practice_filter import (
+    practice_attempt_filter,
+    practice_message_filter,
+)
+
 # --- flag / suppression thresholds (all algorithmic, one authority) ---------
 
 # Correlation + effort quartiles are statistically meaningless on a handful of
@@ -582,12 +587,12 @@ async def load_engagement(db: AsyncSession, *, search_space_id: int) -> dict[str
         (
             await db.execute(
                 text(
-                    """
+                    f"""
                 SELECT la.user_id AS user_id, tm.content AS content
                 FROM app.tutoring_messages tm
                 JOIN app.learning_activities la ON la.id = tm.learning_activity_id
                 WHERE tm.course_id = :search_space_id
-                  AND tm.role = 'student'
+                  AND tm.role = 'student'{practice_message_filter()}
                 """
                 ),
                 {"search_space_id": search_space_id},
@@ -698,11 +703,11 @@ async def load_problem_aggregates(
         (
             await db.execute(
                 text(
-                    """
+                    f"""
                 SELECT pa.user_id AS user_id, pa.problem_id AS problem_id,
                        max(pa.id) AS latest_id
                 FROM app.problem_attempts pa
-                WHERE pa.course_id = :search_space_id
+                WHERE pa.course_id = :search_space_id{practice_attempt_filter()}
                 GROUP BY pa.user_id, pa.problem_id
                 """
                 ),

@@ -12,7 +12,8 @@ target_unknown. `grade` is the student's OWN best served overall
 or null. `band` (study-prep 2026-08-23) is the additive student-facing
 proficiency token beside the unchanged `letter`. `feedback` is the narrative
 that attempt already served to this student at Done-time — never rubric/coverage
-internals."""
+internals. A course with stages on also gets a top-level `stages` key
+(`apollo.stages.picker`); the problem items do not change."""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from apollo.overseer.problem_selector import list_problems_for_concept
 from apollo.overseer.rubric import band_from_served_overall
 from apollo.persistence.models import ProblemAttempt
 from apollo.subjects.curriculum_db import list_course_concepts
+from config.settings import apollo_stages_enabled_for_course
 
 
 def served_overall_from_report(report: Any) -> dict[str, Any] | None:
@@ -129,7 +131,7 @@ async def handle_list_problems(
                 "feedback": feedback_from_report(row.diagnostic_report),
             }
 
-    return {
+    payload: dict[str, Any] = {
         "problems": [
             {
                 "id": p.id,
@@ -141,3 +143,15 @@ async def handle_list_problems(
             for p in pool
         ]
     }
+    if apollo_stages_enabled_for_course(search_space_id):
+        # picker -> selection -> history -> this module.
+        from apollo.stages.picker import build_picker
+
+        payload["stages"] = await build_picker(
+            db,
+            user_id=user_id,
+            course_id=search_space_id,
+            concept_id=concept_id,
+            difficulty=difficulty,
+        )
+    return payload

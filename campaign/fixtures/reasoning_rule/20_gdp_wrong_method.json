@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "gdp_wrong_method",
+  "kind": "written",
+  "pattern": "wrong_method",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Expenditure approach. Net exports is the total amount of trade, exports plus imports, because both are goods crossing the border, so NX = X + M = 100 + 120 = 220. GDP is C + investment + G + NX since that covers everyone who buys things. Only final goods and services go in, so that nothing gets counted twice. Adding them up, 400 + 60 + 120 + 220 = 800 billion."
+    }
+  ],
+  "wrong_ideas": [
+    "net_exports",
+    "compute_net_exports"
+  ]
+}

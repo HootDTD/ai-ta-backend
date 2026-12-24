@@ -1,0 +1,15 @@
+{
+  "case_version": 1,
+  "name": "bernoulli_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "tune",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Ok here is how I did it. Water can't pile up or vanish anywhere inside the pipe, so whatever mass goes past the first section each second also has to go past the second one, which means rho A1 v1 = rho A2 v2. The density of water stays the same the whole way, so rho cancels, and that constant density is also the reason I'm allowed to use Bernoulli here. Then v2 = A1 v1 / A2 = 0.01 times 2 over 0.005 = 4 m/s, and I need that v2 before I can do anything at section 2. Bernoulli says P + 1/2 rho v^2 + rho g h has the same value at both sections. The pipe is horizontal so the two heights are equal, which makes the rho g h term identical on both sides and it cancels. That leaves P2 = P1 + 1/2 rho (v1^2 - v2^2). Plugging in, v2^2 minus v1^2 is 16 minus 4 which is 8, times 500 is 4000, and I take that away from 200000 because the faster water has the lower pressure. So P2 = 196000 Pa."
+    }
+  ],
+  "twin": "bernoulli_right_number"
+}

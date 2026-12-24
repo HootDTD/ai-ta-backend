@@ -7,7 +7,8 @@ related:
   - apollo/conversation/routing/router
   - apollo/overseer/problem-selector
   - apollo/conversation/curriculum/db
-last_verified: 2026-08-23
+  - apollo/stages/picker
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -22,7 +23,9 @@ stub: false
   — called by `routing/router`. Returns `{problems: [{id, difficulty,
   problem_text, attempted, grade}]}` where `grade` is `{score, letter, band,
   feedback}` (the student's own best served overall across graded attempts,
-  plus that same attempt's narrative) or `null`.
+  plus that same attempt's narrative) or `null`. For a course with stages on
+  (`apollo_stages_enabled_for_course`) the result also has a top-level `stages`
+  key from [apollo/stages/picker](../../stages/picker.md).
 - `served_overall_from_report(report) -> {score, letter, band} | None` —
   extracts the student-facing overall from a persisted `diagnostic_report`:
   prefers the Done path's `served_overall` snapshot, falls back to the legacy
@@ -54,8 +57,9 @@ a different attempt than the displayed grade.
 
 ## Invariants & gotchas
 
-- **Student-safety**: the payload carries ONLY `{id, difficulty, problem_text,
-  attempted, grade}` — reference solutions, private nodes, `given_values`,
+- **Student-safety**: each problem item carries ONLY `{id, difficulty,
+  problem_text, attempted, grade}`, and the only other top-level key is
+  `stages` (codes, stage numbers, the student's own grades) — reference solutions, private nodes, `given_values`,
   `target_unknown`, and rubric vocabulary never enter it. `grade` is always
   the requesting student's own; other students' attempts never surface.
   `grade.feedback` is only the narrative that attempt already served to this
@@ -68,6 +72,12 @@ a different attempt than the displayed grade.
 - A malformed/legacy report degrades that problem to the plain attempted state
   (`grade: null`) — it must never 500 the browse surface. A graded report with
   an unusable narrative degrades `feedback` alone to `null`, never the chip.
+
+## Env flags
+
+`APOLLO_STAGES_TABLES_READY`, `APOLLO_STAGES_COURSE_IDS`. With either off the
+response is `{problems}` alone and no stage table is read. The picker is
+imported inside that branch: it reaches back to this module.
 
 ## Related
 
