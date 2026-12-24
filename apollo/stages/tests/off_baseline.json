@@ -1,0 +1,765 @@
+{
+ "base_commit": "bef8c709bfeeb06579075aafe4f4e283a1b0054c",
+ "records": {
+  "activity_by_day": {
+   "sql": [
+    "\n                SELECT\n                    (pa.created_at AT TIME ZONE 'UTC')::date AS day,\n                    count(*) FILTER (WHERE pa.result = 'graded') AS graded,\n                    count(*) FILTER (WHERE pa.result IS DISTINCT FROM 'graded') AS other\n                FROM app.problem_attempts pa\n                WHERE pa.course_id = :search_space_id\n                GROUP BY 1\n                ORDER BY 1\n                "
+   ]
+  },
+  "attempt_totals": {
+   "sql": [
+    "\n                SELECT\n                    pa.user_id AS user_id,\n                    count(*) AS attempts,\n                    count(*) FILTER (WHERE pa.result = 'graded') AS graded,\n                    count(DISTINCT pa.problem_id) AS problems_tried,\n                    max(pa.created_at) AS last_active\n                FROM app.problem_attempts pa\n                WHERE pa.course_id = :search_space_id\n                GROUP BY pa.user_id\n                "
+   ]
+  },
+  "chat": {
+   "body": {
+    "handler": "handle_chat"
+   },
+   "handler_calls": [
+    [
+     "handle_chat",
+     [],
+     {
+      "ask_hoot": false,
+      "db": "<AsyncSession>",
+      "message": "force is mass times acceleration",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "chat_stream": {
+   "body": "event: done\ndata: {}\n\n",
+   "handler_calls": [
+    [
+     "stream_chat_turn",
+     [],
+     {
+      "ask_hoot": false,
+      "message": "force is mass times acceleration",
+      "neo": null,
+      "open_session": "<async_sessionmaker>",
+      "request": "<Request>",
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "concept_rollup": {
+   "sql": [
+    "\n                WITH best AS (\n                    SELECT DISTINCT ON (pa.user_id, pa.problem_id)\n                        pa.problem_id AS problem_id,\n                        \n    coalesce(\n        (pa.diagnostic_report #>> '{served_overall,score}')::float,\n        (pa.diagnostic_report #>> '{rubric,overall,score}')::float\n    )\n AS score\n                    FROM app.problem_attempts pa\n                    WHERE pa.course_id = :search_space_id\n                      AND pa.result = 'graded'\n                      AND \n    coalesce(\n        (pa.diagnostic_report #>> '{served_overall,score}')::float,\n        (pa.diagnostic_report #>> '{rubric,overall,score}')::float\n    )\n IS NOT NULL\n                    ORDER BY pa.user_id, pa.problem_id, \n    coalesce(\n        (pa.diagnostic_report #>> '{served_overall,score}')::float,\n        (pa.diagnostic_report #>> '{rubric,overall,score}')::float\n    )\n DESC, pa.id DESC\n                )\n                SELECT\n                    c.id AS concept_id,\n                    c.display_name AS display_name,\n                    count(pa.id) AS attempts,\n                    count(pa.id) FILTER (WHERE pa.result = 'graded') AS graded,\n                    (SELECT count(*) FROM best b\n                       JOIN app.problems bp ON bp.id = b.problem_id\n                      WHERE bp.concept_id = c.id) AS problems_graded,\n                    (SELECT avg(b.score) FROM best b\n                       JOIN app.problems bp ON bp.id = b.problem_id\n                      WHERE bp.concept_id = c.id) AS avg_best\n                FROM app.problem_attempts pa\n                JOIN app.problems p ON p.id = pa.problem_id\n                JOIN app.concepts c ON c.id = p.concept_id\n                WHERE pa.course_id = :search_space_id\n                GROUP BY c.id, c.display_name\n                ORDER BY attempts DESC, c.display_name ASC\n                "
+   ]
+  },
+  "done": {
+   "body": {
+    "handler": "handle_done"
+   },
+   "handler_calls": [
+    [
+     "handle_done",
+     [],
+     {
+      "db": "<AsyncSession>",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "end": {
+   "body": {
+    "ok": true
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "engagement": {
+   "sql": [
+    "\n                SELECT la.user_id AS user_id, tm.content AS content\n                FROM app.tutoring_messages tm\n                JOIN app.learning_activities la ON la.id = tm.learning_activity_id\n                WHERE tm.course_id = :search_space_id\n                  AND tm.role = 'student'\n                "
+   ]
+  },
+  "kg_challenge": {
+   "body": {
+    "handler": "handle_challenge"
+   },
+   "handler_calls": [
+    [
+     "handle_challenge",
+     [],
+     {
+      "body": {
+       "reason": "I did say that"
+      },
+      "db": "<AsyncSession>",
+      "entry_id": "n1",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "kg_paraphrase": {
+   "body": {
+    "handler": "handle_paraphrase"
+   },
+   "handler_calls": [
+    [
+     "handle_paraphrase",
+     [],
+     {
+      "body": {
+       "surface_form": "F = m a"
+      },
+      "db": "<AsyncSession>",
+      "entry_id": "n1",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "kg_skip": {
+   "body": {
+    "handler": "handle_skip"
+   },
+   "handler_calls": [
+    [
+     "handle_skip",
+     [],
+     {
+      "db": "<AsyncSession>",
+      "entry_id": "n1",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "kg_trace": {
+   "body": {
+    "handler": "handle_get_trace"
+   },
+   "handler_calls": [
+    [
+     "handle_get_trace",
+     [],
+     {
+      "db": "<AsyncSession>",
+      "entry_id": "n1",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "list_problems": {
+   "body": {
+    "problems": [
+     {
+      "attempted": true,
+      "difficulty": "intro",
+      "grade": {
+       "band": "intermediate",
+       "feedback": "Good start.",
+       "letter": "B",
+       "score": 82
+      },
+      "id": "p1",
+      "problem_text": "Problem p1: a cart accelerates from rest."
+     },
+     {
+      "attempted": false,
+      "difficulty": "intro",
+      "grade": null,
+      "id": "p2",
+      "problem_text": "Problem p2: a cart accelerates from rest."
+     },
+     {
+      "attempted": false,
+      "difficulty": "intro",
+      "grade": null,
+      "id": "p3",
+      "problem_text": "Problem p3: a cart accelerates from rest."
+     }
+    ]
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "next": {
+   "body": {
+    "attempt_id": 3,
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p2",
+     "problem_text": "Problem p2: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "session_id": 2
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learner_entities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "problem_aggregates": {
+   "sql": [
+    "\n                SELECT pa.user_id AS user_id, pa.problem_id AS problem_id,\n                       pa.id AS attempt_id, \n    coalesce(\n        (pa.diagnostic_report #>> '{served_overall,score}')::float,\n        (pa.diagnostic_report #>> '{rubric,overall,score}')::float\n    )\n AS score,\n                       pa.created_at AS created_at\n                FROM app.problem_attempts pa\n                WHERE pa.course_id = :search_space_id\n                  AND pa.result = 'graded'\n                  AND \n    coalesce(\n        (pa.diagnostic_report #>> '{served_overall,score}')::float,\n        (pa.diagnostic_report #>> '{rubric,overall,score}')::float\n    )\n IS NOT NULL\n                ORDER BY pa.user_id, pa.problem_id, pa.id\n                ",
+    "\n                SELECT pa.user_id AS user_id, pa.problem_id AS problem_id,\n                       max(pa.id) AS latest_id\n                FROM app.problem_attempts pa\n                WHERE pa.course_id = :search_space_id\n                GROUP BY pa.user_id, pa.problem_id\n                "
+   ]
+  },
+  "restart_problem": {
+   "body": {
+    "handler": "handle_restart_problem"
+   },
+   "handler_calls": [
+    [
+     "handle_restart_problem",
+     [],
+     {
+      "db": "<AsyncSession>",
+      "neo": null,
+      "session_id": 2
+     }
+    ]
+   ],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "retry": {
+   "body": {
+    "attempt_id": 3,
+    "ok": true
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "problem_attempts"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "snapshot_active": {
+   "body": {
+    "ask_hoot_available": false,
+    "concept_id": 1,
+    "kg": {
+     "edges": [],
+     "nodes": []
+    },
+    "messages": [
+     {
+      "content": "force is mass times acceleration",
+      "role": "student",
+      "turn_index": 0
+     },
+     {
+      "content": "Why is that?",
+      "role": "apollo",
+      "turn_index": 1
+     },
+     {
+      "content": "See the second law.",
+      "role": "apollo",
+      "turn_index": 2
+     }
+    ],
+    "phase": "TEACHING",
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p1",
+     "problem_text": "Problem p1: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "search_space_id": 1,
+    "session_id": 2,
+    "status": "active",
+    "user_id": "a0000000-0000-4000-8000-000000000001"
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "tutoring_messages"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "snapshot_ended": {
+   "body": {
+    "ask_hoot_available": false,
+    "concept_id": 1,
+    "kg": {
+     "edges": [],
+     "nodes": []
+    },
+    "messages": [
+     {
+      "content": "force is mass times acceleration",
+      "role": "student",
+      "turn_index": 0
+     },
+     {
+      "content": "Why is that?",
+      "role": "apollo",
+      "turn_index": 1
+     },
+     {
+      "content": "See the second law.",
+      "role": "apollo",
+      "turn_index": 2
+     }
+    ],
+    "phase": "TEACHING",
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p1",
+     "problem_text": "Problem p1: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "search_space_id": 1,
+    "session_id": 2,
+    "status": "ended",
+    "user_id": "a0000000-0000-4000-8000-000000000001"
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "problem_attempts"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "tutoring_messages"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "start_explicit": {
+   "body": {
+    "attempt_id": 3,
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p2",
+     "problem_text": "Problem p2: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "session_id": 3
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "problem_attempts"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "start_from_hoot": {
+   "body": {
+    "attempt_id": 3,
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p1",
+     "problem_text": "Problem p1: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "session_id": 3
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learner_entities"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "problem_attempts"
+     ]
+    ]
+   ],
+   "status": 200
+  },
+  "start_selected": {
+   "body": {
+    "attempt_id": 3,
+    "problem": {
+     "concept_id": "newton-2",
+     "difficulty": "intro",
+     "given_values": {
+      "a": 3.0,
+      "m": 2.0
+     },
+     "id": "p1",
+     "problem_text": "Problem p1: a cart accelerates from rest.",
+     "target_unknown": "F"
+    },
+    "session_id": 3
+   },
+   "handler_calls": [],
+   "statements": [
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "concepts",
+      "problems"
+     ]
+    ],
+    [
+     "SELECT",
+     [
+      "learner_entities"
+     ]
+    ],
+    [
+     "UPDATE",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "learning_activities"
+     ]
+    ],
+    [
+     "INSERT",
+     [
+      "problem_attempts"
+     ]
+    ]
+   ],
+   "status": 200
+  }
+ },
+ "sqlalchemy_version": "2.1.10"
+}
