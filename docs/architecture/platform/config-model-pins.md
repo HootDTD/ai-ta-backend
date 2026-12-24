@@ -7,6 +7,7 @@ related:
   - rag-pipeline/main-ai
   - apollo/stages/structured-llm
   - apollo/stages/authoring/compare
+  - apollo/stages/number-note
 last_verified: 2026-12-24
 stub: false
 ---
@@ -22,6 +23,8 @@ sites, and for the models the Apollo stages may call.
 - `MAIN_REASONING_EFFORT` — the pinned reasoning-effort constant.
 - `STAGE_CALLS` — purpose to (model, reasoning effort, completion cap, timeout
   in seconds) for every model call of the Apollo stages.
+  The wrong-number note's `number_reader` row uses the same pair as
+  `tutor_judge`.
 - `STAGE_CALL_CEILING` — the (model, effort) pairs a stage call may use.
 - `STAGE_MODEL_PRICES_USD_PER_MTOK` — model to (input, cached input, output)
   price per million tokens.

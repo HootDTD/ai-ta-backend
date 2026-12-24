@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend",
+  "repo": "ai-ta-backend-stages-E",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -223,6 +223,8 @@
     "apollo/stages/guards.py": "apollo/stages/guards",
     "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/number_note.py": "apollo/stages/number-note",
+    "apollo/stages/number_reader.py": "apollo/stages/number-note",
     "apollo/stages/numeric_verdict.py": "apollo/stages/rounding",
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
@@ -1602,6 +1604,15 @@
         "apollo/stages/model.py"
       ]
     },
+    "apollo/stages/number-note": {
+      "path": "docs/architecture/apollo/stages/number-note.md",
+      "kind": "leaf",
+      "description": "The wrong-number note of a graded report \u2014 one model transcription of the stated values, checked against the student's words, judged by code.",
+      "owns": [
+        "apollo/stages/number_reader.py",
+        "apollo/stages/number_note.py"
+      ]
+    },
     "apollo/stages/numparse": {
       "path": "docs/architecture/apollo/stages/numparse.md",
       "kind": "leaf",
@@ -2669,6 +2680,7 @@
         "apollo/stages/guards",
         "apollo/stages/history",
         "apollo/stages/model",
+        "apollo/stages/number-note",
         "apollo/stages/numparse",
         "apollo/stages/picker",
         "apollo/stages/practice/_index",

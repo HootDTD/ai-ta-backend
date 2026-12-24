@@ -13,6 +13,7 @@ related:
   - apollo/stages/errors
   - apollo/conversation/handlers/done
   - apollo/stages/snapshot
+  - apollo/stages/number-note
 last_verified: 2026-12-24
 stub: false
 ---
@@ -69,6 +70,9 @@ stub: false
    commit, in a savepoint. A first grade (no `already_graded` in the payload)
    writes them again in its own commit, only where `report` is still NULL. Either
    failure is logged (`apollo_exam_report_not_stored`) and the grade stands.
+   `REPORT_KEYS` also names `number_note`, which neither write holds:
+   `stages/number-note` adds it to the same column afterwards, and the replay and
+   the snapshot serve it from there.
 4. Replay: the stored `report` is merged over the payload. Nothing is written and
    no XP is paid.
 
