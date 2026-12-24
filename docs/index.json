@@ -1468,7 +1468,7 @@
     "apollo/stages/exam/routes": {
       "path": "docs/architecture/apollo/stages/exam/routes.md",
       "kind": "leaf",
-      "description": "The Exam (stage 5), its message route and verdict check, and the submit and snapshot stubs.",
+      "description": "The Exam (stage 5), its message route, verdict check and submit, and the snapshot stub.",
       "owns": [
         "apollo/stages/exam/message.py",
         "apollo/stages/exam/routes.py",

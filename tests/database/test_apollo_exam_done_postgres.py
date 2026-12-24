@@ -6,6 +6,7 @@ behind, so ``apply_xp`` and both XP formulas run for real.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -17,6 +18,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from apollo.errors import GradingInProgressError, SessionFrozenError
 from apollo.handlers.done import handle_done
 from apollo.ontology import KGGraph
 from apollo.overseer.topic_score import TopicScoreResult
@@ -27,8 +29,13 @@ from apollo.persistence.models import (
     ProblemAttempt,
     SessionPhase,
     StudentProgress,
+    TutoringMessage,
     TutoringSession,
 )
+from apollo.persistence.stage_models import StageAttempt
+from apollo.stages.exam.message import accept_exam_message
+from apollo.stages.exam.submit import handle_exam_done
+from apollo.stages.guards import load_stage_context
 from apollo.stages.model import EXAM
 from apollo.stages.tests import factories
 from database.models import Course
@@ -220,3 +227,70 @@ async def test_second_exam_on_the_same_problem_is_a_repeat_and_an_earlier_teach_
         assert out["xp_earned"] == compute_exam_xp(
             overall_score=_SCORE, difficulty="intro", is_reattempt=is_reattempt
         )
+
+
+async def _submit(maker: _Maker, student: _Student, session_id: int) -> dict[str, Any]:
+    async with maker() as db:
+        ctx = await load_stage_context(db, session_id=session_id)
+        return await handle_exam_done(
+            db, neo=MagicMock(), session_id=session_id, user_id=student.user_id, ctx=ctx
+        )
+
+
+async def test_double_exam_submit_one_grade_one_award(
+    pg_committing_sessions: tuple[_Maker, str],
+) -> None:
+    """Rule 20: two submits at once give one grade, one award and one report."""
+    maker, slug_prefix = pg_committing_sessions
+    student = await _seed_student(maker, slug_prefix)
+    session_id, attempt_id = await _seed_attempt(maker, student, stage=EXAM)
+    full = compute_exam_xp(overall_score=_SCORE, difficulty="intro", is_reattempt=False)
+
+    with _grading_patches(student):
+        outcomes = await asyncio.gather(
+            _submit(maker, student, session_id),
+            _submit(maker, student, session_id),
+            return_exceptions=True,
+        )
+        later = await _submit(maker, student, session_id)
+
+    graded = [o for o in outcomes if isinstance(o, dict) and "already_graded" not in o]
+    assert len(graded) == 1, outcomes
+    other = next(o for o in outcomes if o is not graded[0])
+    assert isinstance(other, GradingInProgressError) or (
+        isinstance(other, dict) and other["already_graded"] is True and other["xp_earned"] == 0
+    ), other
+    assert graded[0]["xp_earned"] == full
+    assert await _xp_total(maker, student) == full
+    async with maker() as db:
+        report = await db.scalar(
+            select(StageAttempt.report).where(StageAttempt.attempt_id == attempt_id)
+        )
+    assert report == {"topics": graded[0]["topics"]}
+    assert (later["xp_earned"], later["topics"]) == (0, graded[0]["topics"])
+
+
+async def test_message_after_the_grade_is_refused_and_not_in_the_transcript(
+    pg_committing_sessions: tuple[_Maker, str],
+) -> None:
+    """Rule 22: once graded, nothing more can join the answer that was graded."""
+    maker, slug_prefix = pg_committing_sessions
+    student = await _seed_student(maker, slug_prefix)
+    session_id, _ = await _seed_attempt(maker, student, stage=EXAM)
+
+    with _grading_patches(student):
+        first = await _submit(maker, student, session_id)
+        async with maker() as db:
+            with pytest.raises(SessionFrozenError):
+                await accept_exam_message(db, session_id=session_id, message="one more thing")
+        replay = await _submit(maker, student, session_id)
+
+    async with maker() as db:
+        stored = list(
+            await db.scalars(
+                select(TutoringMessage.content).where(TutoringMessage.session_id == session_id)
+            )
+        )
+    assert "one more thing" not in stored
+    assert replay["transcript"] == first["transcript"]
+    assert [turn["content"] for turn in replay["transcript"]] == stored

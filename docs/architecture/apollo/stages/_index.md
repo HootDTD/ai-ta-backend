@@ -11,8 +11,8 @@ stub: false
 
 Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
 4 Teach Apollo (the existing flow), 5 Exam. No stage other than 4 is served yet:
-the practice router, snapshot builders, Exam submit and top-up hook are stubs, and
-the Exam's message route has no session to serve. In place
+the practice router, snapshot builders and top-up hook are stubs, and the Exam's
+message and submit have no session to serve. In place
 around them: stage errors and route guards, session start at a stage, history,
 selection, the recommendation, the picker block, the stage snapshot, and the
 [practice filter](../projections/practice-filter.md) on the teacher readers.
