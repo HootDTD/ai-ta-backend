@@ -14,7 +14,7 @@ from fractions import Fraction
 
 from apollo.stages.numparse import normalise
 from apollo.stages.rounding import format_value
-from apollo.stages.safe_expr import CheckedExpression, ExpressionError
+from apollo.stages.safe_expr import CheckedExpression, ExpressionError, as_decimal
 
 _MAX_NAME_CHARS = 40
 _GREEK = (
@@ -132,9 +132,8 @@ def _with_unit(value: str, unit: str | None) -> str:
 
 
 def _number(value: Fraction | Decimal, sig: int = 6) -> _Piece:
-    if isinstance(value, Fraction):
-        with localcontext(prec=50):
-            value = Decimal(value.numerator) / Decimal(value.denominator)
+    with localcontext(prec=50):
+        value = as_decimal(value)
     text = format_value(value, sig)
     if "E" in text:
         return _scientific(text), _SIGNED if value < 0 else _PRODUCT

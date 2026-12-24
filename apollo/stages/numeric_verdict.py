@@ -17,9 +17,20 @@ from typing import Literal
 from apollo.stages.exprread import matches_samples, read_constant, read_expression
 from apollo.stages.numparse import NumberReading, prepare, select_answer, unit_after
 from apollo.stages.rounding import accept, is_too_coarse, written_sig_figs
-from apollo.stages.safe_expr import ExpressionError, check_expression, evaluate_exact
+from apollo.stages.safe_expr import (
+    ExpressionError,
+    as_decimal,
+    check_expression,
+    evaluate_exact,
+)
 from apollo.stages.script_schema import StoredNumericCheck, StoredSymbolicCheck
-from apollo.stages.units import Unit, conversion_factor, parse_unit
+from apollo.stages.units import (
+    CURRENCY_DIMS,
+    NO_DIMS,
+    Unit,
+    conversion_factor,
+    parse_unit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +57,6 @@ _EXACT_ALLOWANCE = Decimal("1e-9")
 # Scale words (thousand and up) are the only dimensionless units that do not say
 # what kind of quantity was written, unlike a percent or an angle.
 _SMALLEST_SCALE_WORD = 1000
-_NO_DIMS = (0, 0, 0, 0, 0)
-_CURRENCY_DIMS = (0, 0, 0, 1, 0)
 
 # A stretch of text that can be one closed form, and what tells it from a number.
 _MARKER = r"(?<![A-Za-z])(?:pi|π|sqrt|ln|log|exp|arcsin|arccos|arctan|sin|cos|tan)(?![A-Za-z])|√"
@@ -109,7 +118,8 @@ def judge_numeric(
     steps and from earlier checks of the same step, including ones read from
     this same message. ``later`` are the checks not reached yet.
     """
-    verdict = _judge(message, check, inputs or {}, reported or {}, later)
+    with localcontext(prec=50):
+        verdict = _judge(message, check, inputs or {}, reported or {}, later)
     logger.info("numeric verdict symbol=%s outcome=%s", check.symbol, verdict.outcome)
     return verdict
 
@@ -238,11 +248,6 @@ def _target(check: StoredNumericCheck) -> _Target:
     )
 
 
-def _decimal(numerator: int, denominator: int) -> Decimal:
-    with localcontext(prec=50):
-        return Decimal(numerator) / Decimal(denominator)
-
-
 def _factors(number: NumberReading, expected: Unit | None) -> tuple[tuple[Decimal, ...], bool]:
     """(what one written unit may be worth in the expected unit, unit left out).
 
@@ -251,19 +256,19 @@ def _factors(number: NumberReading, expected: Unit | None) -> tuple[tuple[Decima
     written = number.unit
     if expected is None:
         # Trailing words are ignored; a percent or a scale word still counts.
-        if written and written.dims in (_NO_DIMS, _CURRENCY_DIMS):
-            return (_decimal(*written.scale.as_integer_ratio()),), False
+        if written and written.dims in (NO_DIMS, CURRENCY_DIMS):
+            return (as_decimal(written.scale),), False
         return (Decimal(1),), False
     if written is None:
         return (Decimal(1),), True
     if (ratio := conversion_factor(written, expected)) is not None:
-        return (_decimal(*ratio.as_integer_ratio()),), False
-    if written.dims == _NO_DIMS and written.scale >= _SMALLEST_SCALE_WORD:
+        return (as_decimal(ratio),), False
+    if written.dims == NO_DIMS and written.scale >= _SMALLEST_SCALE_WORD:
         scales = [written.scale]
-        if expected.dims == _CURRENCY_DIMS:
+        if expected.dims == CURRENCY_DIMS:
             # "10739 billion" repeats the unit's scale word without the currency.
             scales.insert(0, written.scale / expected.scale)
-        return tuple(_decimal(*scale.as_integer_ratio()) for scale in scales), True
+        return tuple(as_decimal(scale) for scale in scales), True
     return (), False
 
 
@@ -273,19 +278,18 @@ def _fit(number: NumberReading, target: _Target, factor: Decimal) -> _Match | No
     Compared in the student's unit, so the written precision keeps its meaning.
     """
     coarse = None
-    with localcontext(prec=50):
-        expected, tol = target.value / factor, target.tol / factor
-        for written, quantum in number.readings:
-            value = written * factor
-            if target.integer:
-                if value == target.value and written == written.to_integral_value():
-                    return _Match("correct", value)
-            elif accept(expected, written, quantum, tol):
-                rounded = abs(written - expected) > _EXACT_ALLOWANCE * abs(expected)
-                if not is_too_coarse(expected, written, quantum):
-                    outcome: Outcome = "correct_rounded" if rounded else "correct"
-                    return _Match(outcome, value, rounded)
-                coarse = _Match("too_coarse", value, rounded)
+    expected, tol = target.value / factor, target.tol / factor
+    for written, quantum in number.readings:
+        value = written * factor
+        if target.integer:
+            if value == target.value and written == written.to_integral_value():
+                return _Match("correct", value)
+        elif accept(expected, written, quantum, tol):
+            rounded = abs(written - expected) > _EXACT_ALLOWANCE * abs(expected)
+            if not is_too_coarse(expected, written, quantum):
+                outcome: Outcome = "correct_rounded" if rounded else "correct"
+                return _Match(outcome, value, rounded)
+            coarse = _Match("too_coarse", value, rounded)
     return coarse
 
 
@@ -308,8 +312,8 @@ def _compare(number: NumberReading, target: _Target) -> _Match | None:
 
     # The number as written, or a bare fraction where a percentage is asked.
     as_written = [Decimal(1)] if factors != (Decimal(1),) else []
-    if missing and target.unit.dims == _NO_DIMS and target.unit.scale != 1:
-        as_written.append(_decimal(*(1 / target.unit.scale).as_integer_ratio()))
+    if missing and target.unit.dims == NO_DIMS and target.unit.scale != 1:
+        as_written.append(as_decimal(1 / target.unit.scale))
     for factor in as_written:
         match = _fit(number, target, factor)
         if match and match.outcome != "too_coarse":
@@ -328,8 +332,7 @@ def _factor(number: NumberReading, target: _Target) -> Decimal:
 
 
 def _in_expected_unit(number: NumberReading, target: _Target) -> Decimal:
-    with localcontext(prec=50):
-        return number.readings[0][0] * _factor(number, target)
+    return number.readings[0][0] * _factor(number, target)
 
 
 def _carried(
@@ -350,7 +353,7 @@ def _carried(
         return None
     if isinstance(value, Decimal):
         return value, changed
-    return _decimal(*value.as_integer_ratio()), changed
+    return as_decimal(value), changed
 
 
 def _diagnose(
@@ -359,18 +362,17 @@ def _diagnose(
     """The likely slip, only as far as every matching diagnostic agrees."""
     factor = _factor(number, target)
     matches = []
-    with localcontext(prec=50):
-        for diagnostic in check.diagnostics:
-            value = Decimal(diagnostic.value) / factor
-            if any(
-                written == value
-                or (
-                    written_sig_figs(written, quantum) >= _DIAGNOSIS_SIG_FIGS
-                    and accept(value, written, quantum, Decimal(0))
-                )
-                for written, quantum in number.readings
-            ):
-                matches.append(diagnostic)
+    for diagnostic in check.diagnostics:
+        value = Decimal(diagnostic.value) / factor
+        if any(
+            written == value
+            or (
+                written_sig_figs(written, quantum) >= _DIAGNOSIS_SIG_FIGS
+                and accept(value, written, quantum, Decimal(0))
+            )
+            for written, quantum in number.readings
+        ):
+            matches.append(diagnostic)
     if not matches:
         return None, None
     categories = {match.category for match in matches}

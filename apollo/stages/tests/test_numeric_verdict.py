@@ -547,3 +547,58 @@ def test_turn_path_modules_do_not_load_sympy() -> None:
     """S12: SymPy stays at authoring time."""
     code = "import sys, apollo.stages.numeric_verdict; sys.exit('sympy' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], cwd=REPO, check=False).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "(4 m/s)",
+        "the speed (v2) is (4 m/s)",
+        "(h = 4 m/s)",
+        "v2 = 4 m/s (twice v1 = 2 m/s)",
+        "(14.4 km/h)",
+    ],
+)
+def test_a_compound_unit_inside_parentheses_is_read(message: str) -> None:
+    """Rule 10: a right answer with the right unit is accepted, brackets or not."""
+    assert judge_numeric(message, _check("4", "m/s", symbol="v2")).outcome == "correct"
+
+
+@pytest.mark.parametrize("message", ["1/2pi", "1/2 pi", "I = 1/2pi"])
+def test_an_unbracketed_factor_after_a_division_is_never_a_miss(message: str) -> None:
+    """Rule 9: 1/2pi may mean 1/(2 pi), so code does not judge it."""
+    with localcontext(prec=50):
+        check = _check(1 / (2 * _PI), symbol="I", tol="0.0005")
+    assert not judge_numeric(message, check).is_miss
+    assert judge_numeric("1/(2pi)", check).outcome == "correct"
+
+
+@pytest.mark.parametrize("message", ["1/x(x+1)", "f(x) = 1/x(x+1)"])
+def test_an_ambiguous_quotient_is_unreadable_not_wrong(message: str) -> None:
+    """Rule 9: a function with two plausible meanings goes to the judge."""
+    check = StoredSymbolicCheck.model_validate(
+        {
+            "type": "symbolic",
+            "symbol": "f",
+            "variable": "x",
+            "latex": "f",
+            "expression": "1/(x*(x+1))",
+            "verify": {"kind": "equals", "of": "1/(x*(x+1))"},
+            "domain": [1, 2],
+            "up_to_constant": False,
+            "samples": [
+                {"x": str(x), "value": str(1 / (x * (x + 1)))}
+                for x in (Decimal(f"1.{i}") for i in range(1, 8))
+            ],
+            "worked_line": "f",
+        }
+    )
+    assert judge_symbolic(message, check) == "unreadable"
+    assert judge_symbolic("1/(x(x+1))", check) == "correct"
+
+
+@pytest.mark.parametrize("message", ["4 ms^-1", "4 ms\u207b\u00b9", "4 ms-1"])
+def test_ms_to_the_minus_one_is_asked_again_not_missed(message: str) -> None:
+    """Rule 9: courses write ms^-1 for m/s, SI reads it as per millisecond."""
+    verdict = judge_numeric(message, _check("4", "m/s", symbol="v2"))
+    assert verdict.outcome == "unit_unknown"

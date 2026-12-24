@@ -20,12 +20,14 @@ stub: false
   judge. In order: after the last `=`/`≈` of the clause starting at the last
   `<symbol> =`; after the last `=`/`≈`; the only number; the last number.
 - `prepare(text)`: the text `start`/`end` index (normalised, `(1)/(2)` as `1/2`).
-- `normalise(text)`: unicode spaces, minus signs, super and subscripts, and the
-  LaTeX subset students type.
+- `normalise(text, *, fraction)`: unicode spaces, minus signs, super and
+  subscripts, and the LaTeX subset students type. `fraction` is what `\frac`
+  becomes.
 - `unit_after(tail, currency) -> (text, Unit | None, unknown, used)`: the unit
   at the start of `tail`; `exprread` uses it to recognise unknown units.
 - `parse_unit(text) -> Unit | None`, `conversion_factor(from_unit, to_unit)`,
-  `KNOWN_UNIT_TEXTS` (the units a step script may name).
+  `KNOWN_UNIT_TEXTS` (the units a step script may name), `NO_DIMS`,
+  `CURRENCY_DIMS`.
 
 `NumberReading(readings, raw, start, end, exact, percent, unit, unit_text,
 unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
@@ -50,6 +52,11 @@ unit_unknown)`. `readings` holds `(value, quantum)` pairs, most likely first.
   (`ft/s`, `psi`, `$5m`). Callers must not treat it as a missing unit.
 - Unit symbols are case-sensitive (`Pa`, not `pa`); unit words are not.
   Everything after a `/` is in the denominator.
+- `ms` to a negative power (`ms^-1`) is unreadable: it is written for m/s as
+  often as for per millisecond. `/ms` is read.
+- A `)` belongs to a unit only when the unit opened it (`(4 m/s)`).
+- In the symbol's clause, a parenthesis holding `=` ends the clause:
+  `v2 = 4 m/s (twice v1 = 2 m/s)` answers 4.
 - `deg` and `rad` are both dimensionless with scale 1, so no conversion between
   them happens.
 - `units.parse_unit` imports `numparse.normalise` inside the function to break

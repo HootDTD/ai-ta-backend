@@ -20,11 +20,11 @@ class Unit:
     text: str
 
 
-_NONE: Dims = (0, 0, 0, 0, 0)
+NO_DIMS: Dims = (0, 0, 0, 0, 0)
 _LENGTH: Dims = (1, 0, 0, 0, 0)
 _MASS: Dims = (0, 1, 0, 0, 0)
 _TIME: Dims = (0, 0, 1, 0, 0)
-_CURRENCY: Dims = (0, 0, 0, 1, 0)
+CURRENCY_DIMS: Dims = (0, 0, 0, 1, 0)
 _TEMPERATURE: Dims = (0, 0, 0, 0, 1)
 _FORCE: Dims = (1, 1, -2, 0, 0)
 _PRESSURE: Dims = (-1, 1, -2, 0, 0)
@@ -68,13 +68,13 @@ _TABLE: tuple[tuple[Dims, Fraction | int, str, str], ...] = (
     (_VOLUME, Fraction(1, 1000), "L l", "liter liters litre litres"),
     (_VOLUME, Fraction(1, 10**6), "mL ml", "milliliter milliliters millilitre millilitres"),
     (_TEMPERATURE, 1, "K", "kelvin kelvins"),
-    (_CURRENCY, 1, "$", "usd dollar dollars"),
-    (_NONE, 10**3, "", "thousand"),
-    (_NONE, 10**6, "", "million"),
-    (_NONE, 10**9, "", "billion bn"),
-    (_NONE, 10**12, "", "trillion"),
-    (_NONE, Fraction(1, 100), "%", "percent"),
-    (_NONE, 1, "°", "deg degree degrees rad radian radians"),
+    (CURRENCY_DIMS, 1, "$", "usd dollar dollars"),
+    (NO_DIMS, 10**3, "", "thousand"),
+    (NO_DIMS, 10**6, "", "million"),
+    (NO_DIMS, 10**9, "", "billion bn"),
+    (NO_DIMS, 10**12, "", "trillion"),
+    (NO_DIMS, Fraction(1, 100), "%", "percent"),
+    (NO_DIMS, 1, "°", "deg degree degrees rad radian radians"),
 )
 
 
@@ -124,6 +124,7 @@ def parse_unit(text: str) -> Unit | None:
     sign = 1
     position = 0
     powerable = operator = gap = False
+    last_word = ""
     while position < len(expression):
         token = _TOKEN.match(expression, position)
         if token is None:
@@ -134,13 +135,18 @@ def parse_unit(text: str) -> Unit | None:
             if found is None:
                 return None
             factors.append((*found, sign))
+            last_word = word
             powerable, operator = True, False
         elif power := token["power"]:
             # A bare digit is a power only when it is glued to the unit: "m2".
             if not powerable or (gap and not power.startswith("^")):
                 return None
+            exponent = int(power.lstrip("^"))
+            # "ms^-1" is written for m/s as often as for "per millisecond".
+            if exponent < 0 and last_word == "ms":
+                return None
             dims, scale, direction = factors[-1]
-            factors[-1] = (dims, scale, direction * int(power.lstrip("^")))
+            factors[-1] = (dims, scale, direction * exponent)
             powerable = False
         elif mark := token["op"]:
             if operator or (mark == "*" and not factors):

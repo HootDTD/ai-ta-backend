@@ -205,6 +205,9 @@ class _Parser:
                 divides = self._take().text == "/"
                 factors.append((divides, self._unary()))
             elif self._starts_implicit_factor():
+                # "1/2x" may mean (1/2)x or 1/(2x).
+                if factors[-1][0]:
+                    raise _Unreadable
                 factors.append((False, self._power()))
             else:
                 return _product_of(factors)
@@ -314,7 +317,9 @@ def _last_side(text: str, separators: str) -> str:
     """What follows the last ``=`` (or other separator), without end punctuation."""
     if len(text) > MAX_TEXT_CHARS:
         return ""
-    return re.split(f"[{separators}]", normalise(text))[-1].strip().rstrip(".,;").rstrip()
+    # The outer brackets keep "\frac{1}{2}x" from reading like the ambiguous "1/2x".
+    plain = normalise(text, fraction=r"((\1)/(\2))")
+    return re.split(f"[{separators}]", plain)[-1].strip().rstrip(".,;").rstrip()
 
 
 def _compile(expression: str, variable: str | None) -> tuple[_Node, list[_Token]] | None:
@@ -344,6 +349,9 @@ def read_expression(text: str, variable: str) -> Callable[[float], float] | None
 def _is_unit(text: str) -> bool:
     if not text or parse_unit(text) is not None:
         return True
+    # Otherwise the "pi" of "sqrt(2)/2 pi" would pass for an unknown unit.
+    if text in _FUNCTIONS or text in _CONSTANTS:
+        return False
     unit_text, _, unknown, _ = unit_after(text, False)
     return unknown and unit_text == text
 

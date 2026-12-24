@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
-from apollo.stages.units import Unit, parse_unit
+from apollo.stages.units import CURRENCY_DIMS, NO_DIMS, Unit, parse_unit
 
 MAX_TEXT_CHARS = 8000
 # A longer run of digits is not an answer, and its trailing zeros would give one
@@ -42,16 +42,19 @@ _LATEX_GROUPS = (
     (re.compile(r"\^\s*\{([^{}]*)\}"), r"^(\1)"),
     (re.compile(r"_\{([^{}]*)\}"), r"_\1"),
     (re.compile(r"\\sqrt\s*\{([^{}]*)\}"), r"sqrt(\1)"),
-    (re.compile(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}"), r"(\1)/(\2)"),
 )
+_LATEX_FRACTION = re.compile(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")
 _MAX_NESTING = 10
 _ESCAPED_DOLLAR = "\x00"
 # Pandoc's rule for math delimiters, so that "$560 and $580" stays currency.
 _MATH = re.compile(r"\$(?=[^\s$])([^$\n]*)(?<=[^\s$])\$(?!\d)")
 
 
-def normalise(text: str) -> str:
-    """Plain characters and the small LaTeX subset students type, undone."""
+def normalise(text: str, *, fraction: str = r"(\1)/(\2)") -> str:
+    """Plain characters and the small LaTeX subset students type, undone.
+
+    ``fraction`` is what a LaTeX ``\\frac`` becomes.
+    """
     plain = re.sub(
         f"[{_SUPERSCRIPTS}]+",
         lambda m: "^" + m[0].translate(str.maketrans(_SUPERSCRIPTS, "0123456789-+")),
@@ -67,7 +70,7 @@ def normalise(text: str) -> str:
         plain = pattern.sub(replacement, plain)
     for _ in range(_MAX_NESTING):
         before = plain
-        for pattern, replacement in _LATEX_GROUPS:
+        for pattern, replacement in (*_LATEX_GROUPS, (_LATEX_FRACTION, fraction)):
             plain = pattern.sub(replacement, plain)
         if plain == before:
             break
@@ -121,9 +124,11 @@ _NUMBER = re.compile(
 _DENOMINATOR = re.compile(r"\ ?/\ ?(\d{1,49})(?!\d|[.,]\d)(?P<percent>\ ?%)?")
 _PAREN_FRACTION = re.compile(r"\((-?\d{1,49})\)/\((\d{1,49})\)")
 
-_WORD = r"[A-Za-z$°]+(?:\^\(?-?\d\)?|-?\d(?!\d))?"
+_WORD = r"[A-Za-z$°]+(?:\^(?:\(-?\d\)|-?\d)|-?\d(?!\d))?"
 _UNIT_TOKEN = re.compile(
-    rf"\ ?(?!/\ ?units?\b)(/?\ ?{_WORD}(?:\ ?[*/]\ ?(?!units?\b)\(?{_WORD}\)?)*)"
+    rf"\ ?(?!/\ ?units?\b)(/?\ ?{_WORD}(?:\ ?[*/]\ ?(?!units?\b)"
+    # A ")" belongs to the unit only when the unit opened it: "(4 m/s)".
+    rf"(?:\({_WORD}(?:\ ?[*/\ ]\ ?{_WORD})*\)|\(?{_WORD}))*)"
 )
 _MAX_UNIT_TOKENS = 5
 _SHORT_WORDS = frozenset(
@@ -134,8 +139,6 @@ _SHORT_WORDS = frozenset(
 _FOREIGN_UNIT_WORDS = frozenset(
     "feet foot inch inches mile miles pound pounds gallon gallons celsius fahrenheit".split()
 )
-_CURRENCY_DIMS = (0, 0, 0, 1, 0)
-_NO_DIMS = (0, 0, 0, 0, 0)
 
 
 def prepare(text: str) -> str:
@@ -187,22 +190,24 @@ def unit_after(tail: str, currency: bool) -> tuple[str, Unit | None, bool, int]:
         first = tokens[0][0].strip()
         lowered = first.lower()
         if (
-            any(mark in first for mark in "/^°")
+            # "-" only occurs as a power: "ms-1".
+            any(mark in first for mark in "/^°-")
             or lowered in _FOREIGN_UNIT_WORDS
             or (len(first) <= 3 and lowered not in _SHORT_WORDS)
         ):
             unknown = first
 
     if currency and not unknown:
-        if found is not None and found.dims not in (_NO_DIMS, _CURRENCY_DIMS):
+        if found is not None and found.dims not in (NO_DIMS, CURRENCY_DIMS):
             # "$5 per hour" is a price; "$5m" must not become dollar metres.
             if not text.startswith(("/", "per ")):
                 return text, None, True, used
-        if found is None or found.dims != _CURRENCY_DIMS:
+        if found is None or found.dims != CURRENCY_DIMS:
             text = f"$ {text}".strip()
             found = parse_unit(text)
     if unknown:
-        return unknown, None, True, 0
+        # Used up to here, so the "1" of an unread "ms-1" is not a second number.
+        return unknown, None, True, tokens[0][1]
     return text, found, False, used
 
 
@@ -306,7 +311,7 @@ def find_numbers(text: str) -> tuple[NumberReading, ...]:
 
 
 _CLAUSE_END = re.compile(
-    r"[;\n]|\.\s|,\s(?!\s*[=≈])|\b(?:and|at|but|because|for|from|given|if|since|so|then|using|when|where|which|while|with)\b"
+    r"[;\n]|\.\s|,\s(?!\s*[=≈])|\((?=[^()\n]*[=≈])|\b(?:and|at|but|because|for|from|given|if|since|so|then|using|when|where|which|while|with)\b"
 )
 
 

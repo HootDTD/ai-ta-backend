@@ -637,3 +637,11 @@ def test_an_honest_claim_is_usable_for_any_given(v1: Decimal) -> None:
     _check(draft, 2)["claimed_value"] = format_value(pressure)
 
     assert Decimal(_numeric(_stored(_run(draft, facts)))["P2"].expected_value) == pressure
+
+
+def test_a_value_too_large_to_round_is_a_failure_not_a_crash() -> None:
+    """One bad draft must not abort the course run and lose its cost record."""
+    draft, facts = _load("fluid_bernoulli_01")
+    _check(draft, 2).update(expression="floor(exp(1000))", claimed_value="1")
+
+    assert any("floor" in text for _, text in _failures(_run(draft, facts)))

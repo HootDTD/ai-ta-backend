@@ -34,7 +34,10 @@ arctan asin acos atan exp ln log sqrt abs`, with or without parentheses.
   function name are `None`.
 - A bare argument is one factor plus any following variable or `pi`: `sin 2x`
   is sin(2x), `sin x e^x` is sin(x)·e^x, `sin x/2` is sin(x)/2.
-- Division and implicit multiplication go left to right: `1/2x` is x/2.
+- An implicit factor after a divisor is `None`: `1/2x`, `1/2 ln x`, `1/x(x+1)`
+  have two meanings. `(1/2)x`, `1/2*x` and `\frac{1}{2}x` are read.
+- A function or constant name is never an unknown unit, so `sqrt(2)/2 pi` is
+  `None`.
 - `read_constant` needs a function, `pi`, `e` or `√`; plain arithmetic stays
   with the number reader. All that follows the last `=`/`≈` must be the
   expression and at most a unit, so `I got pi/16` is `None` and the number

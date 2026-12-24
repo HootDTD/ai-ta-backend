@@ -68,6 +68,11 @@ def _values(text: str) -> list[Decimal]:
         (r"19.81 \mathrm{m\,s^{-1}}", "19.81", "0.01", "m/s"),
         ("0.163 MPa.", "0.163", "0.001", "MPa"),
         ("30 degrees", "30", "1", "deg"),
+        ("(4 m/s)", "4", "1", "m/s"),
+        ("(h = 3 m/s)", "3", "1", "m/s"),
+        ("(4 kg/m^3)", "4", "1", "kg/m^3"),
+        ("4 kg/(m*s)", "4", "1", "kg/m/s"),
+        ("(4 kg/(m*s))", "4", "1", "kg/m/s"),
     ],
 )
 def test_number_formats_are_read(text: str, value: str, quantum: str, unit: str | None) -> None:
@@ -328,3 +333,9 @@ def test_text_past_the_cap_is_not_read() -> None:
     """The cap is 8000 characters."""
     assert find_numbers(" " * 7999 + "7") != ()
     assert find_numbers(" " * 8000 + "7") == ()
+
+
+def test_an_equation_in_parentheses_is_an_aside_to_the_answer() -> None:
+    """Contracts 6.2: "v2 = 4 m/s (twice v1 = 2 m/s)" answers 4, not the aside's 2."""
+    number, _ = select_answer("v2 = 4 m/s (twice v1 = 2 m/s)", "v2")
+    assert number is not None and number.readings[0][0] == 4

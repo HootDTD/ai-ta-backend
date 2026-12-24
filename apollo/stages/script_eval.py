@@ -327,10 +327,12 @@ class _Evaluator:
             if values.keys() == checked.names:
                 try:
                     value = evaluate(checked, values)
+                    # SymPy's PrecisionExhausted: floor(exp(1000)) has no digits to give.
+                    expected = to_decimal(value)
                     tolerance = rounding_tolerance(checked, values, derived_names(step, index))
-                except ExpressionError as error:
+                except (ExpressionError, ArithmeticError) as error:
                     value = None
-                    self.fail(where, str(error), "correctness")
+                    self.fail(where, f"expression {check.expression!r}: {error}", "correctness")
         earlier = {name: to_decimal(result) for name, result in self.results.items()}
         scope.values[symbol] = value
         scope.latex[symbol] = check.latex
@@ -342,7 +344,6 @@ class _Evaluator:
         if _calls(checked) & _ROUNDING_CALLS and check.value_kind == "integer":
             self.rounded_integers.add(symbol)
 
-        expected = to_decimal(value)
         if check.value_kind == "integer" and expected != expected.to_integral_value():
             self.fail(where, f"an integer check comes to {format_value(expected)}")
         else:

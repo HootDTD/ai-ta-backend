@@ -37,7 +37,9 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     write = commands.add_parser("write", parents=[common], help="Write the missing scripts.")
     write.add_argument("--problem-id", type=int)
-    write.add_argument("--force", action="store_true", help="Rewrite current scripts too.")
+    write.add_argument(
+        "--force", action="store_true", help="Rewrite current scripts too, withdrawn ones included."
+    )
     write.add_argument("--max-usd", type=float, default=5.0)
     write.add_argument("--dry-run", action="store_true", help="List the problems; no model call.")
     mark = commands.add_parser("mark-unusable", parents=[common], help="Withdraw a script.")

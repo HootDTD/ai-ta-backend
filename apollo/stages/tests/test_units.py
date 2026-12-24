@@ -109,3 +109,10 @@ def test_known_unit_texts_all_parse() -> None:
 def test_ft_and_unknown_words_are_not_units(text: str) -> None:
     """An unreadable unit is reported as unknown, never guessed."""
     assert parse_unit(text) is None
+
+
+def test_milliseconds_to_a_negative_power_has_two_meanings() -> None:
+    """Courses write ms^-1 for m/s; "/ms" is unambiguously per millisecond."""
+    assert parse_unit("ms^-1") is None
+    assert parse_unit("ms-1") is None
+    assert parse_unit("/ms") is not None

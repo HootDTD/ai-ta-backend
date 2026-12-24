@@ -45,7 +45,10 @@ def _read(text: str) -> _Function:
         ("xe^x", lambda x: x * math.exp(x)),
         ("x e^{-x}", lambda x: x * math.exp(-x)),
         ("(1/2) ln x", lambda x: math.log(x) / 2),
-        ("1/2 ln x", lambda x: math.log(x) / 2),
+        ("1/2*x", lambda x: x / 2),
+        ("1/2*x(x + 1)", lambda x: x * (x + 1) / 2),
+        ("(1/2)x", lambda x: x / 2),
+        ("1/(2x)", lambda x: 1 / (2 * x)),
         ("sin x cos x", lambda x: math.sin(x) * math.cos(x)),
         ("lnx", math.log),
         ("log x", math.log),
@@ -185,7 +188,7 @@ _ANTIDERIVATIVES: list[tuple[_Function, float, float, list[tuple[str, bool]]]] =
         4.0,
         [
             ("(1/2) ln|x - 1| - (1/2) ln|x + 1| + C", True),
-            ("1/2 ln|x-1| + 1/2 ln|x+1|", False),
+            ("(1/2) ln|x-1| + (1/2) ln|x+1|", False),
         ],
     ),
     (
@@ -282,6 +285,13 @@ def test_fewer_than_five_evaluable_points_gives_no_verdict() -> None:
         "sin^(2 x",
         "e^2x",
         "e^-2x",
+        "1/2x",
+        "1/2 ln x",
+        "1/x(x+1)",
+        "1/2pi",
+        "1/sin x cos x",
+        "x/2 (x + 1)",
+        "1/2√x",
         "x!",
         "x_1",
         "log_2 x",
@@ -321,6 +331,10 @@ def test_constant_reader_reads_closed_forms(text: str, value: float, unit: str) 
     "text",
     [
         "I used pi and got 0.196",
+        "1/2pi",
+        "1/2 pi",
+        "sqrt(2)/2 pi",
+        "sqrt(2)/2 e",
         "pi is what I used",
         "pi is about 3.14",
         "using e^x, so 4",
@@ -379,3 +393,9 @@ def test_any_text_is_read_or_refused_without_raising(text: str) -> None:
         _value(fn, 0.0)
         _value(fn, -2.5)
     read_constant(text)
+
+
+def test_a_latex_fraction_keeps_its_own_brackets() -> None:
+    """A frac then x is (1/2)x, unlike the typed "1/2x", which has two meanings."""
+    fn = _read(r"\frac{1}{2}x")
+    assert fn(3.0) == 1.5
