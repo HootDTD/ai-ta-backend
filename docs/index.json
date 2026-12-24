@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend-stages-A",
+  "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -206,6 +206,7 @@
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
+    "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/topup_hook.py": "apollo/stages/topup",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
@@ -1459,9 +1460,10 @@
     "apollo/stages/guards": {
       "path": "docs/architecture/apollo/stages/guards.md",
       "kind": "leaf",
-      "description": "The facts about a session's stage that a route decides on.",
+      "description": "What a route knows about its session's stage, the refusals it makes from that, and the stored-grade replay.",
       "owns": [
-        "apollo/stages/guards.py"
+        "apollo/stages/guards.py",
+        "apollo/stages/replay.py"
       ]
     },
     "apollo/stages/model": {
@@ -1501,7 +1503,7 @@
     "apollo/stages/topup": {
       "path": "docs/architecture/apollo/stages/topup.md",
       "kind": "leaf",
-      "description": "The request for more model-written problems, called where the pool is read.",
+      "description": "The request for more model-written problems, called where the pool is read and after a graded submit.",
       "owns": [
         "apollo/stages/topup_hook.py"
       ]

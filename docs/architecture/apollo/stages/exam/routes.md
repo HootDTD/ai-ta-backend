@@ -22,8 +22,8 @@ stub: false
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
   extra session-snapshot keys. Returns `{}` and nothing calls it yet.
 - `async handle_exam_done(db, *, neo, session_id, user_id, ctx) -> dict`: what
-  the done route will run for a stage 5 session. Raises
-  `StageNotAvailableError` today. The done route does not call it yet.
+  the done route runs for a stage 5 session while the latch is on. Raises
+  `StageNotAvailableError` today.
 
 ## Env flags
 

@@ -11,7 +11,8 @@ stub: false
 
 Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
 4 Teach Apollo (the existing flow), 5 Exam. No stage other than 4 is served yet:
-the routers, snapshot builders, Exam submit and top-up hook are stubs.
+the routers, snapshot builders, Exam submit and top-up hook are stubs. The
+session routes already refuse a stage session.
 
 ## Leaf docs
 
@@ -20,7 +21,7 @@ the routers, snapshot builders, Exam submit and top-up hook are stubs.
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py` |
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
 | [errors](errors.md) | Every stage refusal, one class per wire code | `apollo/stages/errors.py` |
-| [guards](guards.md) | `StageContext`, what a route knows about its session's stage | `apollo/stages/guards.py` |
+| [guards](guards.md) | Route guards, `StageContext`, stored-grade replay | `apollo/stages/guards.py`, `replay.py` |
 | [topup](topup.md) | Request for more model-written problems (stub) | `apollo/stages/topup_hook.py` |
 | [practice/_index](practice/_index.md) | sub-router: stages 1 to 3 | `apollo/stages/practice/` |
 | [exam/_index](exam/_index.md) | sub-router: stage 5 | `apollo/stages/exam/` |
@@ -35,6 +36,8 @@ The ORM for the three stage tables is
   column or relationship.
 - **Stage 4 never gets a row.** No `app.stage_attempts` row reads as stage 4.
 - **Practised** = a stage row with `stage` in 1, 2, 3 and `opened_at` set.
+- **Protection follows the latch, not the course list**: emptying the list never
+  turns a practice or Exam session into a Teach Apollo one.
 
 ## Related
 

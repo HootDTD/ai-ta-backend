@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Any, TypeVar, cast
 
 from sqlalchemy import Table, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from apollo.overseer.rubric import score_to_band, score_to_letter
 from apollo.persistence.models import (
@@ -29,8 +29,8 @@ from apollo.persistence.stage_models import (
 from apollo.stages.model import EXAM
 from apollo.stages.scripts import solution_fingerprint
 from apollo.subjects.tests._curriculum_fixtures import seed_concept, seed_search_space
-from apollo.tests.test_api_browse import _full_problem_payload
-from database.models import Course
+from apollo.tests.test_api_browse import _full_problem_payload, _sqlite_create_all
+from database.models import Base, Course
 
 # For create_all on SQLite, beside the tables a route harness already builds.
 STAGE_TABLES = cast(
@@ -40,6 +40,21 @@ STAGE_TABLES = cast(
 
 
 _Row = TypeVar("_Row")
+
+
+async def create_sqlite_stage_db() -> AsyncEngine:
+    """An in-memory database holding what a route on a stage session reads."""
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        execution_options={"schema_translate_map": {"app": None, "internal": None}},
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(_sqlite_create_all)
+        await conn.run_sync(
+            Base.metadata.create_all,
+            tables=[Base.metadata.tables["app.tutoring_messages"], *STAGE_TABLES],
+        )
+    return engine
 
 
 async def _added(db: AsyncSession, row: _Row) -> _Row:
