@@ -109,15 +109,12 @@ async def test_student_row_survives_model_failure(
         await _run(turn_db, seeded, "answer", opened["practice"]["rev"], "3 m/s")
 
     assert (await _rows(turn_db))[-1] == ("student", "3 m/s")
-    assert refused.value.student_message is not None
-    assert refused.value.student_message["content"] == "3 m/s"
+    view = await turn_store.current_view(turn_db, seeded.attempt_id)
+    # Contracts 6.4: the body is {id, turn_index}, with no message text.
+    assert refused.value.student_message == {"id": view["pending"]["message_id"], "turn_index": 1}
     row = await _stage_row(turn_db)
     assert row.turn_claimed_at is None
-    view = await turn_store.current_view(turn_db, seeded.attempt_id)
-    assert view["pending"] == {
-        "message_id": refused.value.student_message["id"],
-        "action": "answer",
-    }
+    assert view["pending"]["action"] == "answer"
     assert not view["in_flight"]
 
 

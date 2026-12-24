@@ -29,6 +29,8 @@ stub: false
   write=True)`; for the stream both run before the 200.
 - Response: `{reply: {id, content, citations}, practice, recap?}`; `recap` only
   on the turn that finishes the problem.
+- A failed model call is 503 `tutor_unavailable` with `student_message:
+  {id, turn_index}` (never the text), or null when nothing was stored.
 - SSE events: `received {session_id}`, `working {stage:
   checking|sources|writing|verifying, message}`, `reply {reply}`,
   `complete {payload}` (the JSON body), or `error {status, body, message}`.

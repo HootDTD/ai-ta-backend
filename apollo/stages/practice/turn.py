@@ -167,6 +167,8 @@ async def _play(
     """Steps B and C of the recipe. No transaction is open at either model call."""
     state = accepted.state or new_state(script.stored, script.sha)
     student = accepted.student_message
+    # What a 503 echoes (contracts 6.4): the stored row, without its text.
+    kept = {key: student[key] for key in ("id", "turn_index")} if student else None
     assert context.attempt_id is not None
     turn = tutor.TurnContext(
         script=script.stored,
@@ -183,7 +185,7 @@ async def _play(
         readings = engine.read_message(state, script.stored, turn.student_message)
         if engine.needs_judge(state, script.stored, accepted.stage, readings):
             judged, usage = await tutor.judge_message(
-                turn, state, accepted.stage, readings, deadline=deadline, student_row=student
+                turn, state, accepted.stage, readings, deadline=deadline, student_row=kept
             )
     transition = engine.decide(state, script.stored, accepted.stage, action, readings, judged)
     for made in transition.cells:  # for the pilot: no student text and no saved value
@@ -212,7 +214,7 @@ async def _play(
         turn,
         deadline=deadline,
         usage=usage,
-        student_row=student,
+        student_row=kept,
         on_draft=lambda: _working(emit, "verifying"),
     )
     finished = await turn_store.finish_turn(
