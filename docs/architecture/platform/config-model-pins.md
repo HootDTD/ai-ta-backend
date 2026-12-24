@@ -1,23 +1,29 @@
 ---
 doc: platform/config-model-pins
-description: config/models.py — the hardcoded served solver-model constants (MAIN_MODEL, MAIN_REASONING_EFFORT) introduced by the 2026-07 flag reset
+description: config/models.py — the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the Apollo stages call, ceiling and price tables
 owns:
   - config/models.py
 related:
   - rag-pipeline/main-ai
-last_verified: 2026-07-25
+  - apollo/stages/structured-llm
+last_verified: 2026-12-24
 stub: false
 ---
 
-# platform/config-model-pins — pinned solver model
+# platform/config-model-pins — pinned models
 
 The single source of truth for the served solver model, imported at ~15 call
-sites.
+sites, and for the models the Apollo stages may call.
 
 ## Interface
 
 - `MAIN_MODEL` — the pinned solver model constant.
 - `MAIN_REASONING_EFFORT` — the pinned reasoning-effort constant.
+- `STAGE_CALLS` — purpose to (model, reasoning effort, completion cap, timeout
+  in seconds) for every model call of the Apollo stages.
+- `STAGE_CALL_CEILING` — the (model, effort) pairs a stage call may use.
+- `STAGE_MODEL_PRICES_USD_PER_MTOK` — model to (input, cached input, output)
+  price per million tokens.
 
 ## Data flow
 
@@ -32,7 +38,10 @@ design. Per-surface overrides still layer on top from the environment
 - Do not reintroduce `MAIN_MODEL`/`MAIN_REASONING_EFFORT` as env vars — the
   hardcode is the fix for the pre-reset drift. (Per D15 this doc names the
   constants but not their current values, which are volatile.)
+- The stage tables have no env override. Every `STAGE_CALLS` row must be in the
+  ceiling and have a price (`apollo/stages/tests/test_model_pins.py`).
 
 ## Related
 
-`rag-pipeline/main-ai` is the primary consumer of the served solver model.
+`rag-pipeline/main-ai` is the primary consumer of the served solver model;
+`apollo/stages/structured-llm` is the only reader of the stage tables.

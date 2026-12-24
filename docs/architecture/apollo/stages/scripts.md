@@ -28,7 +28,9 @@ stub: false
 
 Both reads take `internal.problem_step_scripts` rows with status `usable` and
 keep those whose stored fingerprint equals the problem's current one.
-`stages/selection` calls `usable_script_problem_ids`.
+`stages/selection` calls `usable_script_problem_ids`. `script_store` asks
+`load_usable_script` before it replaces a script; no request handler calls
+`load_usable_script` yet.
 
 ## Invariants & gotchas
 

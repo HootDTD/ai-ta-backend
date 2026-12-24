@@ -46,6 +46,7 @@
     "apollo/agent/apollo_llm.py": "apollo/conversation/agent/persona-reply",
     "apollo/agent/leakage_judge.py": "apollo/conversation/agent/output-filter",
     "apollo/agent/output_filter.py": "apollo/conversation/agent/output-filter",
+    "apollo/agent/structured_llm.py": "apollo/stages/structured-llm",
     "apollo/api.py": "apollo/conversation/routing/router",
     "apollo/auth_deps.py": "apollo/conversation/routing/auth-deps",
     "apollo/errors.py": "apollo/conversation/routing/errors",
@@ -197,6 +198,7 @@
     "apollo/solver/sufficiency.py": "apollo/solver/sufficiency",
     "apollo/solver/sympy_exec.py": "apollo/solver/sympy-exec",
     "apollo/stages/__init__.py": "apollo/stages/model",
+    "apollo/stages/diagnostics.py": "apollo/stages/script_checks",
     "apollo/stages/errors.py": "apollo/stages/errors",
     "apollo/stages/exam/__init__.py": "apollo/stages/exam/_index",
     "apollo/stages/exam/message.py": "apollo/stages/exam/routes",
@@ -204,19 +206,32 @@
     "apollo/stages/exam/snapshot.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/submit.py": "apollo/stages/exam/routes",
     "apollo/stages/exam/verdicts.py": "apollo/stages/exam/routes",
+    "apollo/stages/exprread.py": "apollo/stages/exprread",
     "apollo/stages/guards.py": "apollo/stages/guards",
     "apollo/stages/history.py": "apollo/stages/history",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/numeric_verdict.py": "apollo/stages/rounding",
+    "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
+    "apollo/stages/residual.py": "apollo/stages/script_checks",
+    "apollo/stages/rounding.py": "apollo/stages/rounding",
+    "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
+    "apollo/stages/script_eval.py": "apollo/stages/script_eval",
+    "apollo/stages/script_schema.py": "apollo/stages/script_schema",
+    "apollo/stages/script_store.py": "apollo/stages/script_writer",
+    "apollo/stages/script_writer.py": "apollo/stages/script_writer",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/selection.py": "apollo/stages/selection",
     "apollo/stages/snapshot.py": "apollo/stages/snapshot",
+    "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
     "apollo/stages/topup_hook.py": "apollo/stages/topup",
+    "apollo/stages/units.py": "apollo/stages/numparse",
+    "apollo/stages/worked_line.py": "apollo/stages/safe_expr",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -359,6 +374,7 @@
     "retrieval/reranker.py": "rag-pipeline/reranker",
     "retrieval/store_bias.py": "rag-pipeline/store-bias",
     "ruff.toml": "platform/ci-workflows",
+    "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
     "scripts/db/check-migration-drift.mjs": "platform/ops-db-tooling",
@@ -1477,6 +1493,14 @@
         "apollo/stages/exam/verdicts.py"
       ]
     },
+    "apollo/stages/exprread": {
+      "path": "docs/architecture/apollo/stages/exprread.md",
+      "kind": "leaf",
+      "description": "The closed-grammar reader for a student's expression in one variable and for closed forms of constants. No eval, no SymPy.",
+      "owns": [
+        "apollo/stages/exprread.py"
+      ]
+    },
     "apollo/stages/guards": {
       "path": "docs/architecture/apollo/stages/guards.md",
       "kind": "leaf",
@@ -1501,6 +1525,15 @@
       "owns": [
         "apollo/stages/__init__.py",
         "apollo/stages/model.py"
+      ]
+    },
+    "apollo/stages/numparse": {
+      "path": "docs/architecture/apollo/stages/numparse.md",
+      "kind": "leaf",
+      "description": "Reading a student's numbers and units \u2014 a fixed tokenizer and one code-owned unit table, with no evaluation and no model.",
+      "owns": [
+        "apollo/stages/numparse.py",
+        "apollo/stages/units.py"
       ]
     },
     "apollo/stages/picker": {
@@ -1536,6 +1569,58 @@
         "apollo/stages/recommendation.py"
       ]
     },
+    "apollo/stages/rounding": {
+      "path": "docs/architecture/apollo/stages/rounding.md",
+      "kind": "leaf",
+      "description": "Rule 10 \u2014 whether a written number is the expected value rounded or too coarse, the one numeric and symbolic verdict built on it, and how Hoot writes a value.",
+      "owns": [
+        "apollo/stages/rounding.py",
+        "apollo/stages/numeric_verdict.py"
+      ]
+    },
+    "apollo/stages/safe_expr": {
+      "path": "docs/architecture/apollo/stages/safe-expr.md",
+      "kind": "leaf",
+      "description": "The AST allowlist every model-written expression passes, the SymPy-free evaluator and perturbations over it, and the worked-line printer.",
+      "owns": [
+        "apollo/stages/safe_expr.py",
+        "apollo/stages/worked_line.py"
+      ]
+    },
+    "apollo/stages/script_checks": {
+      "path": "docs/architecture/apollo/stages/script-checks.md",
+      "kind": "leaf",
+      "description": "Authoring-time checks on a step script - the residual check against the reference equations, and the precomputed wrong answers.",
+      "owns": [
+        "apollo/stages/residual.py",
+        "apollo/stages/diagnostics.py"
+      ]
+    },
+    "apollo/stages/script_eval": {
+      "path": "docs/architecture/apollo/stages/script-eval.md",
+      "kind": "leaf",
+      "description": "Turns a step-script draft into a stored script, or into every reason it is not usable.",
+      "owns": [
+        "apollo/stages/script_eval.py"
+      ]
+    },
+    "apollo/stages/script_schema": {
+      "path": "docs/architecture/apollo/stages/script-schema.md",
+      "kind": "leaf",
+      "description": "The step script's draft and stored pydantic models, the strict JSON schema sent to the model, and the one definition of a derived value.",
+      "owns": [
+        "apollo/stages/script_schema.py"
+      ]
+    },
+    "apollo/stages/script_writer": {
+      "path": "docs/architecture/apollo/stages/script-writer.md",
+      "kind": "leaf",
+      "description": "Writes a problem's step script with one model call and at most one repair, stores it, and runs that over a course's problems.",
+      "owns": [
+        "apollo/stages/script_writer.py",
+        "apollo/stages/script_store.py"
+      ]
+    },
     "apollo/stages/scripts": {
       "path": "docs/architecture/apollo/stages/scripts.md",
       "kind": "leaf",
@@ -1558,6 +1643,22 @@
       "description": "What the stages add to GET /apollo/sessions/{id} - the stage, the public tutor message fields, a pulled problem and why a session is closed.",
       "owns": [
         "apollo/stages/snapshot.py"
+      ]
+    },
+    "apollo/stages/structured-llm": {
+      "path": "docs/architecture/apollo/stages/structured-llm.md",
+      "kind": "leaf",
+      "description": "call_structured, the one way new code calls a chat model \u2014 pinned per purpose, strict JSON in and checked JSON out, with usage and cost.",
+      "owns": [
+        "apollo/agent/structured_llm.py"
+      ]
+    },
+    "apollo/stages/sympy_eval": {
+      "path": "docs/architecture/apollo/stages/sympy-eval.md",
+      "kind": "leaf",
+      "description": "Authoring-time SymPy over validated script expressions - exact values in a killable child for calculus, the rounding tolerance, and symbolic checks.",
+      "owns": [
+        "apollo/stages/sympy_eval.py"
       ]
     },
     "apollo/stages/topup": {
@@ -1948,7 +2049,7 @@
     "platform/config-model-pins": {
       "path": "docs/architecture/platform/config-model-pins.md",
       "kind": "leaf",
-      "description": "config/models.py \u2014 the hardcoded served solver-model constants (MAIN_MODEL, MAIN_REASONING_EFFORT) introduced by the 2026-07 flag reset",
+      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the Apollo stages call, ceiling and price tables",
       "owns": [
         "config/models.py"
       ]
@@ -2017,14 +2118,15 @@
     "platform/ops-seed-scripts": {
       "path": "docs/architecture/platform/ops-seed-scripts.md",
       "kind": "leaf",
-      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer) and the web-textbook ingest CLI, run manually via python -m scripts.<name>",
+      "description": "The one-shot Apollo/data seeder CLIs (including the Andes map classroom importer), the web-textbook ingest CLI and the step-script writer CLI, run manually via python -m scripts.<name>",
       "owns": [
         "scripts/seed_apollo_concept_registry.py",
         "scripts/seed_apollo_learner_model.py",
         "scripts/seed_canon_projection.py",
         "scripts/seed_premade_concepts.py",
         "scripts/seed_andes_classroom.py",
-        "scripts/ingest_web_textbook.py"
+        "scripts/ingest_web_textbook.py",
+        "scripts/apollo_write_step_scripts.py"
       ]
     },
     "platform/vendor-openai-client": {
@@ -2485,15 +2587,25 @@
       "children": [
         "apollo/stages/errors",
         "apollo/stages/exam/_index",
+        "apollo/stages/exprread",
         "apollo/stages/guards",
         "apollo/stages/history",
         "apollo/stages/model",
+        "apollo/stages/numparse",
         "apollo/stages/picker",
         "apollo/stages/practice/_index",
         "apollo/stages/recommendation",
+        "apollo/stages/rounding",
+        "apollo/stages/safe_expr",
+        "apollo/stages/script_checks",
+        "apollo/stages/script_eval",
+        "apollo/stages/script_schema",
+        "apollo/stages/script_writer",
         "apollo/stages/scripts",
         "apollo/stages/selection",
         "apollo/stages/snapshot",
+        "apollo/stages/structured-llm",
+        "apollo/stages/sympy_eval",
         "apollo/stages/topup"
       ]
     },

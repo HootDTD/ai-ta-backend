@@ -1,0 +1,207 @@
+{
+  "problem_file": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "draft": {
+    "route": "We want the pressure at the narrow section. The same volume of water passes both sections each second, which gives the speed there. An energy balance then turns that speed change into a pressure change.",
+    "constants": [],
+    "answer": {
+      "symbol": "P2",
+      "unit": "Pa"
+    },
+    "steps": [
+      {
+        "covers": [
+          "continuity",
+          "incompressibility",
+          "plan_apply_continuity"
+        ],
+        "name": "Speed at the narrow section",
+        "instruction": "Compute the water speed v_2 at the narrow section.",
+        "formula": {
+          "name": "continuity equation",
+          "aliases": [
+            "conservation of mass",
+            "mass conservation",
+            "continuity"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "A1",
+            "latex": "A_1",
+            "unit": "m^2",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "area at section 1, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "v1",
+            "latex": "v_1",
+            "unit": "m/s",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "speed at section 1, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "A2",
+            "latex": "A_2",
+            "unit": "m^2",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "area at section 2, from the problem statement"
+            },
+            "value": null
+          }
+        ],
+        "why": "The pressure relation needs the speed at both sections, and only one is given.",
+        "usual_mistake": "Inverting the area ratio, which makes the water slow down where the pipe narrows.",
+        "hints": {
+          "nudge": "What must stay the same between the two sections if no water is lost?"
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "v2",
+            "latex": "v_2",
+            "expression": "A1*v1/A2",
+            "unit": "m/s",
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "4.0"
+          }
+        ],
+        "retrieval_query": "continuity equation incompressible flow"
+      },
+      {
+        "covers": [
+          "horizontal_simplification",
+          "plan_apply_horizontal_simplification"
+        ],
+        "name": "Terms that drop out",
+        "instruction": "Which terms of the energy balance drop out for this pipe, and why?",
+        "formula": {
+          "name": "Bernoulli's equation",
+          "aliases": [
+            "Bernoulli",
+            "energy balance along a streamline"
+          ]
+        },
+        "inputs": [],
+        "why": "Dropping the height terms leaves one equation with one unknown.",
+        "usual_mistake": "Keeping the rho g h terms and then having no heights to put in them.",
+        "hints": {
+          "nudge": "Compare the heights of the two sections."
+        },
+        "checks": [
+          {
+            "type": "idea",
+            "expected_text": "The pipe is horizontal, so h1 = h2 and the rho g h terms cancel.",
+            "accept": [
+              {
+                "id": "a1",
+                "text": "Both sections are at the same height"
+              },
+              {
+                "id": "a2",
+                "text": "The gravitational terms cancel"
+              }
+            ]
+          }
+        ],
+        "retrieval_query": "Bernoulli horizontal pipe elevation terms cancel"
+      },
+      {
+        "covers": [
+          "bernoulli",
+          "plan_solve_bernoulli_for_p2"
+        ],
+        "name": "Pressure at the narrow section",
+        "instruction": "Compute the pressure P_2 at the narrow section.",
+        "formula": {
+          "name": "Bernoulli's equation",
+          "aliases": [
+            "Bernoulli",
+            "energy balance along a streamline"
+          ]
+        },
+        "inputs": [
+          {
+            "symbol": "P1",
+            "latex": "P_1",
+            "unit": "Pa",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "pressure at section 1, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "rho",
+            "latex": "\\rho",
+            "unit": "kg/m^3",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "density of water, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "v1",
+            "latex": "v_1",
+            "unit": "m/s",
+            "source": {
+              "kind": "given",
+              "doc_id": null,
+              "locator": null,
+              "note": "speed at section 1, from the problem statement"
+            },
+            "value": null
+          },
+          {
+            "symbol": "v2",
+            "latex": "v_2",
+            "unit": "m/s",
+            "source": {
+              "kind": "step",
+              "doc_id": null,
+              "locator": null,
+              "note": "the speed you found at the narrow section"
+            },
+            "value": null
+          }
+        ],
+        "why": "This is the quantity the problem asks for.",
+        "usual_mistake": "Forgetting to square the speeds, or subtracting them in the wrong order.",
+        "hints": {
+          "nudge": "Where the water speeds up, what must happen to its pressure?"
+        },
+        "checks": [
+          {
+            "type": "numeric",
+            "symbol": "P2",
+            "latex": "P_2",
+            "expression": "P1 + rho*(v1**2 - v2**2)/2",
+            "unit": "Pa",
+            "value_kind": "real",
+            "bound": [],
+            "claimed_value": "194000"
+          }
+        ],
+        "retrieval_query": "Bernoulli equation solve for pressure"
+      }
+    ]
+  }
+}
