@@ -205,6 +205,7 @@
     "apollo/stages/rounding.py": "apollo/stages/rounding",
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
+    "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
     "apollo/stages/units.py": "apollo/stages/numparse",
     "apollo/stages/worked_line.py": "apollo/stages/safe_expr",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
@@ -1490,6 +1491,14 @@
         "apollo/agent/structured_llm.py"
       ]
     },
+    "apollo/stages/sympy_eval": {
+      "path": "docs/architecture/apollo/stages/sympy-eval.md",
+      "kind": "leaf",
+      "description": "Authoring-time SymPy over validated script expressions - exact values in a killable child for calculus, the rounding tolerance, and symbolic checks.",
+      "owns": [
+        "apollo/stages/sympy_eval.py"
+      ]
+    },
     "campaign/_index": {
       "path": "docs/architecture/campaign/_index.md",
       "kind": "router",
@@ -2401,7 +2410,8 @@
         "apollo/stages/rounding",
         "apollo/stages/safe_expr",
         "apollo/stages/scripts",
-        "apollo/stages/structured-llm"
+        "apollo/stages/structured-llm",
+        "apollo/stages/sympy_eval"
       ]
     },
     "campaign/_index": {
