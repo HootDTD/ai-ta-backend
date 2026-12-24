@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from functools import cache
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 _WIRE = os.getenv("RETRIEVAL_WIRE_LOG", "off").lower() not in {"0", "off", "false", "no"}
 _PRIORITY = {"default": 0, "meta": 1, "env": 2, "cli": 3}
@@ -297,15 +302,10 @@ def apollo_node_judge() -> str:
     return NODE_JUDGE_JEV if raw == NODE_JUDGE_JEV else NODE_JUDGE_GPT
 
 
-def apollo_node_judge_jev_course_ids() -> frozenset[int]:
-    """Course ids whose Apollo Done path uses Jev even when the global flag is GPT.
-
-    ``APOLLO_NODE_JUDGE_JEV_COURSE_IDS`` is a comma-separated allowlist. Blank
-    entries, non-integers, and non-positive ids are ignored so a malformed
-    deployment value cannot accidentally widen the Jev pilot.
-    """
+def _course_id_allowlist(env_name: str) -> frozenset[int]:
+    """Positive course ids from a comma-separated env var; anything else is dropped."""
     course_ids: set[int] = set()
-    for value in os.getenv("APOLLO_NODE_JUDGE_JEV_COURSE_IDS", "").split(","):
+    for value in os.getenv(env_name, "").split(","):
         try:
             course_id = int(value.strip())
         except (TypeError, ValueError):
@@ -313,6 +313,16 @@ def apollo_node_judge_jev_course_ids() -> frozenset[int]:
         if course_id > 0:
             course_ids.add(course_id)
     return frozenset(course_ids)
+
+
+def apollo_node_judge_jev_course_ids() -> frozenset[int]:
+    """Course ids whose Apollo Done path uses Jev even when the global flag is GPT.
+
+    ``APOLLO_NODE_JUDGE_JEV_COURSE_IDS`` is a comma-separated allowlist. Blank
+    entries, non-integers, and non-positive ids are ignored so a malformed
+    deployment value cannot accidentally widen the Jev pilot.
+    """
+    return _course_id_allowlist("APOLLO_NODE_JUDGE_JEV_COURSE_IDS")
 
 
 def apollo_node_judge_for_course(course_id: int | None) -> str:
@@ -329,6 +339,94 @@ def apollo_node_judge_for_course(course_id: int | None) -> str:
 def get_jev_api_key() -> str:
     """TypeSafe Jev bearer token (``JEV_API_KEY``); empty when unset."""
     return os.getenv("JEV_API_KEY", "")
+
+
+# Apollo stages switches (stages 1-3 and 5 around Teach Apollo). Blank = off.
+# The test suites scrub every name in APOLLO_STAGES_ENV_NAMES.
+_STAGES_TABLES_READY_ENV = "APOLLO_STAGES_TABLES_READY"
+_STAGES_COURSES_ENV = "APOLLO_STAGES_COURSE_IDS"
+_STAGES_AUTHORING_COURSES_ENV = "APOLLO_STAGES_AUTHORING_COURSE_IDS"
+_STAGES_GENERATED_ONLY_ENV = "APOLLO_STAGES_GENERATED_PRACTICE_ONLY_COURSE_IDS"
+_STAGES_AUTHORING_CAP_ENV = "APOLLO_STAGES_AUTHORING_DAILY_USD_CAP"
+_REASONING_GRADING_COURSES_ENV = "APOLLO_REASONING_GRADING_COURSE_IDS"
+APOLLO_STAGES_ENV_NAMES: tuple[str, ...] = (
+    _STAGES_TABLES_READY_ENV,
+    _STAGES_COURSES_ENV,
+    _STAGES_AUTHORING_COURSES_ENV,
+    _STAGES_GENERATED_ONLY_ENV,
+    _STAGES_AUTHORING_CAP_ENV,
+    _REASONING_GRADING_COURSES_ENV,
+)
+_DEFAULT_AUTHORING_DAILY_USD_CAP = Decimal("5.00")
+
+
+def apollo_stages_tables_ready() -> bool:
+    """The latch: the stage tables exist in this environment's database.
+
+    A human sets it after applying the migration. While it is off no code may
+    query or write a stage table.
+    """
+    raw = os.getenv(_STAGES_TABLES_READY_ENV, "").strip().lower()
+    return raw not in {"", "0", "false", "off", "no"}
+
+
+def apollo_stages_course_ids() -> frozenset[int]:
+    """Courses listed for stages; see ``apollo_stages_enabled_for_course``."""
+    return _course_id_allowlist(_STAGES_COURSES_ENV)
+
+
+def apollo_stages_enabled_for_course(course_id: int | None) -> bool:
+    """Whether stages are offered and started: latch on and course listed."""
+    return apollo_stages_tables_ready() and course_id in apollo_stages_course_ids()
+
+
+def apollo_stages_authoring_course_ids() -> frozenset[int]:
+    """Courses listed for authoring; see ``apollo_stages_authoring_enabled_for_course``."""
+    return _course_id_allowlist(_STAGES_AUTHORING_COURSES_ENV)
+
+
+def apollo_stages_authoring_enabled_for_course(course_id: int | None) -> bool:
+    """Whether background problem writing runs: course enabled and listed."""
+    return (
+        apollo_stages_enabled_for_course(course_id)
+        and course_id in apollo_stages_authoring_course_ids()
+    )
+
+
+def apollo_stages_generated_practice_only(course_id: int | None) -> bool:
+    """Whether model-written problems are kept to stages 1 to 3 for this course."""
+    return course_id in _course_id_allowlist(_STAGES_GENERATED_ONLY_ENV)
+
+
+@cache
+def _warn_bad_daily_cap(raw: str) -> None:
+    """Cached so that one bad value is reported once, not on every job."""
+    logger.warning(
+        "%s=%r is not a non-negative amount; using %s",
+        _STAGES_AUTHORING_CAP_ENV,
+        raw,
+        _DEFAULT_AUTHORING_DAILY_USD_CAP,
+    )
+
+
+def apollo_stages_authoring_daily_usd_cap() -> Decimal:
+    """Authoring spend limit in USD, per course per UTC day."""
+    raw = os.getenv(_STAGES_AUTHORING_CAP_ENV, "").strip()
+    if not raw:
+        return _DEFAULT_AUTHORING_DAILY_USD_CAP
+    try:
+        cap = Decimal(raw)
+    except InvalidOperation:
+        cap = None
+    if cap is None or not cap.is_finite() or cap < 0:
+        _warn_bad_daily_cap(raw)
+        return _DEFAULT_AUTHORING_DAILY_USD_CAP
+    return cap
+
+
+def apollo_reasoning_grading_for_course(course_id: int | None) -> bool:
+    """Whether this course grades on reasoning. Independent of the stages latch."""
+    return course_id in _course_id_allowlist(_REASONING_GRADING_COURSES_ENV)
 
 
 def get_embedding_dim() -> int:
@@ -404,6 +502,15 @@ __all__ = [
     "interaction_concepts",
     "interaction_allowed_for_concept",
     "wrongness_level",
+    "APOLLO_STAGES_ENV_NAMES",
+    "apollo_stages_tables_ready",
+    "apollo_stages_course_ids",
+    "apollo_stages_enabled_for_course",
+    "apollo_stages_authoring_course_ids",
+    "apollo_stages_authoring_enabled_for_course",
+    "apollo_stages_generated_practice_only",
+    "apollo_stages_authoring_daily_usd_cap",
+    "apollo_reasoning_grading_for_course",
     "get_embedding_dim",
     "get_embedding_model",
     "get_supabase_db_url",

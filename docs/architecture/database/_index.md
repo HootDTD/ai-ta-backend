@@ -3,7 +3,7 @@ doc: database/_index
 description: Router for core persistence — the database/ + supabase/ slice, with the schema truth hierarchy and the add-a-column recipe.
 owns: []
 related: []
-last_verified: 2026-07-30
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -24,7 +24,8 @@ monolith (`chats/`, `knowledge/`, `reports/` moved to their own domains).
 
 - **`supabase/migrations/` (timestamped) = the CURRENT forward schema** — the
   28-table app/internal target (18 `app` / 10 `internal`, forced-RLS, enforced
-  `app_runtime` role per DB-08b/c). `database/models.py` ORM MUST track it.
+  `app_runtime` role per DB-08b/c), plus the three Apollo stage tables (19 `app` /
+  12 `internal`). `database/models.py` ORM MUST track it.
 - **`database/migrations/` 001–049 = FROZEN numbered history** — checksum-locked,
   retired Python runners. `048` (Interaction-1) and `049` (Class-Performance-v2
   `auth.users` grant) are the two explicit sequential exceptions, each a numbered

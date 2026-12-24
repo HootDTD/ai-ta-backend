@@ -1,0 +1,36 @@
+---
+doc: apollo/stages/_index
+description: Router for Apollo stages — the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).
+owns: []
+related: []
+last_verified: 2026-12-23
+stub: false
+---
+
+# apollo / stages
+
+Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
+4 Teach Apollo (the existing flow), 5 Exam. So far only the stage numbers and the
+storage exist; no stage other than 4 is served.
+
+## Leaf docs
+
+| Doc | One-liner | Owns |
+|---|---|---|
+| [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py`, `practice/__init__.py`, `exam/__init__.py` |
+| [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
+
+The ORM for the three stage tables is
+[apollo/persistence/stage-models](../persistence/stage-models.md); the DDL is in
+`database/supabase-migrations`.
+
+## Cross-cutting invariants
+
+- **New data lives in new tables only.** No existing table or ORM model gains a
+  column or relationship.
+- **Stage 4 never gets a row.** No `app.stage_attempts` row reads as stage 4.
+- **Practised** = a stage row with `stage` in 1, 2, 3 and `opened_at` set.
+
+## Related
+
+`apollo/persistence/_index`, `database/supabase-migrations`.

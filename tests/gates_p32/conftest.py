@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from apollo.overseer import transcript_coverage
+from config.settings import APOLLO_STAGES_ENV_NAMES
 
 # Env vars whose ambient value could change what a gate observes. Cleared before
 # every test; a gate that needs one sets it itself (monkeypatch), never inherits.
@@ -35,6 +36,7 @@ _LADDER_ENV = (
     "INTERACTION4",
     "INTERACTION5",
     "INTERACTION_CONCEPTS",
+    *APOLLO_STAGES_ENV_NAMES,
 )
 
 # Everything a hermetic test is allowed to dial. Testcontainers-backed suites do

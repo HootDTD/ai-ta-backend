@@ -3,7 +3,7 @@ doc: apollo/persistence/_index
 description: Router for Apollo's persistence sub-area — the ORM hub, scoped repositories, the DB-free Layer-1 seed converter, and the Neo4j seam.
 owns: []
 related: []
-last_verified: 2026-07-26
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -20,6 +20,7 @@ which does not use the belief filter's row-spec objects.
 | Doc | One-liner | Owns |
 |---|---|---|
 | [models](models.md) | ~17 SQLAlchemy models for Apollo's `app`/`internal` tables (imported by 37 modules) | `apollo/persistence/models.py` (+`__init__.py` glue) |
+| [stage-models](stage-models.md) | ORM for the three Apollo stage tables | `apollo/persistence/stage_models.py` |
 | [learner-model-seed](learner-model-seed.md) | Pure DB/LLM-free Layer-1 seed conversion core + `validate_reference_graph` | `apollo/persistence/learner_model_seed.py` |
 | [neo4j-client](neo4j-client.md) | Async Neo4j driver wrapper + degraded-error tuple + run-once Cypher DDL | `apollo/persistence/neo4j_client.py`, `neo4j_schema.cypher` |
 | [progress-repo](progress-repo.md) | Course-scoped XP/level repository over `app.student_progress` | `apollo/persistence/progress_repo.py` |

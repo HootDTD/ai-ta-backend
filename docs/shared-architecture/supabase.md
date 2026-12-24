@@ -6,7 +6,7 @@ related:
   - ai-ta-backend/_overview
   - ai-ta-backend/domain-data
   - shared/security
-last_verified: 2026-07-22
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -47,7 +47,9 @@ window.
 
 The authoritative chain is `supabase/migrations/`: `legacy_public_snapshot` →
 `create_app_schema_v1` → `copy_app_schema_v1` → `retrieval_functions_v1`. ORM models live
-in `database/models.py` and map to these tables. `app` is the policy-protected,
+in `database/models.py` and map to these tables. `…_apollo_stages` adds
+`app.stage_attempts`, `internal.problem_step_scripts` and
+`internal.problem_authoring_jobs` on top of this layout. `app` is the policy-protected,
 request-facing schema; `internal` is service-only (no `authenticated` table grants).
 
 - **Core RAG**: `app.courses` (one row per course — the tenant unit; formerly
