@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import apollo.api as apollo_api
@@ -20,7 +20,8 @@ import apollo.hoot_bridge.session_init as session_init
 from apollo.handlers.lifecycle import handle_get_session
 from apollo.ontology import KGGraph
 from apollo.overseer.topic_score import TopicScoreResult
-from apollo.persistence.models import Problem, SessionPhase, TutoringSession
+from apollo.persistence.models import Problem, ProblemAttempt, SessionPhase, TutoringSession
+from apollo.persistence.stage_models import StageAttempt
 from apollo.stages.exam.submit import handle_exam_done
 from apollo.stages.guards import load_stage_context
 from apollo.stages.tests import factories
@@ -174,8 +175,8 @@ async def test_exam_session_starts_messages_submits_and_reads_back_through_the_r
             assert started.json()["stage"] == 5
             url = f"/apollo/sessions/{started.json()['session_id']}"
 
-            for text in ("first part of the answer", "second part"):
-                sent = await client.post(f"{url}/exam/message", json={"message": text})
+            for part in ("first part of the answer", "second part"):
+                sent = await client.post(f"{url}/exam/message", json={"message": part})
                 assert sent.status_code == 200, sent.text
             writing = (await client.get(url)).json()
 
@@ -197,3 +198,85 @@ async def test_exam_session_starts_messages_submits_and_reads_back_through_the_r
         if key in graded
     }
     assert "topics" in read_back["report"]
+
+
+async def _seed_exam(maker: _Maker, slug_prefix: str) -> tuple[int, int, str, int]:
+    """One answered Exam: (session_id, attempt_id, user_id, problem_id)."""
+    course_id, concept_id, problem_id = await _seed_problem(maker, slug_prefix)
+    user_id = str(uuid.uuid4())
+    async with maker() as db:
+        problem = await db.get(Problem, problem_id)
+        assert problem is not None
+        session = await factories.make_session(
+            db, user_id=user_id, course_id=course_id, concept_id=concept_id
+        )
+        attempt = await factories.make_attempt(db, session, problem)
+        await factories.make_stage_row(db, attempt, 5)
+        await factories.make_message(db, session, attempt_id=int(attempt.id))
+        ids = int(session.id), int(attempt.id)
+        await db.commit()
+    return (*ids, user_id, problem_id)
+
+
+async def _submit_exam(maker: _Maker, session_id: int, user_id: str) -> dict[str, Any]:
+    async with maker() as db:
+        ctx = await load_stage_context(db, session_id=session_id)
+        return await handle_exam_done(db, neo=None, session_id=session_id, user_id=user_id, ctx=ctx)
+
+
+async def test_a_reload_during_grading_never_sees_a_report_without_its_topics(
+    pg_committing_sessions: tuple[_Maker, str],
+) -> None:
+    """The page stops polling at the first report it gets, so the report has to
+    land in the same commit as the grade."""
+    maker, slug_prefix = pg_committing_sessions
+    session_id, _, user_id, problem_id = await _seed_exam(maker, slug_prefix)
+    reloads: list[dict[str, Any]] = []
+
+    async def _reload(*_args: object, **_kwargs: object) -> None:
+        async with maker() as db:
+            reloads.append(await handle_get_session(db=db, neo=None, session_id=session_id))
+
+    feedback = {"headline": "Most of it landed."}
+    with (
+        _grading_patches(problem_id),
+        patch("apollo.handlers.done.write_artifacts", new=_reload),
+        patch(
+            "apollo.handlers.done.generate_diagnostic",
+            new=MagicMock(return_value=("narrative", feedback)),
+        ),
+    ):
+        graded = await _submit_exam(maker, session_id, user_id)
+
+    (mid,) = reloads
+    assert mid["exam"] == {"state": "graded"}
+    assert mid["report"]["topics"] == graded["topics"]
+    assert mid["report"]["feedback"] == feedback
+
+
+async def test_a_report_write_that_fails_inside_the_grade_keeps_the_grade(
+    pg_committing_sessions: tuple[_Maker, str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """The report joins the grade's transaction without being able to undo it."""
+    maker, slug_prefix = pg_committing_sessions
+    session_id, attempt_id, user_id, problem_id = await _seed_exam(maker, slug_prefix)
+
+    async def _broken(db: AsyncSession, **_kwargs: object) -> None:
+        await db.execute(text("SELECT 1 / 0"))
+
+    with (
+        _grading_patches(problem_id),
+        patch("apollo.handlers.done._write_exam_report", new=_broken),
+    ):
+        graded = await _submit_exam(maker, session_id, user_id)
+
+    async with maker() as db:
+        attempt = await db.get(ProblemAttempt, attempt_id)
+        report = await db.scalar(
+            select(StageAttempt.report).where(StageAttempt.attempt_id == attempt_id)
+        )
+    assert attempt is not None and attempt.result == "graded"
+    assert graded["xp_earned"] > 0
+    assert "apollo_exam_report_not_stored" in caplog.text
+    # The submit's own write after the grade still lands it.
+    assert report == {"topics": graded["topics"]}

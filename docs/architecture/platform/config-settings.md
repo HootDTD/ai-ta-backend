@@ -10,7 +10,7 @@ related:
   - apollo/overseer/wrongness
   - apollo/overseer/jev-node-judge
   - apollo/stages/_index
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -69,7 +69,8 @@ The single authority on these env-flag getters; `retrieval/`, `apollo/`, and
   `get_jev_api_key()` reads `JEV_API_KEY` (empty when unset) for
   [apollo/overseer/jev-node-judge](../apollo/overseer/jev-node-judge.md).
 - Apollo stages ([apollo/stages](../apollo/stages/_index.md)); every switch is
-  off when blank and read per call. No runtime code calls these getters yet.
+  off when blank and read per call. The two authoring getters have no caller
+  yet; the rest are live.
   - `apollo_stages_tables_ready()` (`APOLLO_STAGES_TABLES_READY`): the latch
     "the stage tables exist in this database". Set by a human after applying the
     migration.

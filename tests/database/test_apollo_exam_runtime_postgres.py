@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from sqlalchemy import ScalarResult, select
+from sqlalchemy import ScalarResult, select, text
 from sqlalchemy.exc import DBAPIError, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from apollo.persistence.stage_models import StageAttempt
 from apollo.stages.exam.message import accept_exam_message
 from apollo.stages.exam.submit import _store_report
 from apollo.stages.tests import factories
+from database.session import _build_engine
 from tests.database import _stages_runtime_db
 
 pytestmark = pytest.mark.integration
@@ -29,6 +30,7 @@ migrated_stages_db = _stages_runtime_db.migrated_stages_db
 _OWNER = "00000000-0000-4000-8000-0000000000d1"
 _OTHER = "00000000-0000-4000-8000-0000000000d2"
 _REPORT = {"topics": [{"name": "Continuity"}]}
+_STUDENT_TEXT = "SECRET student words"
 
 
 @pytest.fixture(autouse=True)
@@ -118,3 +120,54 @@ async def test_another_student_can_do_neither(
 
         assert await _messages(db, exam) == []
         assert await _report(db, exam) is None
+
+
+@pytest.mark.parametrize("character", ["\x00", "\ud800"], ids=["nul", "unpaired_surrogate"])
+async def test_a_character_postgres_cannot_store_is_dropped_from_the_message(
+    migrated_stages_db: str, character: str
+) -> None:
+    """A pasted answer is stored, not answered with a server error."""
+    async with _stages_runtime_db.stages_session(migrated_stages_db) as db:
+        exam = await _seed(db)
+        await _stages_runtime_db.as_runtime(db, _OWNER)
+
+        reply = await accept_exam_message(
+            db, session_id=exam.session_id, message=f"F = {character}ma"
+        )
+
+        assert reply["message"]["content"] == "F = ma"
+        assert await _messages(db, exam) == ["F = ma"]
+
+
+async def test_failed_exam_writes_leave_no_student_text_in_the_log(
+    migrated_stages_db: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Student text is never logged, not even as a failed statement's bound value."""
+    monkeypatch.setenv("SUPABASE_DB_URL", migrated_stages_db)
+    async with _stages_runtime_db.stages_session(migrated_stages_db, _build_engine()) as db:
+        exam = await _seed(db)
+        # Rolled back with everything else when the session closes.
+        await db.execute(text("REVOKE UPDATE (report) ON app.stage_attempts FROM app_runtime"))
+        for statement in (
+            "CREATE FUNCTION app.refuse_insert() RETURNS trigger LANGUAGE plpgsql "
+            "AS $$ BEGIN RAISE EXCEPTION 'insert refused'; END $$",
+            "CREATE TRIGGER refuse_insert BEFORE INSERT ON app.tutoring_messages "
+            "FOR EACH ROW EXECUTE FUNCTION app.refuse_insert()",
+        ):
+            await db.execute(text(statement))
+        await _stages_runtime_db.as_runtime(db, _OWNER)
+
+        with caplog.at_level(logging.INFO):
+            await _store_report(
+                db, attempt_id=exam.attempt_id, payload={"feedback": {"headline": _STUDENT_TEXT}}
+            )
+            with pytest.raises(DBAPIError, match="insert refused") as failed:
+                await accept_exam_message(db, session_id=exam.session_id, message=_STUDENT_TEXT)
+            # What uvicorn does with an exception no handler claims.
+            logging.getLogger(__name__).error("unhandled", exc_info=failed.value)
+
+    assert "apollo_exam_report_not_stored" in caplog.text
+    assert "unhandled" in caplog.text
+    assert _STUDENT_TEXT not in caplog.text

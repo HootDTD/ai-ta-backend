@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.errors import EmptyAttemptError
-from apollo.handlers.done import handle_done
+from apollo.handlers.done import _write_exam_report, handle_done
 from apollo.persistence.models import SessionStatus
 from apollo.persistence.neo4j_client import Neo4jClient
 from apollo.persistence.stage_models import StageAttempt
@@ -89,11 +89,7 @@ async def _store_report(
     if not report:
         return
     try:
-        await db.execute(
-            update(StageAttempt)
-            .where(StageAttempt.attempt_id == attempt_id, StageAttempt.report.is_(None))
-            .values(report=report)
-        )
+        await _write_exam_report(db, attempt_id=attempt_id, report=report)
         await db.commit()
     except Exception:  # noqa: BLE001 - the grade is committed; its response must not change
         await db.rollback()

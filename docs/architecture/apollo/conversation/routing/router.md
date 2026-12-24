@@ -95,7 +95,7 @@ failure is logged and never changes the response. It then returns through
 - **Neo4j is a process singleton, degraded-first**: `get_neo4j_client` never raises — a construction failure logs and returns None, and **there is NO negative caching**, so the next request retries fresh. KG-touching handlers degrade explicitly on None.
 - **`ContextOverflowError` is registered lazily**: `register_exception_handlers` imports it from `apollo.agent.apollo_llm` inside the function to avoid a top-level circular import — see `agent/persona-reply` (it is only raised inside dead code).
 - The router `include_router`-mounts three **provisioning** routers (authored-sets, problem-generation, concepts) owned by `provisioning/_index` — no double-ownership of `api.py`.
-- It also mounts the practice and Exam stage routers (`apollo/stages/`), both empty today.
+- It also mounts the practice router (empty today) and the Exam router (`POST /sessions/{id}/exam/message`, see [stages/exam/routes](../../stages/exam/routes.md)) from `apollo/stages/`.
 - **Apollo-WIDE surface**: exception-handler registration covers grading/KG/provisioning error classes, and the Neo4j singleton serves every KG-touching handler across all apollo sub-domains — not conversation-only.
 
 ## Related
