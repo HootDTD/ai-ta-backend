@@ -19,7 +19,7 @@ stub: false
 - `routes.router`: an `APIRouter` with no routes, included once in
   `apollo/api.py`, so routes added here are served under `/apollo`.
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
-  extra session-snapshot keys. Returns `{}` and nothing calls it yet.
+  extra session-snapshot keys. Returns `{}`; `stages/snapshot` calls it.
 
 ## Env flags
 

@@ -20,7 +20,7 @@ stub: false
 - `routes.router`: an `APIRouter` with no routes, included once in
   `apollo/api.py`, so routes added here are served under `/apollo`.
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
-  extra session-snapshot keys. Returns `{}` and nothing calls it yet.
+  extra session-snapshot keys. Returns `{}`; `stages/snapshot` calls it.
 - `async handle_exam_done(db, *, neo, session_id, user_id, ctx) -> dict`: what
   the done route runs for a stage 5 session while the latch is on. Raises
   `StageNotAvailableError` today.
