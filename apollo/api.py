@@ -169,6 +169,7 @@ class SessionCreateRequest(BaseModel):
     # Standalone entry: the student explicitly picks — no default.
     difficulty: Literal["intro", "standard", "hard"]
     problem_id: str | None = None
+    stage: Literal[1, 2, 3, 4, 5] | None = None
 
 
 class ChatRequest(BaseModel):
@@ -207,6 +208,8 @@ async def create_session(
     difficulty + optional specific problem."""
     auth = await require_user(request)
     await require_course_member(db=db, auth=auth, search_space_id=body.search_space_id)
+    # Passed only when sent, so a request without it makes today's call.
+    staged = {} if body.stage is None else {"stage": body.stage}
     return await init_session_direct(
         db=db,
         user_id=auth.user_id,
@@ -214,6 +217,7 @@ async def create_session(
         concept_id=body.concept_id,
         difficulty=body.difficulty,
         problem_id=body.problem_id,
+        **staged,
     )
 
 

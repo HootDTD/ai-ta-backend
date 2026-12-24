@@ -28,8 +28,10 @@ import apollo.handlers.next as next_module
 from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID, TEST_USER_ID_2
 from apollo.handlers.chat_stream import get_turn_session_opener
 from apollo.handlers.done import handle_done
-from apollo.persistence.models import ProblemAttempt, TutoringSession
-from apollo.stages import topup_hook
+from apollo.persistence.models import Problem, ProblemAttempt, TutoringSession
+from apollo.persistence.stage_models import StageAttempt
+from apollo.stages import exam as exam_stages
+from apollo.stages import practice, topup_hook
 from apollo.stages.exam import submit as exam_submit
 from apollo.stages.guards import StageContext, require_stage_session
 from apollo.stages.tests import _off_baseline, factories
@@ -307,7 +309,7 @@ def test_stage4_done_calls_handle_done_with_todays_exact_kwargs(env: _Env) -> No
 
 
 @pytest.mark.parametrize("key", [*_TEACH_ROUTES, "done", "end"])
-def test_latch_on_stage4_session_adds_exactly_one_statement(
+def test_latch_on_stage4_session_adds_only_the_protective_reads(
     key: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _create_with_stage_tables(sync_conn: Any) -> None:
@@ -321,7 +323,8 @@ def test_latch_on_stage4_session_adds_exactly_one_statement(
         patch.setenv("APOLLO_STAGES_TABLES_READY", "1")
         on = _record_route(ROUTES[key], patch)
 
-    extra = 0 if key == "end" else 1
+    # The guard; next also reads the practised problems that its selection skips.
+    extra = {"end": 0, "next": 2}.get(key, 1)
     assert len(on["statements"]) == len(off["statements"]) + extra
     assert (on["status"], on["body"]) == (off["status"], off["body"])
     assert on["handler_calls"] == off["handler_calls"]
@@ -428,3 +431,42 @@ def test_stage_routes_404_non_owner_403_non_member(
         return str((await db.get_one(TutoringSession, seeded.session_id)).status)
 
     assert env.run(_status) == "active"
+    _assert_stage_start_is_members_only(env, monkeypatch, seeded)
+
+
+def _assert_stage_start_is_members_only(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, seeded: _Seeded
+) -> None:
+    """Starting a stage session on a listed course (no session id to own yet)."""
+    monkeypatch.setenv("APOLLO_STAGES_COURSE_IDS", str(TEST_SPACE_ID))
+    monkeypatch.setattr(practice, "SERVED_STAGES", (1,))
+    monkeypatch.setattr(exam_stages, "SERVED_STAGES", ())
+
+    async def _script(db: AsyncSession) -> None:
+        await factories.make_usable_script(db, await db.get_one(Problem, seeded.problem_id))
+
+    async def _written(db: AsyncSession) -> list[int]:
+        return [
+            int(await db.scalar(select(func.count()).select_from(model)) or 0)
+            for model in (TutoringSession, ProblemAttempt, StageAttempt)
+        ]
+
+    env.run(_script)
+    before = env.run(_written)
+    body = {
+        "search_space_id": TEST_SPACE_ID,
+        "concept_id": seeded.concept_id,
+        "difficulty": "intro",
+        "problem_id": "p01",
+        "stage": 1,
+    }
+
+    refused = env.client.post("/apollo/sessions", json=body, headers=_HEADERS)
+
+    assert refused.status_code == 403
+    assert env.run(_written) == before
+    # The same request from a member starts, so membership alone refused it.
+    monkeypatch.setattr(deps, "has_membership", AsyncMock(return_value=True))
+    started = env.client.post("/apollo/sessions", json=body, headers=_HEADERS)
+    assert (started.status_code, started.json()["stage"]) == (200, 1)
+    assert env.run(_written) == [count + 1 for count in before]

@@ -36,10 +36,21 @@ from apollo.persistence.models import (
     SessionStatus,
     TutoringSession,
 )
+from apollo.persistence.stage_models import StageAttempt
 from apollo.schemas.problem import Problem
+from apollo.stages.errors import (
+    ProblemAlreadyPracticedError,
+    StageNotAvailableError,
+    StagesNotEnabledError,
+)
+from apollo.stages.history import practised_problem_ids
+from apollo.stages.model import PRACTICE_STAGES, ROW_STAGES, TEACH_APOLLO, implemented_stages
+from apollo.stages.selection import held_back_problem_ids, select_for_stage, teach_exclusions
 from apollo.subjects.curriculum_db import ConceptRow, list_course_concepts
 from config.contracts import BundleSnippet
 from config.settings import (
+    apollo_stages_enabled_for_course,
+    apollo_stages_tables_ready,
     get_citation_label,
     interaction1_enabled,
     interaction_allowed_for_concept,
@@ -210,6 +221,7 @@ async def _create_session_with_problem(
     problem: Problem,
     concept_title: str,
     concept_aliases: list[str],
+    stage: int | None = None,
 ) -> dict[str, Any]:
     """Shared tail of both entries: end any active session, create the
     TEACHING session + first attempt, commit, return the FE payload.
@@ -246,9 +258,25 @@ async def _create_session_with_problem(
     db.add(attempt)
     await db.flush()
     attempt_id = attempt.id
+    if stage in ROW_STAGES:
+        db.add(
+            StageAttempt(
+                attempt_id=attempt_id,
+                course_id=search_space_id,
+                user_id=user_id,
+                problem_id=problem.database_id,
+                stage=stage,
+                started_stage=stage,
+            )
+        )
     await db.commit()
 
-    if interaction1_enabled() and interaction_allowed_for_concept(problem.concept_id):
+    # Practice stages never read the bundle.
+    if (
+        stage not in PRACTICE_STAGES
+        and interaction1_enabled()
+        and interaction_allowed_for_concept(problem.concept_id)
+    ):
         _schedule_grounding_bundle(
             session_id=session.id,
             search_space_id=search_space_id,
@@ -257,7 +285,7 @@ async def _create_session_with_problem(
             problem=problem,
         )
 
-    return {
+    payload: dict[str, Any] = {
         "session_id": session.id,
         "attempt_id": attempt_id,
         "problem": {
@@ -269,6 +297,23 @@ async def _create_session_with_problem(
             "target_unknown": problem.target_unknown,
         },
     }
+    if apollo_stages_enabled_for_course(search_space_id):
+        payload["stage"] = stage or TEACH_APOLLO
+    return payload
+
+
+async def _refuse_protected_pick(
+    db: AsyncSession, *, user_id: str, course_id: int, concept_id: int, problem: Problem
+) -> None:
+    """A named Teach Apollo problem obeys what selection skips (latch only)."""
+    if not apollo_stages_tables_ready():
+        return
+    held_back = await held_back_problem_ids(db, course_id=course_id, concept_id=concept_id)
+    if problem.database_id in held_back:
+        raise ProblemNotFoundError(problem_id=problem.id, concept_id=concept_id)
+    practised = await practised_problem_ids(db, user_id=user_id, course_id=course_id)
+    if problem.database_id in practised:
+        raise ProblemAlreadyPracticedError()
 
 
 async def init_session_from_hoot(
@@ -297,7 +342,9 @@ async def init_session_from_hoot(
         search_space_id=search_space_id,
         concept_id=concept_id,
         difficulty=difficulty,
-        attempted_ids=[],
+        attempted_ids=await teach_exclusions(
+            db, user_id=user_id, course_id=search_space_id, concept_id=concept_id
+        ),
     )
     concept_title, concept_aliases = _concept_grounding_terms(candidates, concept_id, problem)
     return await _create_session_with_problem(
@@ -320,11 +367,17 @@ async def init_session_direct(
     concept_id: int,
     difficulty: str,
     problem_id: str | None = None,
+    stage: int | None = None,
 ) -> dict[str, Any]:
     if difficulty not in _ALLOWED_DIFFICULTIES:
         raise ValueError(
             f"unknown difficulty {difficulty!r}; expected one of {sorted(_ALLOWED_DIFFICULTIES)}"
         )
+    if stage in ROW_STAGES:
+        if not apollo_stages_enabled_for_course(search_space_id):
+            raise StagesNotEnabledError()
+        if stage not in implemented_stages():
+            raise StageNotAvailableError()
 
     candidates = await list_course_concepts(db, search_space_id=search_space_id)
     if concept_id not in {c.concept_id for c in candidates}:
@@ -332,13 +385,30 @@ async def init_session_direct(
             f"concept_id={concept_id} is not teachable in course {search_space_id}"
         )
 
-    if problem_id is not None:
+    if stage in ROW_STAGES:
+        problem = await select_for_stage(
+            db,
+            user_id=user_id,
+            course_id=search_space_id,
+            concept_id=concept_id,
+            stage=stage,
+            problem_code=problem_id,
+        )
+    elif problem_id is not None:
         pool = await list_problems_for_concept(
             db, concept_id=concept_id, search_space_id=search_space_id
         )
-        problem = next((p for p in pool if p.id == problem_id), None)
-        if problem is None:
+        named = next((p for p in pool if p.id == problem_id), None)
+        if named is None:
             raise ProblemNotFoundError(problem_id=problem_id, concept_id=concept_id)
+        problem = named
+        await _refuse_protected_pick(
+            db,
+            user_id=user_id,
+            course_id=search_space_id,
+            concept_id=concept_id,
+            problem=problem,
+        )
     else:
         problem = await select_problem_personalized(
             db,
@@ -346,7 +416,9 @@ async def init_session_direct(
             search_space_id=search_space_id,
             concept_id=concept_id,
             difficulty=difficulty,
-            attempted_ids=[],
+            attempted_ids=await teach_exclusions(
+                db, user_id=user_id, course_id=search_space_id, concept_id=concept_id
+            ),
         )
 
     concept_title, concept_aliases = _concept_grounding_terms(candidates, concept_id, problem)
@@ -359,4 +431,5 @@ async def init_session_direct(
         problem=problem,
         concept_title=concept_title,
         concept_aliases=concept_aliases,
+        stage=stage,
     )

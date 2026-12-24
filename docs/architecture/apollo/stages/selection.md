@@ -31,7 +31,8 @@ stub: false
 ## Data flow
 
 `list_problems_for_concept` (the teachable pool), then the ORM rows of those
-ids for the script fingerprints, then the student's history. No caller yet.
+ids for the script fingerprints, then the student's history. Session start and
+`handle_next` call it.
 
 ## Invariants & gotchas
 

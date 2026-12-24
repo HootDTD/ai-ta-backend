@@ -32,7 +32,8 @@ stub: false
 - `GradingInProgressError` → 409 `grading_in_progress` (`grading_in_progress_handler`).
 - `stage_error_handler` serves every `apollo.stages.errors.StageError`, registered once.
 - Request models: `FromHootRequest`, `SessionCreateRequest`, `ChatRequest`,
-  `NextRequest`. `ChatRequest` is `{message: str, ask_hoot: bool = false}`;
+  `NextRequest`. `SessionCreateRequest.stage` (1 to 5, optional) is passed to
+  `init_session_direct` only when sent. `ChatRequest` is `{message: str, ask_hoot: bool = false}`;
   omitting `ask_hoot` preserves the ordinary teaching-turn contract. The
   blocking and streaming chat routes share it verbatim.
 - `chat_stream(...) -> StreamingResponse` — the 2026-08-23 B.1 Tier 1 sibling of
@@ -79,7 +80,7 @@ stage row; "practised" and "withdrawn" are refusals of a stage 4 session.
 | `chat`, `chat/stream` | 409 `wrong_stage_route` | 409 | practised, withdrawn |
 | `done` | 409 | `handle_exam_done` | practised, withdrawn, unless already graded |
 | `retry`, `restart_problem` | 409 | 409 | practised |
-| `next`, the four `kg` routes | 409 | 409 | nothing |
+| `next`, the four `kg` routes | 409 | 409 | nothing (`next` selection skips practised) |
 | `end`, GET snapshot | unguarded | unguarded | unguarded |
 
 With the latch on, `done` goes through `_done_by_stage`: a graded attempt on a

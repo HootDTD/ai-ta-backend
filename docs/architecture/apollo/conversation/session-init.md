@@ -12,7 +12,9 @@ related:
   - apollo/overseer/problem-selector
   - apollo/persistence/models
   - apollo/schemas/problem
-last_verified: 2026-08-04
+  - apollo/stages/selection
+  - apollo/stages/errors
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -31,7 +33,7 @@ search_space_id)`, create a `TEACHING`-phase `TutoringSession` + its first
   `await asyncio.to_thread(infer_concept_id, ...)` (2026-08-04) so this LLM call
   no longer blocks the event loop while session start waits on it.
 - `init_session_direct(*, db, user_id, search_space_id, concept_id, difficulty,
-  problem_id=None) -> dict` — the WU-E2E standalone entry: the student explicitly
+  problem_id=None, stage=None) -> dict` — the WU-E2E standalone entry: the student explicitly
   picks `concept_id` (validated against the course's teachable set) and optionally
   a specific `problem_id` (validated against the concept's pool). No LLM, no
   transcript.
@@ -58,6 +60,22 @@ from the database session factory after the creation commit, re-fetches the
 `TutoringSession`, and uses a separate best-effort commit to store packed snippet
 dicts + diagnostics in `grounding_bundle`. The POST response never includes or
 waits for this bundle. The Hoot path's only transcript use is concept inference.
+
+## Stages (`apollo/stages/`)
+
+- `stage` 1, 2, 3 or 5 is refused before any query unless the course is on
+  (`stages_not_enabled`) and the stage is in `implemented_stages()`
+  (`stage_not_available`). The problem then comes from
+  `stages/selection.select_for_stage`, so it must be named (`problem_required`).
+  The tail adds the `StageAttempt` row in the creation transaction and skips
+  grounding for stages 1 to 3.
+- Stage 4 (sent or not) never gets a stage row. While
+  `APOLLO_STAGES_TABLES_READY` is set, listed course or not: both entries pass
+  `teach_exclusions` as `attempted_ids`, and a named problem is refused if it is
+  held back (`ProblemNotFoundError`) or practised
+  (`problem_already_practiced`). If the exclusions empty the pool the error is
+  the ordinary `pool_exhausted`. Latch off: `attempted_ids=[]`, no new query.
+- On a course that is on, the payload also carries `stage` (4 if none was sent).
 
 ## Invariants & gotchas
 

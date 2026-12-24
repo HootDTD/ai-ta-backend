@@ -30,7 +30,7 @@ stub: false
 ## Data flow
 
 `app.problem_attempts` left joined to the stage row, the problem and the
-session. No caller exists yet.
+session. Read by `selection`, and `practised_problem_ids` also by session start.
 
 ## Invariants & gotchas
 
