@@ -9,10 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.persistence.models import StudentProgress
+from apollo.persistence.models import StudentProgress, TutoringSession
 from apollo.persistence.stage_models import StageAttempt
 from apollo.projections.classroom import mastery_heatmap, struggle_signals
 from apollo.projections.performance import class_performance
@@ -38,7 +38,10 @@ async def _teacher_reads(db: AsyncSession, course_id: int) -> list[Any]:
 async def test_teacher_performance_unchanged_by_practice(db_session: AsyncSession) -> None:
     cls = await projections._teach_apollo_class(db_session)
     # One active session per student and course: the practice one replaces it.
-    cls.sessions[projections._WEAK].status = "ended"
+    weak = cls.sessions[projections._WEAK].id
+    await db_session.execute(
+        update(TutoringSession).where(TutoringSession.id == weak).values(status="ended")
+    )
     await db_session.commit()
     before = await _teacher_reads(db_session, cls.course_id)
 
