@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "trapezoid_wrong_method",
+  "kind": "written",
+  "pattern": "wrong_method",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/numerical_integration/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Step size first: h = (b - a)/n = (2 - 0)/4 = 0.5, because there are four equal pieces. Then I square each cut point since the function is x^2, so at 0, 0.5, 1, 1.5, 2 I get 0, 0.25, 1, 2.25, 4. The trapezoidal rule adds up all the heights once each and multiplies by half the width, T = (h/2)(f0 + f1 + f2 + f3 + f4). So T = 0.25 times (0 + 0.25 + 1 + 2.25 + 4) = 0.25 times 7.5 = 1.875."
+    }
+  ],
+  "wrong_ideas": [
+    "trapezoidal_rule",
+    "plan_apply_trapezoidal"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "gdp_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "I used the expenditure approach. Net exports means exports minus imports, since imports were made somewhere else and have to come back out, so NX = X - M. For this economy that is 100 - 120 = -20. Then GDP = C + investment + G + NX, because everything produced gets bought by households, firms, the government or foreigners. I only count final goods and services, because intermediate goods are already inside the price of the final ones and counting them would count them twice. Now I add the four parts: 400 plus 60 is 460, plus 120 is 580, plus the -20 from trade gives 560 billion."
+    }
+  ]
+}

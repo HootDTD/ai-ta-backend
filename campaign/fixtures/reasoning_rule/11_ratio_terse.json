@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "ratio_terse",
+  "kind": "written",
+  "pattern": "terse",
+  "split": "tune",
+  "problem_path": "apollo/subjects/calculus_2/concepts/ratio_root_tests/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Ratio of term n+1 to term n: (n+1)/(2n). Got it by dividing (n+1)/2^(n+1) by n/2^n. Limit: 1/2. 1/2 < 1. So it converges, ratio test."
+    }
+  ]
+}
