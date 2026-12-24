@@ -11,7 +11,7 @@ related:
   - apollo/schemas/problem
   - apollo/conversation/handlers/done
   - campaign/turn-replay
-last_verified: 2026-08-12
+last_verified: 2026-12-23
 stub: false
 ---
 
@@ -79,6 +79,8 @@ and `grade_replay` from here — one grading core, two harnesses.
 
 ## Invariants & gotchas
 
+- [reasoning-replay](reasoning-replay.md) keeps its own copy of the scoring
+  step, pinned to `grade_replay` by a test.
 - **Reuses the serving-lane `validate_span`** rather than reimplementing it — a
   private copy would silently drift from the per-message check it mirrors.
 - **P1.2b is no longer inert in replay (CORRECTED 2026-08-12, P3.2 W2-C).** This

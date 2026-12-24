@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "gdp_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "GDP is 560 billion."
+    }
+  ]
+}

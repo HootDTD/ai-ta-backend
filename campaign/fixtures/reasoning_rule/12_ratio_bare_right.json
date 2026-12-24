@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "ratio_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "tune",
+  "problem_path": "apollo/subjects/calculus_2/concepts/ratio_root_tests/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "What do you think happens with this series?"
+    },
+    {
+      "role": "student",
+      "content": "The series is convergent."
+    }
+  ]
+}

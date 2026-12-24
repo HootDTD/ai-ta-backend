@@ -1,0 +1,83 @@
+{
+  "case_version": 1,
+  "name": "bernoulli_dialogue_bare_right",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "tune",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "Where do you want to start?"
+    },
+    {
+      "role": "student",
+      "content": "I think I already have it."
+    },
+    {
+      "role": "apollo",
+      "content": "What did you get?"
+    },
+    {
+      "role": "student",
+      "content": "194000 Pa"
+    },
+    {
+      "role": "apollo",
+      "content": "How did you get there?"
+    },
+    {
+      "role": "student",
+      "content": "I just worked it out, I'm pretty sure it's correct."
+    }
+  ],
+  "question_opportunities": [
+    {
+      "reference_node_id": "continuity",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "incompressibility",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "bernoulli",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "horizontal_simplification",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "plan_apply_continuity",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "plan_apply_horizontal_simplification",
+      "state": "missing",
+      "times_asked": 0,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "plan_solve_bernoulli_for_p2",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 3,
+          "quote": "194000"
+        }
+      ]
+    }
+  ]
+}

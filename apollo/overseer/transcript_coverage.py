@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -510,6 +511,42 @@ _WRONGNESS_CORROBORATION_INSTRUCTION = (
 )
 
 
+# The course switch "grade on reasoning". Appended last, only under `reasoning_rule`; it has
+# no data block, and it names what it overrides because the text above leans to crediting.
+_REASONING_CREDIT_INSTRUCTION = (
+    " GRADING ON REASONING applies to this course. Where this section conflicts with the credit "
+    "guidance or the calibration examples above, follow this section. Judge each rubric item on "
+    "the method and the reason the student gave for it, never on whether a number came out right. "
+    "WRONG NUMBER: an arithmetic slip, a rounding difference, a miscopied value or a wrong final "
+    "value does not lower the credit for an item whose method and reason the student explained "
+    "correctly. It is not a contradiction of the item, even when the item's own text contains the "
+    "correct number, and it does not turn a correctly described method into an incorrectly used "
+    "one. Score such an item 1.0, or 0.85 if the explanation itself is one step short. This covers "
+    "slips in carrying out the numbers only: a wrong formula, a wrong relationship, a reversed "
+    "direction or the wrong choice of quantity is an error of method and is judged as usual. BARE "
+    "RESULT: a result stated with no method and no reason - a number, an expression, a verdict "
+    "such as 'it converges', or a claim to have done the work without saying how - earns exactly 0 "
+    "for every item, even when it is right and even when it could not be right without the item. "
+    "The calibration example about worked reasoning that presupposes an item, and the bases 'used' "
+    "and 'implied', need reasoning or working the student actually wrote; a correct result alone "
+    "is not that. Never give 0.3 or 0.6 for a bare result. Saying that a formula, rule, method or "
+    "test was used, without saying which one or what it says, is such a claim: it adds no "
+    "reasoning and is no ground for the basis 'implied'. An earlier judgement that an item was "
+    "understood does not change this when the student's only words for it are a bare result. NOT A "
+    "LENGTH RULE: one short sentence, a written formula with its values substituted, or a brief "
+    "list that states an item's own content is an explanation and keeps its usual credit; when an "
+    "item asks for a name, a definition or a list, stating it is stating the item's substance. "
+    "Judge each item over the whole dialogue: a bare answer in one turn takes nothing away from "
+    "what the student explained in another. For example, a student who says total momentum is the "
+    "same before and after, writes both totals and then solves to 14 instead of 12 earns 1.0 for "
+    "those items; a student who writes only that the speed is 12 earns 0 for every item."
+)
+# Stored with each grade made under the rule; derived from the wording so the two cannot drift.
+REASONING_RULE_VERSION: str = hashlib.sha256(
+    _REASONING_CREDIT_INSTRUCTION.encode("utf-8")
+).hexdigest()[:12]
+
+
 def build_system_prompt(
     problem: Any,
     *,
@@ -518,6 +555,7 @@ def build_system_prompt(
     tally_context: Sequence[Mapping[str, Any]] | None = None,
     reference_items: Sequence[Mapping[str, Any]] | None = None,
     wrongness_candidates: Mapping[str, str] | None = None,
+    reasoning_rule: bool = False,
 ) -> str:
     """Build the adjudication system turn.
 
@@ -534,6 +572,9 @@ def build_system_prompt(
     ``reference_items`` to know which candidates :func:`build_user_message` will
     keep, and a candidate set given without them is ignored and logged.
     ``None``/empty reproduces the pre-feature prompt byte for byte.
+
+    ``reasoning_rule`` (a per-course switch) appends the GRADING ON REASONING block
+    after every other rule, because it overrides the credit guidance above it.
     """
     base = (
         "You are Apollo's coverage adjudicator and the grader of record. Treat the supplied "
@@ -584,6 +625,8 @@ def build_system_prompt(
         wrongness_candidates, _ordered_rubric_ids(reference_items)
     ):
         prompt = prompt + _WRONGNESS_CORROBORATION_INSTRUCTION
+    if reasoning_rule:
+        prompt = prompt + _REASONING_CREDIT_INSTRUCTION
     return prompt
 
 
@@ -860,6 +903,7 @@ async def _adjudicate_verdicts(
     hoot_asides: tuple[str, ...] = (),
     tally_context: Sequence[Mapping[str, Any]] | None = None,
     wrongness_candidates: Mapping[str, str] | None = None,
+    reasoning_rule: bool = False,
 ) -> list[NodeVerdict]:
     """Run one structured adjudication call and parse it into ``NodeVerdict``s.
 
@@ -899,6 +943,7 @@ async def _adjudicate_verdicts(
         tally_context=tally_rows,
         reference_items=rubric_items,
         wrongness_candidates=flagged_map,
+        reasoning_rule=reasoning_rule,
     )
     user_message = build_user_message(
         problem,
@@ -995,6 +1040,7 @@ async def _adjudicate_all_graded(
     hoot_asides: tuple[str, ...] = (),
     tally_context: Sequence[Mapping[str, Any]] | None = None,
     wrongness_candidates: Mapping[str, str] | None = None,
+    reasoning_rule: bool = False,
 ) -> list[NodeVerdict]:
     """Adjudicate, then re-adjudicate ONCE if any graded node got no verdict.
 
@@ -1018,6 +1064,7 @@ async def _adjudicate_all_graded(
         hoot_asides=hoot_asides,
         tally_context=tally_context,
         wrongness_candidates=wrongness_candidates,
+        reasoning_rule=reasoning_rule,
     )
     graded_ids = _graded_node_ids(reference_graph)
     returned = {verdict.node_id for verdict in verdicts}
@@ -1033,6 +1080,7 @@ async def _adjudicate_all_graded(
                 hoot_asides=hoot_asides,
                 tally_context=tally_context,
                 wrongness_candidates=wrongness_candidates,
+                reasoning_rule=reasoning_rule,
             )
         except CoverageGradingError:
             _LOG.warning(
@@ -1082,6 +1130,7 @@ async def compute_transcript_coverage(
     course_evidence: str | None = None,
     tally_context: Sequence[Mapping[str, Any]] | None = None,
     wrongness_candidates: Mapping[str, str] | None = None,
+    reasoning_rule: bool = False,
 ) -> CoverageVerdict:
     """Verdict-only twin of :func:`compute_transcript_coverage_with_spans`.
 
@@ -1098,6 +1147,7 @@ async def compute_transcript_coverage(
         course_evidence=course_evidence,
         tally_context=tally_context,
         wrongness_candidates=wrongness_candidates,
+        reasoning_rule=reasoning_rule,
     )
     return _to_coverage_verdict(
         verdicts,
@@ -1115,6 +1165,7 @@ async def compute_transcript_coverage_with_spans(
     hoot_asides: tuple[str, ...] = (),
     tally_context: Sequence[Mapping[str, Any]] | None = None,
     wrongness_candidates: Mapping[str, str] | None = None,
+    reasoning_rule: bool = False,
 ) -> tuple[CoverageVerdict, dict[str, str]]:
     """One adjudication call -> ``(coverage, narrative_spans)``.
 
@@ -1162,6 +1213,7 @@ async def compute_transcript_coverage_with_spans(
         hoot_asides=hoot_asides,
         tally_context=tally_context,
         wrongness_candidates=wrongness_candidates,
+        reasoning_rule=reasoning_rule,
     )
     return (
         _to_coverage_verdict(
@@ -1177,6 +1229,7 @@ async def compute_transcript_coverage_with_spans(
 __all__ = [
     "CREDIT_ANCHORS",
     "NodeVerdict",
+    "REASONING_RULE_VERSION",
     "TallyContextEntry",
     "build_system_prompt",
     "build_transcript_grader_schema",

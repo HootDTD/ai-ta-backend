@@ -1,0 +1,138 @@
+{
+  "case_version": 1,
+  "name": "bernoulli_dialogue_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "tune",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_01.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "Where do you want to start?"
+    },
+    {
+      "role": "student",
+      "content": "With the speed at the second section. The same amount of water has to get through both sections every second since none of it is stored or lost in between, so rho A1 v1 equals rho A2 v2."
+    },
+    {
+      "role": "apollo",
+      "content": "What happens to rho there?"
+    },
+    {
+      "role": "student",
+      "content": "It cancels, because water is basically incompressible so the density is the same at both places."
+    },
+    {
+      "role": "apollo",
+      "content": "And then?"
+    },
+    {
+      "role": "student",
+      "content": "I solve that for v2 since I need the speed there before I can get anything about section 2. v2 = 0.01 times 2 divided by 0.005, which is 5 m/s."
+    },
+    {
+      "role": "apollo",
+      "content": "What do you do with that?"
+    },
+    {
+      "role": "student",
+      "content": "Bernoulli. For a steady flow of a constant density fluid, pressure plus one half rho v squared plus rho g h stays the same from section 1 to section 2."
+    },
+    {
+      "role": "apollo",
+      "content": "Is there anything you can get rid of?"
+    },
+    {
+      "role": "student",
+      "content": "Yes, the rho g h parts. The pipe is horizontal so h1 and h2 are equal, those two terms are the same on each side and they drop out, leaving only pressures and speeds."
+    },
+    {
+      "role": "apollo",
+      "content": "How does it finish?"
+    },
+    {
+      "role": "student",
+      "content": "Rearrange to P2 = P1 + 1/2 rho (v1^2 - v2^2) and put the numbers in. 25 minus 4 is 21, times 500 is 10500, so P2 = 200000 minus 10500 = 189500 Pa."
+    }
+  ],
+  "twin": "bernoulli_dialogue_right_number",
+  "question_opportunities": [
+    {
+      "reference_node_id": "continuity",
+      "state": "understood",
+      "times_asked": 0,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "rho A1 v1 equals rho A2 v2"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "incompressibility",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 3,
+          "quote": "the density is the same at both places"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "bernoulli",
+      "state": "understood",
+      "times_asked": 0,
+      "evidence": [
+        {
+          "turn_id": 7,
+          "quote": "pressure plus one half rho v squared plus rho g h stays"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "horizontal_simplification",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 9,
+          "quote": "The pipe is horizontal so h1 and h2"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_apply_continuity",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 5,
+          "quote": "0.005, which is 5 m/s"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_apply_horizontal_simplification",
+      "state": "understood",
+      "times_asked": 0,
+      "evidence": [
+        {
+          "turn_id": 9,
+          "quote": "those two terms are the same"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_solve_bernoulli_for_p2",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 11,
+          "quote": "200000 minus 10500 = 189500 Pa"
+        }
+      ]
+    }
+  ]
+}
