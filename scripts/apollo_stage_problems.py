@@ -1,6 +1,9 @@
 """Operate a course's model-written problems: queue, list, pull, restore, retire.
 
     python -m scripts.apollo_stage_problems COMMAND --course-id N --expect-slug S
+    python -m scripts.apollo_stage_problems compare --candidate M:E:T:S --max-usd N --out F
+
+``compare`` takes no course and no database. It makes paid model calls.
 
 Exit status: 0 done, 1 preflight found a failure, 2 refused with nothing written.
 """
@@ -12,13 +15,15 @@ import asyncio
 import logging
 import os
 from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from apollo.stages.authoring import jobs, preflight, pull, spend
+from apollo.stages.authoring import compare, jobs, preflight, pull, spend
 from apollo.stages.model import DIFFICULTIES
 from database.models import Course
 
@@ -37,6 +42,14 @@ def _positive(value: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
     return number
+
+
+def _candidate(value: str) -> compare.Candidate:
+    try:
+        model, effort, max_tokens, timeout_s = value.split(":")
+        return compare.Candidate(model, effort, _positive(max_tokens), float(timeout_s))
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected MODEL:EFFORT:MAX_TOKENS:TIMEOUT_S") from error
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -69,6 +82,17 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands.add_parser("preflight", parents=[common], help="Check the course's setup.")
+    compared = commands.add_parser("compare", help="Compare problem writers (paid calls).")
+    compared.add_argument(
+        "--candidate",
+        type=_candidate,
+        action="append",
+        required=True,
+        help="MODEL:EFFORT:MAX_TOKENS:TIMEOUT_S, once per writer.",
+    )
+    compared.add_argument("--max-usd", type=Decimal, required=True, help="Stop before this.")
+    compared.add_argument("--out", type=Path, required=True, help="Results, one JSON per line.")
+    compared.add_argument("--smoke", action="store_true", help="The two smoke briefs.")
     return parser
 
 
@@ -146,6 +170,15 @@ async def _preflight(db: AsyncSession, args: argparse.Namespace) -> int:
     return 1 if any(finding.status == "fail" for finding in findings) else 0
 
 
+async def _compare(args: argparse.Namespace) -> int:
+    briefs = compare.SMOKE_BRIEFS if args.smoke else compare.COMPARISON_BRIEFS
+    results = await compare.run_comparison(
+        args.candidate, briefs, max_usd=args.max_usd, out=args.out
+    )
+    print(compare.render_report(results, briefs=briefs))
+    return 0
+
+
 _COMMANDS = {
     "enqueue": _enqueue,
     "list": _list,
@@ -193,6 +226,8 @@ async def _run(args: argparse.Namespace, database_url: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if args.command == "compare":
+        return asyncio.run(_compare(args))
     database_url = args.database_url or os.getenv("SUPABASE_DB_URL", "")
     if not database_url:
         print("no database: pass --database-url or set SUPABASE_DB_URL")

@@ -11,6 +11,7 @@ related:
   - apollo/stages/authoring/checks
   - apollo/stages/authoring/pipeline
   - apollo/stages/authoring/pull
+  - apollo/stages/authoring/compare
   - apollo/persistence/stage-models
 last_verified: 2026-12-24
 stub: false
@@ -33,6 +34,7 @@ imported or copied.
 | [checks](checks.md) | The five checks: format, numbers, near-copy, blind solve, answer leak | `checks.py` |
 | [pipeline](pipeline.md) | Brief to verdict, the one-transaction insert and the worker job step | `pipeline.py`, `worker.py` |
 | [pull](pull.md) | Pull, restore, retire a course; the operator CLI's preflight and listings | `pull.py`, `preflight.py` |
+| [compare](compare.md) | The writer model comparison and its dollar limit | `compare.py` |
 | [../topup](../topup.md) | The request-path top-up | `topup.py`, `apollo/stages/topup_hook.py` |
 
 ## Cross-cutting invariants

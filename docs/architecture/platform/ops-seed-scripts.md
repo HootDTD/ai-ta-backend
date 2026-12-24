@@ -104,6 +104,8 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
 - **`apollo_stage_problems.py`** — `enqueue`, `list`, `pull`, `restore`,
   `retire-course`, `preflight` over one course, with the same course guard.
   Order for retiring a course and the queries: `apollo/stages/authoring/pull`.
+  `compare` takes no course or database and makes paid calls:
+  `apollo/stages/authoring/compare`.
 
 ## Data flow
 

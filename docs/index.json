@@ -200,6 +200,7 @@
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/authoring/__init__.py": "apollo/stages/authoring/_index",
     "apollo/stages/authoring/checks.py": "apollo/stages/authoring/checks",
+    "apollo/stages/authoring/compare.py": "apollo/stages/authoring/compare",
     "apollo/stages/authoring/jobs.py": "apollo/stages/authoring/queue",
     "apollo/stages/authoring/paid.py": "apollo/stages/authoring/writer",
     "apollo/stages/authoring/pipeline.py": "apollo/stages/authoring/pipeline",
@@ -1492,6 +1493,14 @@
         "apollo/stages/authoring/checks.py"
       ]
     },
+    "apollo/stages/authoring/compare": {
+      "path": "docs/architecture/apollo/stages/authoring/compare.md",
+      "kind": "leaf",
+      "description": "The model comparison that picks the problem writer \u2014 packaged briefs, the guarded runner with its dollar limit, and the report.",
+      "owns": [
+        "apollo/stages/authoring/compare.py"
+      ]
+    },
     "apollo/stages/authoring/pipeline": {
       "path": "docs/architecture/apollo/stages/authoring/pipeline.md",
       "kind": "leaf",
@@ -2678,6 +2687,7 @@
       "path": "docs/architecture/apollo/stages/authoring/_index.md",
       "children": [
         "apollo/stages/authoring/checks",
+        "apollo/stages/authoring/compare",
         "apollo/stages/authoring/pipeline",
         "apollo/stages/authoring/pull",
         "apollo/stages/authoring/queue",

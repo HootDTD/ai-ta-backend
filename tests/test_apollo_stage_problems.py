@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 
 from apollo.persistence.models import Problem
 from apollo.persistence.stage_models import ProblemAuthoringJob
-from apollo.stages.authoring import preflight, spend
+from apollo.stages.authoring import compare, preflight, spend
 from apollo.stages.tests import factories
 from apollo.tests.test_api_browse import _sqlite_create_all
 from database.models import Base
@@ -314,3 +314,46 @@ def test_preflight_counts_scripts_thin_concepts_and_open_deferred_and_paused_job
     ((status, detail),) = found["concept_material"]
     assert status == "warn" and "examples=1" in detail and "description" not in detail
     assert found["jobs"] == [("warn", "open=3 deferred=1 paused=1")]
+
+
+def test_compare_runs_the_named_writers_without_a_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The comparison reads packaged files only, and the writers are the operator's to name."""
+    monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
+    ran: list[tuple[object, ...]] = []
+
+    async def fake(
+        candidates: tuple[compare.Candidate, ...],
+        briefs: tuple[compare.BriefSpec, ...],
+        *,
+        max_usd: Decimal,
+        out: Path,
+    ) -> list[compare.Result]:
+        ran.append((tuple(candidates), briefs, max_usd, out))
+        return []
+
+    monkeypatch.setattr(compare, "run_comparison", fake)
+    out = tmp_path / "out.jsonl"
+    argv = ["compare", "--max-usd", "1.00", "--out", str(out)]
+
+    assert main([*argv, "--candidate", "gpt-6.2-sol:high:32000:420", "--smoke"]) == 0
+    assert main([*argv, "--candidate", "gpt-6.3-astra:medium:9000:300"]) == 0
+
+    assert ran == [
+        (
+            (compare.Candidate("gpt-6.2-sol", "high", 32000, 420.0),),
+            compare.SMOKE_BRIEFS,
+            Decimal("1.00"),
+            out,
+        ),
+        (
+            (compare.Candidate("gpt-6.3-astra", "medium", 9000, 300.0),),
+            compare.COMPARISON_BRIEFS,
+            Decimal("1.00"),
+            out,
+        ),
+    ]
+    assert "briefs were finished by both" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main([*argv, "--candidate", "gpt-6.2-sol:high"])
