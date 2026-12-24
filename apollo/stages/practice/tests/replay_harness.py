@@ -161,10 +161,24 @@ SCRIPTS: Mapping[str, Callable[[], StoredScript]] = {
 }
 DEFAULT_SCRIPTS = ("fluid", "macro", "ibp", "conceptual")
 
+# What a student of each script would say for why its method applies.
+REASONS: Mapping[str, str] = {
+    "fluid": "The same water passes through both sections and the flow is steady and "
+    "incompressible with no losses in this horizontal pipe.",
+    "fluid_numeric": "The same water passes through both sections and the flow is steady "
+    "and incompressible with no losses in this horizontal pipe.",
+    "macro": "Both GDP figures are real, so comparing the two years measures only the "
+    "change in output.",
+    "ibp": "The integrand is a product of x and an exponential, and differentiating x "
+    "makes the new integral simpler.",
+    "conceptual": "Every term is positive, so it can be compared with a series whose "
+    "behaviour is already known.",
+}
+
 # (category, message) per stage; no message is the hint control. ``{symbol}``,
-# ``{right}``, ``{wrong}``, ``{probe}`` and ``{why}`` are filled from the step in
-# play (at Coached the first step not done), ``{later}`` from the last step not done
-# and ``{final}`` from the final answer. Stages 2 and 3 are read in rounds of eight,
+# ``{right}``, ``{wrong}`` and ``{probe}`` are filled from the step in play (at
+# Coached the first step not done), ``{later}`` from the last step not done,
+# ``{final}`` from the final answer and ``{why}`` from ``REASONS``. Stages 2 and 3 are read in rounds of eight,
 # one message for each conversation.
 STAGE_MESSAGES: Mapping[int, tuple[tuple[str, str | None], ...]] = {
     WALKTHROUGH: (
@@ -297,7 +311,7 @@ CONVERSATIONS = 8
 _SYMBOLIC_RIGHT = {"v": "v = e^x", "F": "F = x*e^x - e^x + C"}
 
 
-def _fill(template: str, script: StoredScript, state: PracticeState) -> str:
+def _fill(template: str, script: StoredScript, state: PracticeState, why: str) -> str:
     undone = [n for n in range(len(script.steps)) if n not in state.done_steps]
     position = undone[0] if state.current is None else state.current
     symbol, right, wrong, probe = _values(script, state, position)
@@ -316,7 +330,7 @@ def _fill(template: str, script: StoredScript, state: PracticeState) -> str:
         right=right,
         wrong=wrong,
         probe=probe,
-        why=script.steps[position].why,
+        why=why,
         later=f"{last_symbol} = {last_right}",
         final=last_right if answer is None else _number(answer.expected_value, answer.unit),
     )
@@ -514,7 +528,7 @@ async def _converse(
             category, template = queue.pop(0)
             assert state is not None
             action = "hint" if template is None else "answer"
-            message = None if template is None else _fill(template, script, state)
+            message = None if template is None else _fill(template, script, state, REASONS[name])
         assert state is not None
         started = time.monotonic()
         row: dict[str, Any] = {
