@@ -256,7 +256,8 @@ def _charge(
     charged = {}
     unbacked = []
     elsewhere = False
-    for index, (reading, _, _) in marks.numbers.items():
+    for index, judged in marks.numbers.items():
+        reading = judged.reading
         check = script.steps[target].checks[index]
         assert isinstance(check, StoredNumericCheck)
         if reading is None or not (reading.is_miss or reading.outcome == "early"):

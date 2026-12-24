@@ -380,3 +380,23 @@ async def test_each_numeric_answer_logs_its_cell_and_no_text(
     assert lines[0].startswith("apollo_practice_numeric message_id=")
     assert lines[0].endswith("check=0 code=wrong judge=different cell=charge")
     assert "secret" not in lines[0]
+
+
+async def test_the_log_claims_no_judge_verdict_when_no_judge_ran(
+    turn_db: AsyncSession, model: TurnModel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The pilot measures the judge from this line, so a number code accepted alone
+    must not read as the judge agreeing with it."""
+    seeded = await _seeded(turn_db, written=_builders.fluid_numeric())
+    opened = await _run(turn_db, seeded, "open", 0)
+    caplog.set_level(logging.INFO, logger="apollo.stages.practice.turn")
+
+    await _run(turn_db, seeded, "answer", opened["practice"]["rev"], "4 m/s")
+    lines = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("apollo_practice_numeric")
+    ]
+
+    assert not [call for call in model.calls if call["purpose"] == "tutor_judge"]
+    assert lines[0].endswith("code=correct judge=None cell=accept")
