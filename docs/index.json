@@ -1,8 +1,8 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-23",
-  "repo": "ai-ta-backend-stages-S",
+  "generated_at": "2026-12-24",
+  "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -199,8 +199,10 @@
     "apollo/stages/__init__.py": "apollo/stages/model",
     "apollo/stages/exam/__init__.py": "apollo/stages/model",
     "apollo/stages/model.py": "apollo/stages/model",
+    "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/practice/__init__.py": "apollo/stages/model",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
+    "apollo/stages/units.py": "apollo/stages/numparse",
     "apollo/subjects/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/calculus_2/__init__.py": "apollo/conversation/curriculum/registry",
     "apollo/subjects/curriculum_db.py": "apollo/conversation/curriculum/db",
@@ -1434,6 +1436,15 @@
         "apollo/stages/exam/__init__.py"
       ]
     },
+    "apollo/stages/numparse": {
+      "path": "docs/architecture/apollo/stages/numparse.md",
+      "kind": "leaf",
+      "description": "Reading a student's numbers and units \u2014 a fixed tokenizer and one code-owned unit table, with no evaluation and no model.",
+      "owns": [
+        "apollo/stages/numparse.py",
+        "apollo/stages/units.py"
+      ]
+    },
     "apollo/stages/scripts": {
       "path": "docs/architecture/apollo/stages/scripts.md",
       "kind": "leaf",
@@ -2356,6 +2367,7 @@
       "path": "docs/architecture/apollo/stages/_index.md",
       "children": [
         "apollo/stages/model",
+        "apollo/stages/numparse",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm"
       ]

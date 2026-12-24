@@ -3,7 +3,7 @@ doc: apollo/stages/_index
 description: Router for Apollo stages — the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).
 owns: []
 related: []
-last_verified: 2026-12-23
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -19,6 +19,7 @@ storage exist; no stage other than 4 is served.
 |---|---|---|
 | [model](model.md) | Stage numbers, their groups, CHECK-enum mirrors, `implemented_stages()` | `apollo/stages/__init__.py`, `model.py`, `practice/__init__.py`, `exam/__init__.py` |
 | [scripts](scripts.md) | Solution fingerprint and the usable-step-script reads | `apollo/stages/scripts.py` |
+| [numparse](numparse.md) | Reading a student's numbers and units | `apollo/stages/numparse.py`, `units.py` |
 | [structured-llm](structured-llm.md) | The one pinned, schema-checked chat model call | `apollo/agent/structured_llm.py` |
 
 The ORM for the three stage tables is
