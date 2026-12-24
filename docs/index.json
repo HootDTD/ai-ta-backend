@@ -207,6 +207,7 @@
     "apollo/stages/residual.py": "apollo/stages/script_checks",
     "apollo/stages/rounding.py": "apollo/stages/rounding",
     "apollo/stages/safe_expr.py": "apollo/stages/safe_expr",
+    "apollo/stages/script_eval.py": "apollo/stages/script_eval",
     "apollo/stages/script_schema.py": "apollo/stages/script_schema",
     "apollo/stages/scripts.py": "apollo/stages/scripts",
     "apollo/stages/sympy_eval.py": "apollo/stages/sympy_eval",
@@ -1489,6 +1490,14 @@
         "apollo/stages/diagnostics.py"
       ]
     },
+    "apollo/stages/script_eval": {
+      "path": "docs/architecture/apollo/stages/script-eval.md",
+      "kind": "leaf",
+      "description": "Turns a step-script draft into a stored script, or into every reason it is not usable.",
+      "owns": [
+        "apollo/stages/script_eval.py"
+      ]
+    },
     "apollo/stages/script_schema": {
       "path": "docs/architecture/apollo/stages/script-schema.md",
       "kind": "leaf",
@@ -2432,6 +2441,7 @@
         "apollo/stages/rounding",
         "apollo/stages/safe_expr",
         "apollo/stages/script_checks",
+        "apollo/stages/script_eval",
         "apollo/stages/script_schema",
         "apollo/stages/scripts",
         "apollo/stages/structured-llm",
