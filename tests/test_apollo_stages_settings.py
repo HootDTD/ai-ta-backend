@@ -6,13 +6,17 @@ ambient environment so a developer's ``.env`` cannot change a test.
 
 from __future__ import annotations
 
-import os
 from decimal import Decimal
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+# The scrub check, run again under ``tests/conftest.py``.
+from apollo.stages.tests.test_env_scrub import (  # noqa: F401
+    _ambient_switches,
+    test_ambient_stage_switches_are_scrubbed,
+)
 from config import settings
 
 pytestmark = pytest.mark.unit
@@ -28,16 +32,8 @@ _REASONING = "APOLLO_REASONING_GRADING_COURSE_IDS"
 _ENV_TEXT = st.text(st.characters(exclude_categories=["Cs"], exclude_characters="\x00"))
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _ambient_switches():
-    """Stand in for a developer's ``.env``; runs before the per-test scrub."""
-    with pytest.MonkeyPatch.context() as patch:
-        for name in (_LATCH, _COURSES, _AUTHORING, _GENERATED_ONLY, _CAP, _REASONING):
-            patch.setenv(name, "1")
-        yield
-
-
-def test_ambient_stage_switches_are_scrubbed():
+def test_every_switch_is_in_the_scrub_list():
+    """A name missing from the list would leak from a developer's ``.env``."""
     assert set(settings.APOLLO_STAGES_ENV_NAMES) == {
         _LATCH,
         _COURSES,
@@ -46,7 +42,6 @@ def test_ambient_stage_switches_are_scrubbed():
         _CAP,
         _REASONING,
     }
-    assert not set(settings.APOLLO_STAGES_ENV_NAMES) & set(os.environ)
 
 
 def test_every_switch_is_off_when_unset():
