@@ -1,0 +1,125 @@
+"""Rule 18, the note half: a wrong final number is pointed out, and only a wrong one."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+
+from apollo.stages.number_note import build_note
+from apollo.stages.number_reader import Stated, StatedValues, numeric_checks
+from apollo.stages.rounding import format_value
+from apollo.stages.script_schema import Answer, StoredScript
+from apollo.stages.tests.test_script_eval import _load, _run, _stored
+
+_UNCHANGED = "This check did not change your grade."
+
+
+def _script(name: str = "fluid_bernoulli_01") -> StoredScript:
+    return _stored(_run(*_load(name)))
+
+
+def _said(number: str, unit: str = "", quote: str | None = None) -> Stated:
+    return Stated(number, unit, quote if quote is not None else f"{number} {unit}".strip())
+
+
+def _note(
+    final: Stated | None,
+    earlier: dict[str, Stated] | None = None,
+    *,
+    messages: tuple[str, ...] = (),
+    script: StoredScript | None = None,
+) -> str | None:
+    return build_note(script or _script(), StatedValues(final, earlier or {}), messages)
+
+
+def test_wrong_final_number_is_pointed_out() -> None:
+    assert _note(_said("206", "kPa")) == (
+        "Your final value, P2 = 206 kPa, is not right. "
+        'Look again at the step "Pressure at the narrow section". ' + _UNCHANGED
+    )
+
+
+def test_note_names_the_first_step_that_went_wrong() -> None:
+    assert _note(_said("206", "kPa"), {"v2": _said("1", "m/s")}) == (
+        "Your final value, P2 = 206 kPa, is not right. "
+        'The first value that does not match is at the step "Speed at the narrow section", '
+        "where you wrote v2 = 1 m/s. " + _UNCHANGED
+    )
+
+
+def test_a_right_earlier_value_is_not_blamed() -> None:
+    note = _note(_said("206", "kPa"), {"v2": _said("4", "m/s")})
+
+    assert note is not None and "v2" not in note
+    assert 'Look again at the step "Pressure at the narrow section".' in note
+
+
+@pytest.mark.parametrize(
+    "final",
+    [
+        _said("194", "kPa"),
+        _said("194000"),
+        _said("2 x 10^5", "Pa"),
+        _said("194", "KPA"),
+        _said("4", "m/s"),
+        None,
+    ],
+    ids=["correct", "unit-missing", "too-coarse", "unit-unknown", "early", "not-stated"],
+)
+def test_only_a_miss_makes_a_note(final: Stated | None) -> None:
+    messages = (final.quote,) if final else ()
+
+    assert _note(final, messages=messages) is None
+
+
+@pytest.mark.parametrize(
+    "final",
+    [_said("6", "kPa", "P2 = 200 - 6 = 194 kPa"), _said("28.1", "", "P2 = 28.1 psi")],
+    ids=["quote-is-right", "quote-unit-unknown"],
+)
+def test_a_right_quote_beats_a_bad_copy(final: Stated) -> None:
+    assert _note(final) is None
+
+
+def test_a_right_answer_in_another_message_stands() -> None:
+    messages = ("I first got 206 kPa", "I redid it and P2 = 194 kPa")
+
+    assert _note(_said("206", "kPa", messages[0]), messages=messages) is None
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"kind": "conceptual"},
+        {"answer": Answer(symbol=None, unit=None)},
+        {"answer": Answer(symbol="Q", unit=None)},
+    ],
+    ids=["not-numeric", "no-answer-symbol", "no-check-for-the-answer"],
+)
+def test_script_without_a_numeric_answer_gets_no_note(update: dict[str, object]) -> None:
+    script = _script().model_copy(update=update)
+
+    assert _note(_said("206", "kPa"), script=script) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "final", "earlier"),
+    [
+        ("fluid_bernoulli_01", _said("206", "kPa"), {"v2": _said("1", "m/s")}),
+        ("macro_real_gdp_growth", _said("3.756"), {}),
+    ],
+    ids=["wrong", "wrong-unit"],
+)
+def test_note_holds_no_expected_value(name: str, final: Stated, earlier: dict[str, Stated]) -> None:
+    script = _script(name)
+
+    note = _note(final, earlier, script=script)
+
+    assert note is not None
+    for _, check in numeric_checks(script):
+        expected = Decimal(check.expected_value)
+        for hidden in (check.expected_value, format_value(expected), format_value(expected, 3)):
+            assert hidden not in note
+        assert check.worked_line not in note
+        assert check.expression not in note

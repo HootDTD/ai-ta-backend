@@ -28,6 +28,7 @@ STAGE_CALLS: dict[str, tuple[str, str, int, float]] = {
     "cold_solve": ("gpt-6.2-sol", "high", 16000, 240.0),
     "idea_compare": ("gpt-6.2-sol", "low", 4000, 60.0),
     "leak_judge": ("gpt-6.2-sol", "low", 1500, 30.0),
+    "number_reader": ("gpt-6.2-sol", "low", 1000, 8.0),
 }
 
 STAGE_CALL_CEILING: frozenset[tuple[str, str]] = frozenset(
