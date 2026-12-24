@@ -26,7 +26,8 @@ stub: false
 - `POST /sessions/{session_id}/exam/message`, body `{message}`: owner and course
   member only. `accept_exam_message(db, *, session_id, message)` commits one
   student row and answers `{received: true, message: {id, turn_index,
-  content}}`. No model call, no Apollo row; only blank and length are read.
+  content}}`. No model call, no Apollo row; only blank and length are read. NUL
+  and unpaired surrogates, which Postgres cannot store, are dropped first.
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
   the Exam's session-snapshot keys, `{exam: {state}}` plus a top-level
   `report` once graded; `stages/snapshot` calls it. Read-only.
@@ -49,8 +50,8 @@ stub: false
 2. `SELECT phase ... FOR UPDATE` on the session row.
 3. `require_stage_session(stages=(EXAM,), write=False)`, a new statement so it
    sees what a submit committed while the lock was waited for.
-4. `session_closed`, then `session_frozen` (phase `SOLVING` or the attempt has a
-   result), then `problem_withdrawn`, then `problem_already_practiced`.
+4. `session_closed`, then `session_frozen` (the attempt has a result, or
+   `snapshot.grading_is_running`), then `problem_withdrawn`, then `problem_already_practiced`.
 5. `message_too_long` when this attempt's student rows plus this message pass
    24,000 characters (`MAX_ATTEMPT_CHARS`).
 6. Insert at the session's highest `turn_index` + 1, commit.
@@ -64,22 +65,21 @@ stub: false
    the problem up in the teachable pool). Otherwise
    `handle_done(..., stage=EXAM)`; its `EmptyAttemptError` becomes `EmptyExamError`
    (409 `empty_attempt`, Exam wording).
-3. First grade, told apart by the payload's missing `already_graded` (another
-   submit may have finished since `ctx` was read): `stage_attempts.report` takes
-   the payload's `topics` and `feedback`, only where it is still NULL, in its own
-   commit. A failure is logged (`apollo_exam_report_not_stored`) and the grade is
-   returned as it is.
+3. Done writes `topics` and `feedback` to `stage_attempts.report` in the grade's
+   commit, in a savepoint. A first grade (no `already_graded` in the payload)
+   writes them again in its own commit, only where `report` is still NULL. Either
+   failure is logged (`apollo_exam_report_not_stored`) and the grade stands.
 4. Replay: the stored `report` is merged over the payload. Nothing is written and
    no XP is paid.
 
 `snapshot.build`:
 
-- `exam.state`: `graded` (attempt result), else `grading` (phase `SOLVING`,
-  claim live), else `writing`.
+- `exam.state`: `graded` (attempt result), else `grading`
+  (`grading_is_running`: phase `SOLVING`, claim live), else `writing`.
 - A claim older than `_STALE_CLAIM_AFTER` (`handlers/done`) reads as `writing`:
   a grade that died keeps its claim, `/retry` refuses stage 5, and a new submit
-  may take a claim that old. A message is refused (`session_frozen`) in any
-  `SOLVING` phase, however old.
+  may take a claim that old. The message route asks the same predicate, so a
+  session shown as `writing` accepts a message.
 - `report`: `rubric`, `diagnostic_narrative`, `coverage` from done's
   `_stored_grade_payload`, plus the stored `topics` and `feedback`; no XP, no
   replay flag. A stored grade that cannot be read is logged and leaves it out.
@@ -90,9 +90,8 @@ stub: false
   transcript or refused: the grading claim updates the same row.
 - The session row is locked, never updated: a stale grading claim is recognised
   by its `updated_at`.
-- Accepted gap: a process death or failed write between the grade commit and the
-  `report` UPDATE leaves every replay without `topics` or `feedback`; so does a
-  replay served before that UPDATE lands.
+- Accepted gap: if both `report` writes fail, or the first fails and the process
+  dies before the second, every replay is without `topics` and `feedback`.
 - Logs carry ids, turn index and length, never the text.
 
 ## Env flags

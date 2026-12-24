@@ -16,7 +16,7 @@ import asyncpg
 import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tests.conftest import PGVECTOR_CONNECT_ARGS
@@ -83,9 +83,14 @@ def migrated_stages_db(_pg_url: str) -> Iterator[str]:
 
 
 @asynccontextmanager
-async def stages_session(url: str) -> AsyncIterator[AsyncSession]:
-    """A session on one connection; everything it commits is rolled back on exit."""
-    engine = create_async_engine(url, poolclass=NullPool, connect_args=PGVECTOR_CONNECT_ARGS)
+async def stages_session(
+    url: str, engine: AsyncEngine | None = None
+) -> AsyncIterator[AsyncSession]:
+    """A session on one connection; everything it commits is rolled back on exit.
+    A given ``engine`` is disposed of too."""
+    engine = engine or create_async_engine(
+        url, poolclass=NullPool, connect_args=PGVECTOR_CONNECT_ARGS
+    )
     try:
         async with engine.connect() as conn:
             transaction = await conn.begin()
