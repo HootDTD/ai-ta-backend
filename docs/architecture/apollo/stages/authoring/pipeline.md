@@ -20,8 +20,8 @@ stub: false
 
 - `author_problem(brief, *, difficulty, code, excerpts=(), on_charge, client=None)
   -> Authored | Discard`. No database, so the model comparison can use it.
-  `Authored(payload, stored, draft, charges, checks)`; `Discard(check, reason)`
-  with `check_class`. Raises `AuthoringOutage(kind)`.
+  `Authored(payload, stored, draft, charges, checks)`; `Discard(check, reason)`.
+  Raises `AuthoringOutage(kind)`.
 - `insert_problem(db, job, authored) -> int | None` on an owner session: commits
   the `generated` tier-2 problem, its `usable` script and the job's completion,
   or rolls all of it back and returns `None` when the job is no longer held.

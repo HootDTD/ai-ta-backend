@@ -100,7 +100,7 @@ async def test_format_failure_gets_exactly_one_repair(bad: Any) -> None:
     discard = await _author(twice)
 
     assert isinstance(discard, Discard)
-    assert (discard.check, discard.check_class, len(twice.sent)) == ("format", "format", 2)
+    assert (discard.check, len(twice.sent)) == ("format", 2)
 
 
 async def test_correctness_failure_gets_no_repair() -> None:
@@ -110,7 +110,7 @@ async def test_correctness_failure_gets_no_repair() -> None:
     discard = await _author(client)
 
     assert isinstance(discard, Discard)
-    assert (discard.check, discard.check_class, len(client.sent)) == ("numbers", "correctness", 1)
+    assert (discard.check, len(client.sent)) == ("numbers", 1)
 
 
 @pytest.mark.parametrize(

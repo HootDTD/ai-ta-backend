@@ -57,10 +57,6 @@ class Discard:
     check: CheckName
     reason: str
 
-    @property
-    def check_class(self) -> str:
-        return jobs.discard_class(self.check)
-
 
 class AuthoringOutage(Exception):
     """The provider failed, so nothing is decided about the problem."""
