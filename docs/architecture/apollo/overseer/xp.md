@@ -19,7 +19,7 @@ Phase-2 gamification: pure, deterministic, no DB/LLM.
 - `compute_xp_earned(*, overall_score, difficulty, is_reattempt) -> int`.
 - `compute_exam_xp(*, overall_score, difficulty, is_reattempt) -> int` — the
   stage-5 Exam award: the same formula, clamp and `ValueError`, times
-  `EXAM_MULTIPLIER` (1.25). No caller yet.
+  `EXAM_MULTIPLIER` (1.25). Called by `handlers/done` for an Exam.
 - `compute_misconception_bonus(*, newly_resolved_keys) -> int` (2026-08-12 P3.2
   decision D7) — `MISCONCEPTION_CORRECTED_BONUS_XP` (10) per DISTINCT key, pure
   arithmetic, structurally never negative.

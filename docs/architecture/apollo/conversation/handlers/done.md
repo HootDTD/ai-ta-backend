@@ -33,7 +33,7 @@ stub: false
 
 ## Interface
 
-- `handle_done(*, db, neo, session_id, auto_done=False, stage=None) -> dict` — the only public entry (called by `routing/router`, and by `handlers/chat` when the intent/questioning gate decides "done"; that gate passes `auto_done=True`). Returns the student grade payload (`rubric`, `topics`, `progress`, `scorecard`, `grading_provenance`, `transcript`, …).
+- `handle_done(*, db, neo, session_id, auto_done=False, stage=None) -> dict` — the only public entry (called by `routing/router`, and by `handlers/chat` when the intent/questioning gate decides "done"; that gate passes `auto_done=True`; and by `stages/exam/submit`, which passes `stage=5`). Returns the student grade payload (`rubric`, `topics`, `progress`, `scorecard`, `grading_provenance`, `transcript`, …).
 - **M1 (P3.4) claim primitives** (wired into `handle_done`; see Invariants "Claim lifecycle"): `_CLAIM_PHASE`, `_STALE_CLAIM_AFTER`, `_claim_grading_slot`, `_release_grading_claim`, `_fence_grade_commit`, `_progress_block`, `_stored_grade_payload`.
 
 ## Data flow

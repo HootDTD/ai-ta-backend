@@ -28,7 +28,8 @@ XP/mastery writers and the questioning loop call.
   `(user, course, problem)` whose `result` is in `GRADED_ATTEMPT_RESULTS`. This
   is the cross-session re-attempt signal the XP awarder uses. `exam_only`
   keeps only attempts with a stage-5 `app.stage_attempts` row, `exclude_exam`
-  drops them; both set is a `ValueError`. No caller passes either yet.
+  drops them; both set is a `ValueError`. `handlers/done` passes `exam_only` for an
+  Exam, and `exclude_exam` for a Done without a stage while the latch is on.
 - **`resolve_problem_id(db, *, concept_id, course_id, problem_identity) →
   int | None`** — resolves a public `problem_code` (str) OR an internal bigint,
   within one course/concept, to the durable `app.problems.id` for mastery-event
