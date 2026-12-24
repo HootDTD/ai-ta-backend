@@ -282,9 +282,15 @@ async def test_the_judge_reads_an_answer_that_code_then_judges(
     script = _builders.fluid_numeric()
     state = _builders.play(script, "v2 = 4 m/s")[-1].state
     message = "194 in kPa"
-    stated = {"check": 0, "number": "194", "unit": "kPa", "quote": message}
+    stated = {
+        "check": 0,
+        "number": "194",
+        "unit": "kPa",
+        "quote": message,
+        "verdict": "same",
+    }
     invented = {"check": 0, "number": "200", "unit": "kPa", "quote": "200 kPa"}
-    fake = _fake(monkeypatch, {"kind": "answer", "stated": [stated, invented]})
+    fake = _fake(monkeypatch, {"kind": "answer", "stated": [stated, {**invented, "check": 1}]})
 
     judged, usage = await tutor.judge_message(
         turn_context(script, message=message),
@@ -294,7 +300,7 @@ async def test_the_judge_reads_an_answer_that_code_then_judges(
         deadline=_deadline(),
     )
 
-    assert [item.number for item in judged.stated] == ["194"]
+    assert [(i.number, i.verdict) for i in judged.stated] == [("194", "same"), ("", "unclear")]
     assert usage == (USAGE,)
     assert fake.calls[0]["purpose"] == "tutor_judge"
     assert _builders.answer(state, script, Turn(message, judged)).completes

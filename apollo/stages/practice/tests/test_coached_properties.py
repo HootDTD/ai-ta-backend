@@ -14,6 +14,7 @@ from apollo.stages.practice.engine import (
     IdeaJudgement,
     JudgeKind,
     JudgeResult,
+    Said,
     StatedValue,
     StepReason,
     Transition,
@@ -41,7 +42,7 @@ _NUMBERS = (("4", "m/s"), ("194000", "Pa"), ("5", "m/s"), ("7", "Pa"), ("9", "")
 def _judged(
     kind: JudgeKind,
     matched: int | None,
-    stated: list[tuple[int, tuple[str, str]]],
+    stated: list[tuple[int, tuple[str, str], Said]],
     reasons: list[int],
     met: list[int],
     unmet: list[int],
@@ -51,11 +52,14 @@ def _judged(
     return JudgeResult(
         kind=kind,
         matched_step=matched,
-        stated=[StatedValue(check=k, number=n, unit=u, quote=n) for k, (n, u) in stated],
+        stated=[
+            StatedValue(check=k, number=n, unit=u, quote=n, verdict=said)
+            for k, (n, u), said in stated
+        ],
         reasons=[StepReason(step=step, quote="x") for step in reasons],
         idea=[
-            *(IdeaJudgement(check=k, met=True, evidence_quote="x") for k in met),
-            *(IdeaJudgement(check=k, met=False) for k in unmet),
+            *(IdeaJudgement(check=k, verdict="right", evidence_quote="x") for k in met),
+            *(IdeaJudgement(check=k, verdict="wrong", evidence_quote="x") for k in unmet),
         ],
         plan_verdict=plan,  # type: ignore[arg-type]
         verifiable=verifiable,
@@ -67,7 +71,12 @@ _judges = st.builds(
     _judged,
     st.sampled_from(["answer", "question", "give_up", "off_topic", "hint_request"]),
     st.none() | st.integers(0, 4),
-    st.lists(st.tuples(_checks, st.sampled_from(_NUMBERS)), max_size=2),
+    st.lists(
+        st.tuples(
+            _checks, st.sampled_from(_NUMBERS), st.sampled_from(["same", "different", "unclear"])
+        ),
+        max_size=2,
+    ),
     st.lists(st.integers(0, 3), max_size=3),
     st.lists(_checks, max_size=2),
     st.lists(_checks, max_size=2),
@@ -120,6 +129,7 @@ def test_coached_numeric_miss_only_created_by_code(index: int, moves: list[Turn 
         ):
             assert after.miss and turn is not None and turn.result is not None
             assert after.step is not None and after.step == turn.result.matched_step
+            assert any(item.verdict == "different" for item in turn.result.stated)
         if after.miss:
             assert turn is not None and turn.result is not None
             gave_up = turn.result.kind == "give_up"

@@ -44,12 +44,14 @@ imports it only inside `read_message` and `decide`.
   words, anything else waits. No miss, and a give-up offers a hint. A credited
   result also starts the attempt. While no step is done, an unaccepted plan may
   be restated.
-- **Miss**, at most one a turn. A number costs a try only when the judge
-  transcribed it for a check of `matched_step`, code finds it wrong there, no
-  open check of any step takes it (else `ask which_step`) and it was not already
-  accepted. A wrong reading the judge did not back is `ask value`. An unmet idea
-  on `matched_step`, or a give-up (charged to the first undone step without a
+- **Miss**, at most one a turn. A number costs a try only when
+  `engine.numeric_cell` says `charge` (code and the judge agree it is wrong) for
+  a check of `matched_step`, no open check of any step takes it (else `ask
+  which_step`) and it was not already accepted. A charge the step is not sure of
+  is `ask confirm` and its cell is logged as `reask`. An idea judged `wrong` on
+  `matched_step`, or a give-up (charged to the first undone step without a
   match), is a miss as in `engine`. A declined message is never one.
+- Re-asks are not counted here: nothing is shown for them, since no step ever is.
 - The usual mistake goes with a step's first miss. A hint or "I need more help"
   is offered from the second miss and on a give-up. No step is ever `shown`.
 - `matched_step` null with nothing credited: `unverifiable` when the judge says

@@ -14,11 +14,11 @@ from apollo.stages.practice import tutor_prompt
     [
         (
             tutor_prompt.WRITER_SYSTEM,
-            "c34a46f4d4e53a08343e3eeed80984a3d7a99b19cadd18336a533988f7c49353",
+            "64ed286e3d5b4c0565b0221e82d61aeae354e7bdb5a9512acc790284b00949c0",
         ),
         (
             tutor_prompt.JUDGE_SYSTEM,
-            "cb64ef32f96148c9b1eeffce3c24a9f0973965b99bf78d48c55b7f64f57ac826",
+            "024b9d25eb47af0ee7240b3ea8b20a690c351a05a95aed67e17dcbd4f5f7de99",
         ),
     ],
 )

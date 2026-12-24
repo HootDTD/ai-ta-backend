@@ -23,18 +23,22 @@ Pure code: no database, no model call, no SymPy.
 
 - `state`: `PracticeState` and its parts (the `app.stage_attempts.practice_state`
   shape), `new_state`, `load_state` (empty object gives `None`), `dump_state`,
-  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2, `HINT_LIMIT` 3. Indexes are 0-based here and
+  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2, `HINT_LIMIT` 3,
+  `MAX_REASKS` 2. Indexes are 0-based here and
   1-based on the wire.
 - `engine.refuse(action, *, stage, opened, turns, pending)`: error code or
   `None`.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
-- `engine.verify_quotes(judge, message) -> JudgeResult`: an accepting verdict
-  without the student's own words (whitespace aside) is downgraded, and a
-  `stated` item is dropped unless its quote is in the message, its number is
-  whole in the quote and a non-empty unit is backed by text in the quote. A
-  `reasons` row needs its words too, `reaches` without a verbatim `plan_quote`
+- `engine.verify_quotes(judge, message) -> JudgeResult`: a verdict stands only
+  on the student's own words, compared with case, apostrophes, dashes, spacing
+  and thousands separators levelled. A failed quote makes the item `unclear`
+  and, for `stated`, empties its `number`. A `stated` quote need hold no digits
+  (number words); when it has digits the number must be one of them, whole, and
+  a non-empty unit must be backed by text in the quote.
+  A `reasons` row needs its words too, `reaches` without a verbatim `plan_quote`
   becomes `unclear`, and an invented `plan_failing_quote` is cleared.
+- `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
   is decided as the action it re-runs. Stage 3 goes to [coached](coached.md).
@@ -43,37 +47,64 @@ Pure code: no database, no model call, no SymPy.
 
 ## Rules (Walkthrough)
 
-- The model reads the answer, code does the maths. The judge is asked before any
-  miss is charged, and before a student is asked again about a unit or a number
-  (`unit_unknown`, `ambiguous`). It can remove a miss by calling the message a
-  `question` or `off_topic`, or by transcribing what was written (`stated`:
-  check, number, unit, quote). Where the raw reading was not accepted (a miss,
-  nothing, `no_number`, `unit_unknown`, `ambiguous`), `judge_numeric` on
-  `number unit` replaces it; a number that already satisfied a check is not
-  charged against another. Only code says right or wrong.
-- A half-read number (`too_coarse`, `unit_unknown`, `ambiguous`) is asked again:
-  no miss, nothing stored. A number that answers another check is credited to it
-  and is no miss on the check being read; the message's other numbers are then
-  tried for that check, for acceptance only.
-- A result of a step not yet in play is kept in `early` and satisfies its check when the
+The judge reads and compares, code holds the charge (owner decision,
+2026-12-24). The judge sees the saved value and unit of each open numeric check
+and returns the transcription plus `same`, `different` or `unclear`. Nothing it
+writes reaches the reply writer or the student.
+
+- It runs on every typed answer, except when the whole message is one number
+  with an optional unit that code reads as right and no explanation or formula
+  check is open. That number is accepted with no call.
+- Code reads `judge_numeric` of the verified `number unit` when there is one,
+  else of the raw message, then `numeric_cell`:
+
+  | code reads | judge says | result |
+  |---|---|---|
+  | correct, correct_rounded, unit_missing | same | accept |
+  | unit_unknown, ambiguous, no_number, nothing | same | accept |
+  | wrong, wrong_unit | different | charge the try |
+  | too_coarse | any | ask for more digits, free |
+  | anything else | any | free re-ask |
+
+  One exception: a value accepted only through the student's own earlier slip
+  (`carried`) stands over `different`, because the judge compares with the saved
+  value. Two `stated` items for one check, or one whose number already satisfied
+  another check, count as `unclear`. With no judge nothing can be charged.
+- A value only the judge could read is stored in `reported` with `value: null`.
+- A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and
+  the judge disagree); it carries no cause.
+- Explanation checks: `right` closes, `wrong` costs a try, `partly` asks for the
+  missing part (`more`), a missing or `unclear` item asks again (`explanation`).
+  A formula code cannot read is accepted only on `right` (`unverified`).
+- Two free re-asks in a row on one step for messages classed as `answer`; the
+  third closes the step as `shown` with `misses` unchanged. Progress or a charged
+  miss clears the count; other kinds of message leave it.
+- A number that answers another check is credited to it and is no miss on the
+  check being read; the message's other numbers are then tried for that check,
+  for acceptance only.
+- A result of a later step is kept in `early` and satisfies its check when the
   step is reached; a step covered that way closes as `own` in the same turn. It
-  is found as the number judged for a current check, or after `<symbol> =`.
-- A fully read wrong value is stored in `reported` (not a wrong unit), so a
-  carried slip is accepted later. An early value's `turn_index` is the attempt's
-  turn number.
+  is read by code alone, as the number judged for a current check or after
+  `<symbol> =`.
+- A fully read wrong value that was charged is stored in `reported` (not a wrong
+  unit), so a carried slip is accepted later. An early value's `turn_index` is
+  the attempt's turn number.
 - At most one miss a turn. The second closes the step as `shown`. An unmet idea
-  is no miss when the message made other progress or something in it could not
-  be read. A closed step is never reopened.
-- An off-topic or question turn changes only `turns`, unless code accepted a
-  value in it. A typed hint request is a question.
+  is no miss when the message made other progress or something in it was not
+  settled. A closed step is never reopened.
+- An off-topic or question turn changes only `turns`, unless a value in it was
+  accepted. A typed hint request is a question.
 - The usual mistake is named at step entry, once.
-- One info line per decision: stage, step, kind, miss, closed steps. No student
-  text and no value.
+- One info line per decision: stage, step, kind, miss, closed steps. `cells` on
+  the transition is logged by `turn` per numeric check. No student text and no
+  value.
 
 ## Rules (Guided)
 
 Walkthrough's answer path (`_answer_in_order`), with these differences.
 
+- Numbers go through the same table. A reason newly given counts as an answer, so
+  that turn is no re-ask; after two free re-asks the step is `shown` here too.
 - A step closes only when every check is met and its reason is given: the judge's
   verified `gave_reason`, or a met idea check, on this or an earlier turn. Checks
   met without one set `needs_reason` and ask `reason`; no miss. The judge is asked
@@ -94,8 +125,8 @@ Walkthrough's answer path (`_answer_in_order`), with these differences.
 ## Dropping down (`more_help`)
 
 One stage lower, never below 1, recorded in `dropped` with the first step not
-done, which becomes the step in play. Every undone step's misses reset to 0 and
-a step that had one stays `retried`. In Walkthrough a step with all checks met
+done, which becomes the step in play. Every undone step's misses and re-asks
+reset to 0, and a step that had a miss stays `retried`. In Walkthrough a step with all checks met
 closes, which can complete the problem. A drop leaves at least 10 turns under
 `TURN_LIMIT`.
 

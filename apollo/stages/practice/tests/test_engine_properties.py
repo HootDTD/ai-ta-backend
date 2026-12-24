@@ -10,7 +10,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from apollo.stages.practice.engine import Transition
-from apollo.stages.practice.state import MISS_LIMIT, dump_state
+from apollo.stages.practice.state import MAX_REASKS, MISS_LIMIT, dump_state
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.tests._builders import Turn, judge
 from apollo.stages.script_schema import StoredNumericCheck, StoredScript
@@ -77,11 +77,13 @@ def test_done_steps_only_grow_and_current_never_goes_back(index: int, turns: lis
 @_runs
 @given(_index, _turns(_WRONG + _PROSE + _RIGHT))
 def test_step_is_shown_only_after_two_misses(index: int, turns: list[Turn]) -> None:
-    """Rule 5."""
+    """Rule 5: two misses show a step, and so does a third re-ask in a row, which
+    charges nothing (owner decision, 2026-12-24)."""
     for result in _played(index, turns):
         for step in result.state.steps:
-            assert step.misses <= MISS_LIMIT
-            assert (step.outcome == "shown") == (step.misses == MISS_LIMIT)
+            assert step.misses <= MISS_LIMIT and step.reasks <= MAX_REASKS
+            gave_up_asking = step.outcome == "shown" and step.reasks == MAX_REASKS
+            assert (step.outcome == "shown") == (step.misses == MISS_LIMIT) or gave_up_asking
 
 
 @_runs

@@ -18,6 +18,7 @@ from apollo.stages.numeric_verdict import judge_numeric
 from apollo.stages.numparse import find_numbers, prepare
 from apollo.stages.practice.engine import (
     _HALF_READ,
+    _UNSETTLED,
     Action,
     Ask,
     CheckVerdict,
@@ -34,7 +35,6 @@ from apollo.stages.practice.engine import (
     _reported,
     _student_values,
     _with_hint,
-    _with_stated,
     _written,
     read_message,
 )
@@ -55,6 +55,8 @@ from apollo.stages.script_schema import (
 )
 
 _DECLINED = ("question", "off_topic", "hint_request")
+# Verdicts on a check that did not count which Hoot may still speak to.
+_SAYABLE = ("ask_again", "unmet", "partly", "unclear")
 
 
 class OpenCheck(NamedTuple):
@@ -68,8 +70,6 @@ class _StepRead:
     """What this message did to one undone step."""
 
     marks: _Marks
-    readings: Readings  # with the judge's transcription applied
-    stated: frozenset[int]  # check indexes the judge transcribed a value for
     credited: frozenset[int]  # check indexes satisfied by this message
 
 
@@ -165,10 +165,8 @@ def _offer(state: PracticeState) -> Offer:
     return "hint" if next_hint(state) else "more_help"
 
 
-def _for_step(
-    judge: JudgeResult, checks: Sequence[OpenCheck], position: int
-) -> tuple[JudgeResult, frozenset[int]]:
-    """The flat judge result as one step's, and the checks it transcribed."""
+def _for_step(judge: JudgeResult, checks: Sequence[OpenCheck], position: int) -> JudgeResult:
+    """The flat judge result as one step's."""
     local = {
         number: item.check_index for number, item in enumerate(checks) if item.step == position
     }
@@ -176,10 +174,7 @@ def _for_step(
     stated = [
         s.model_copy(update={"check": local[s.check]}) for s in judge.stated if s.check in local
     ]
-    return (
-        judge.model_copy(update={"idea": idea, "stated": stated}),
-        frozenset(item.check for item in stated),
-    )
+    return judge.model_copy(update={"idea": idea, "stated": stated})
 
 
 def _read_step(
@@ -189,22 +184,23 @@ def _read_step(
     readings: Readings,
     judge: JudgeResult,
 ) -> _StepRead:
-    own_judge, stated = _for_step(judge, open_checks(state, script), position)
+    own_judge = _for_step(judge, open_checks(state, script), position)
     in_play = state.model_copy(update={"current": position})
-    read = _with_stated(in_play, script, readings.by_step[position], own_judge)
-    marks = _mark_step(in_play, script, read, own_judge)
-    ideas = {item.check for item in own_judge.idea if item.met}
+    marks = _mark_step(in_play, script, readings.by_step[position], own_judge)
+    # A check the judge named, by a transcription or by an idea it accepted.
+    named = {item.check for item in own_judge.stated}
+    named |= {item.check for item in own_judge.idea if item.verdict == "right"}
 
     def tied(index: int) -> bool:
         check = script.steps[position].checks[index]
-        if isinstance(check, StoredIdeaCheck) or index in stated | ideas:
+        if isinstance(check, StoredIdeaCheck) or index in named:
             return True
         if judge.matched_step == position or check.symbol in readings.named_symbols:
             return True
         weak = isinstance(check, StoredNumericCheck) and check.leak_check == "weak"
         return check.symbol == script.answer.symbol and not weak
 
-    return _StepRead(marks, read, stated, frozenset(i for i in marks.met if tied(i)))
+    return _StepRead(marks, frozenset(i for i in marks.met if tied(i)))
 
 
 def _answers(state: PracticeState, script: StoredScript, written: str) -> set[tuple[int, int]]:
@@ -241,45 +237,52 @@ class _Charge:
 
     marks: _Marks  # only the errors that can cost a try
     elsewhere: bool  # a number there answers another open check, and is not tied to it
-    unread: tuple[int, ...]  # checks whose wrong reading the judge did not back
+    unbacked: tuple[int, ...]  # other checks the engine would have charged
 
 
 def _charge(
     state: PracticeState,
     script: StoredScript,
     reads: dict[int, _StepRead],
+    readings: Readings,
     target: int,
     matched: bool,
 ) -> _Charge:
-    """A numeric miss needs the judge's transcription and code's verdict on it."""
-    read = reads[target]
-    checks = script.steps[target].checks
+    """``engine.numeric_cell`` says whether a number may cost a try. Here the step is
+    only the judge's guess, so the number must also answer no other check."""
+    marks = reads[target].marks
     credited = {(p, i) for p, r in reads.items() for i in r.credited}
     used = _accepted_texts(state, script)
     charged = {}
-    unread = []
+    unbacked = []
     elsewhere = False
-    for index, verdict in read.readings.numeric.items():
-        check = checks[index]
+    for index, (reading, _, _) in marks.numbers.items():
+        check = script.steps[target].checks[index]
         assert isinstance(check, StoredNumericCheck)
-        if verdict is None or not (verdict.is_miss or verdict.outcome == "early"):
+        if reading is None or not (reading.is_miss or reading.outcome == "early"):
             continue
-        written = _written(verdict)
-        if written in used:
-            unread.append(index)
-        elif others := _answers(state, script, written):
+        held = check.symbol in marks.wrong_numbers
+        written = _written(reading)
+        if written not in used and (others := _answers(state, script, written)):
             elsewhere = elsewhere or not others & credited
-        elif matched and verdict.is_miss and index in read.stated:
-            charged[check.symbol] = verdict
-        else:
-            unread.append(index)
-    symbolic = any("correct" == v for r in reads.values() for v in r.readings.symbolic.values())
+        elif held and matched and written not in used:
+            charged[check.symbol] = reading
+        elif held:
+            unbacked.append(index)
+    symbolic = any("correct" == v for r in readings.by_step.values() for v in r.symbolic.values())
     marks = replace(
-        read.marks,
+        marks,
         wrong_numbers=charged,
-        wrong_symbolic=read.marks.wrong_symbolic and matched and not symbolic,
+        wrong_symbolic=marks.wrong_symbolic and matched and not symbolic,
+        cells=[
+            replace(made, cell="reask")
+            if made.cell == "charge"
+            and getattr(script.steps[target].checks[made.check], "symbol", None) not in charged
+            else made
+            for made in marks.cells
+        ],
     )
-    return _Charge(marks, elsewhere, tuple(unread))
+    return _Charge(marks, elsewhere, tuple(unbacked))
 
 
 def _shown_verdicts(
@@ -298,7 +301,7 @@ def _shown_verdicts(
         if verdict.outcome in ("wrong", "wrong_unit"):
             assert isinstance(check, StoredNumericCheck)
             return check.symbol in charge.marks.wrong_numbers
-        return verdict.outcome in _HALF_READ or verdict.outcome == "unmet"
+        return verdict.outcome in _HALF_READ or verdict.outcome in _SAYABLE
 
     return tuple(v for v in read.marks.verdicts if shown(v))
 
@@ -308,9 +311,9 @@ def _asks(read: _StepRead, charge: _Charge) -> tuple[Ask, ...]:
     asks = [
         ask
         for ask in charge.marks.asks
-        if ask.what in _HALF_READ.values() or (not read.credited and ask.check not in charge.unread)
+        if ask.what in _UNSETTLED or ask.what == "more" or not read.credited
     ]
-    return (*asks, *(Ask("value", index) for index in charge.unread))
+    return (*asks, *(Ask("confirm", index) for index in charge.unbacked))
 
 
 def _answer(
@@ -375,7 +378,7 @@ def _answer(
     charge = None
     miss = False
     if target is not None:
-        charge = _charge(state, script, reads, target, matched is not None)
+        charge = _charge(state, script, reads, readings, target, matched is not None)
         right_elsewhere = charge.elsewhere and not charge.marks.wrong_numbers
         miss = not (declined or right_elsewhere) and _is_miss(kind, charge.marks, progress=progress)
 
@@ -475,6 +478,7 @@ def _answer(
             elif readings.has_number:
                 asks = (Ask("which_step", 0),)
 
+    held = charge.marks if charge else reads[focus].marks if focus is not None else None
     return Transition(
         state=new_state,
         stage=COACHED,
@@ -482,6 +486,7 @@ def _answer(
         miss=miss,
         verdicts=verdicts,
         asks=asks,
+        cells=tuple(held.cells) if held else (),
         closed_steps=tuple(closed),
         say_mistake=say_mistake,
         completes=completes,

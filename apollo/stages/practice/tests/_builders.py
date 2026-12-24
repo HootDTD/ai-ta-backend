@@ -18,6 +18,8 @@ from apollo.stages.practice.engine import (
     IdeaJudgement,
     JudgeKind,
     JudgeResult,
+    Readings,
+    StatedValue,
     Transition,
     decide,
     needs_judge,
@@ -129,10 +131,26 @@ def judge(
     return JudgeResult(
         kind=kind,
         idea=[
-            *(IdeaJudgement(check=k, met=True, evidence_quote="x") for k in met),
-            *(IdeaJudgement(check=k, met=False) for k in unmet),
+            *(IdeaJudgement(check=k, verdict="right", evidence_quote="x") for k in met),
+            *(IdeaJudgement(check=k, verdict="wrong", evidence_quote="x") for k in unmet),
         ],
     )
+
+
+def agreeing(result: JudgeResult, readings: Readings) -> JudgeResult:
+    """``result``, with a judge that agrees with code on every check it says nothing of."""
+    given = {item.check for item in result.stated}
+    stated = [
+        StatedValue(
+            check=check,
+            number="",
+            quote="",
+            verdict="same" if verdict.is_accepted else "different",
+        )
+        for check, verdict in readings.numeric.items()
+        if verdict is not None and verdict.outcome != "no_number" and check not in given
+    ]
+    return result.model_copy(update={"stated": [*result.stated, *stated]})
 
 
 @dataclass(frozen=True)
@@ -149,7 +167,7 @@ def answer(
     readings = read_message(state, script, turn.message)
     result = None
     if needs_judge(state, script, stage, readings):
-        result = turn.result or judge()
+        result = agreeing(turn.result or judge(), readings)
     return decide(state, script, stage, "answer", readings, result)
 
 

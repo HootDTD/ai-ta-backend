@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -11,7 +12,7 @@ import openai
 import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.agent import _llm
@@ -26,6 +27,7 @@ from apollo.stages.errors import (
     SessionClosedError,
     StagesNotEnabledError,
 )
+from apollo.stages.exam import snapshot
 from apollo.stages.exam.message import accept_exam_message
 from apollo.stages.tests import factories
 
@@ -267,3 +269,26 @@ async def test_message_leaves_the_session_row_unchanged(db: AsyncSession) -> Non
     await _send(db, session, "F = ma")
 
     assert await _session_row() == before
+
+
+async def test_a_session_the_snapshot_calls_writing_accepts_a_message(db: AsyncSession) -> None:
+    """A grade that died keeps its claim; the writing box it leaves must work."""
+    session, attempt = await _exam(db, phase="SOLVING")
+    await db.execute(
+        update(TutoringSession)
+        .where(TutoringSession.id == session.id)
+        .values(updated_at=datetime.now(UTC) - timedelta(minutes=16))
+    )
+    await db.commit()
+    shown = await snapshot.build(
+        db,
+        session=session,
+        attempt=attempt,
+        stage_row=MagicMock(),
+        messages=[],
+    )
+    assert shown == {"exam": {"state": "writing"}}
+
+    await _send(db, session, "F = ma")
+
+    assert [row.content for row in await _rows(db, session)] == ["F = ma"]

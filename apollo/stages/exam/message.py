@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.errors import SessionFrozenError
 from apollo.persistence.models import (
-    SessionPhase,
     SessionStatus,
     TutoringMessage,
     TutoringSession,
@@ -23,9 +22,11 @@ from apollo.stages.errors import (
     SessionClosedError,
     StagesNotEnabledError,
 )
+from apollo.stages.exam.snapshot import grading_is_running
 from apollo.stages.guards import refuse, require_stage_session
 from apollo.stages.model import EXAM
 from config.settings import apollo_stages_tables_ready
+from indexing.text_sanitization import strip_nul
 
 _LOG = logging.getLogger(__name__)
 
@@ -34,9 +35,11 @@ MAX_ATTEMPT_CHARS = 24_000
 
 
 async def accept_exam_message(db: AsyncSession, *, session_id: int, message: str) -> dict[str, Any]:
-    """Store ``message`` as typed and commit, or refuse and write nothing."""
+    """Store ``message`` and commit, or refuse and write nothing."""
     if not apollo_stages_tables_ready():
         raise StagesNotEnabledError()
+    # Postgres stores neither a NUL nor an unpaired surrogate.
+    message = strip_nul(message).encode("utf-8", "ignore").decode("utf-8")
     if not message.strip():
         raise EmptyMessageError()
     if len(message) > MAX_MESSAGE_CHARS:
@@ -54,7 +57,9 @@ async def accept_exam_message(db: AsyncSession, *, session_id: int, message: str
     ctx = await require_stage_session(db, session_id=session_id, stages=(EXAM,), write=False)
     if ctx.session_status != SessionStatus.active.value:
         refuse(SessionClosedError(), session_id=session_id, stage=ctx.stage)
-    if phase == SessionPhase.SOLVING.value or ctx.attempt_result is not None:
+    if ctx.attempt_result is not None or await grading_is_running(
+        db, session_id=session_id, phase=phase
+    ):
         raise SessionFrozenError(session_id=str(session_id))
     if ctx.problem_withdrawn:
         refuse(ProblemWithdrawnError(), session_id=session_id, stage=ctx.stage)

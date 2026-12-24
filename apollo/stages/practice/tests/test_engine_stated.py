@@ -7,6 +7,7 @@ import pytest
 
 from apollo.stages.practice.engine import (
     JudgeResult,
+    Said,
     StatedValue,
     Transition,
     needs_judge,
@@ -37,8 +38,8 @@ def _answer(
     return _builders.answer(state, script, Turn(message, judged))
 
 
-def _stated(number: str, unit: str, quote: str) -> StatedValue:
-    return StatedValue(check=0, number=number, unit=unit, quote=quote)
+def _stated(number: str, unit: str, quote: str, said: Said = "same") -> StatedValue:
+    return StatedValue(check=0, number=number, unit=unit, quote=quote, verdict=said)
 
 
 @pytest.mark.parametrize(
@@ -74,7 +75,7 @@ def test_a_currency_answer_with_a_bracketed_scale_closes_its_step() -> None:
 def test_a_wrong_stated_value_is_still_a_miss() -> None:
     script, state = _at_pressure()
 
-    result = _answer(script, state, "206 kPa", _stated("206", "kPa", "206 kPa"))
+    result = _answer(script, state, "206 kPa", _stated("206", "kPa", "206 kPa", "different"))
 
     assert result.miss
     assert not result.closed_steps
@@ -84,7 +85,7 @@ def test_a_wrong_stated_value_is_still_a_miss() -> None:
     ("message", "item"),
     [
         ("206", _stated("194", "kPa", "194 kPa")),  # quote not in the message
-        ("206 kPa", _stated("194", "kPa", "206 kPa")),  # number not in the quote
+        ("206 kPa", _stated("194", "kPa", "206 kPa")),  # other digits than the ones quoted
         ("1194 kPa", _stated("194", "kPa", "194 kPa")),  # quote cut out of a longer number
         ("194", _stated("194", "kPa", "194")),  # a unit added to a bare number
         ("P2 = 194", _stated("194", "kPa", "P2 = 194")),  # backed only by the symbol
@@ -94,25 +95,23 @@ def test_a_wrong_stated_value_is_still_a_miss() -> None:
         ("194 kPa", _stated("97*2", "kPa", "194 kPa")),  # not a plain number
     ],
 )
-def test_a_stated_value_that_is_not_what_was_written_is_dropped(
+def test_a_stated_value_that_is_not_what_was_written_is_unclear_and_free(
     message: str, item: StatedValue
 ) -> None:
     script, state = _at_pressure()
 
     judged = verify_quotes(JudgeResult(kind="answer", stated=[item]), message)
 
-    assert judged.stated == []
-    assert _answer(script, state, message, item) == _builders.answer(state, script, message)
+    assert [(read.number, read.verdict) for read in judged.stated] == [("", "unclear")]
+    assert not _answer(script, state, message, item).miss
 
 
-def test_the_stated_value_never_replaces_an_accepted_reading() -> None:
+def test_a_right_value_alone_stands_whatever_the_judge_states() -> None:
     script, state = _at_pressure()
-    message = "194000 Pa, not 5 kPa"
 
-    result = _answer(script, state, "194000 Pa", _stated("5", "kPa", "5 kPa"))
+    result = _answer(script, state, "194000 Pa", _stated("5", "kPa", "5 kPa", "different"))
 
     assert result.closed_steps == (1,)
-    assert verify_quotes(JudgeResult(kind="answer"), message).stated == []
 
 
 def test_the_value_of_a_met_check_is_not_charged_against_another() -> None:
@@ -120,7 +119,10 @@ def test_the_value_of_a_met_check_is_not_charged_against_another() -> None:
     state = _builders.play(script, "v2 = 4 m/s")[-1].state
 
     result = _answer(
-        script, state, "so 4 m/s", StatedValue(check=1, number="4", unit="m/s", quote="4 m/s")
+        script,
+        state,
+        "so 4 m/s",
+        StatedValue(check=1, number="4", unit="m/s", quote="4 m/s", verdict="different"),
     )
 
     assert not result.miss

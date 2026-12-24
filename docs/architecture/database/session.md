@@ -6,7 +6,7 @@ owns:
 related:
   - apollo/conversation/routing/auth-deps
   - database/supabase-migrations
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -33,7 +33,9 @@ Engines are lazy **per event loop** (`_engines` keyed by `id(loop)`,
 (uvicorn + the `run_async` bg loop). Connection: `SUPABASE_DB_URL`,
 `pool_size=10`, `max_overflow=20`, `pool_pre_ping=True`, `pool_recycle=1800`
 (a backstop — the primary conn-drop protection is the checkpoint indexer's
-short-session pattern). SQLite URLs erase `app`/`internal` via
+short-session pattern). Both engines set `hide_parameters=True`: bound values
+(student text among them) stay out of every database error message and log, so
+debug from the SQL and ids. SQLite URLs erase `app`/`internal` via
 `schema_translate_map`.
 
 ## Invariants & gotchas

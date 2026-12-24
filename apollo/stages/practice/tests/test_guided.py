@@ -11,13 +11,20 @@ from apollo.stages.practice.engine import (
     IdeaJudgement,
     JudgeKind,
     JudgeResult,
+    StatedValue,
     Transition,
     decide,
     needs_judge,
     read_message,
     refuse,
 )
-from apollo.stages.practice.state import TURN_LIMIT, PracticeState, StepState, build_summary
+from apollo.stages.practice.state import (
+    MAX_REASKS,
+    TURN_LIMIT,
+    PracticeState,
+    StepState,
+    build_summary,
+)
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.tests._builders import Turn, judge
 from apollo.stages.practice.view import practice_view
@@ -345,7 +352,8 @@ def test_drop_at_the_turn_limit_leaves_ten_turns(turns: int) -> None:
 def test_an_unmet_idea_is_a_miss_even_with_a_reason() -> None:
     script = build.fluid()
     state = _say(_open(script), script, Turn("4 m/s, same flow", _why())).state
-    wrong = _why().model_copy(update={"idea": [IdeaJudgement(check=0, met=False)]})
+    missed = IdeaJudgement(check=0, verdict="wrong", evidence_quote="x")
+    wrong = _why().model_copy(update={"idea": [missed]})
 
     result = _say(state, script, Turn("the pressure drops because it speeds up", wrong))
 
@@ -434,3 +442,37 @@ def test_step_list_never_names_another_steps_formula() -> None:
         script.steps[1].name,
         script.steps[2].name,
     ]
+
+
+def test_guided_re_asks_show_the_step_without_a_try_and_a_drop_starts_again() -> None:
+    script = build.fluid_numeric()
+    unsure = judge().model_copy(
+        update={"stated": [StatedValue(check=0, number="", quote="", verdict="unclear")]}
+    )
+    played = build.play(script, *[Turn("5 m/s", unsure)] * (MAX_REASKS + 1), stage=GUIDED)
+
+    stuck, shown = played[-2], played[-1]
+    dropped = _act(stuck.state, script, "more_help")
+
+    assert _step(stuck).reasks == MAX_REASKS and _step(stuck).outcome is None
+    assert (_step(shown).outcome, _step(shown).misses, shown.miss) == ("shown", 0, False)
+    assert _step(dropped).reasks == 0
+
+
+def test_a_new_reason_is_an_answer_not_a_re_ask() -> None:
+    script = build.fluid_numeric()
+    state = _say(_open(script), script, "5 m/s").state
+
+    result = _say(state, script, Turn("the flow is steady", _why()))
+
+    assert _step(result).reason_ok and _step(result).reasks == 0
+
+
+def test_a_give_up_that_holds_the_owed_reason_closes_the_step_without_a_miss() -> None:
+    script = build.fluid_numeric()
+    state = _say(_open(script), script, "4 m/s").state
+
+    result = _say(state, script, Turn("I guess mass is kept", _why("give_up")))
+
+    assert result.closed_steps == (0,) and not result.miss
+    assert (_step(result).outcome, _step(result).misses) == ("own", 0)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -343,7 +344,7 @@ async def test_full_walkthrough_closes_own_shown_and_early_steps(
                 "idea": [
                     {
                         "check": 0,
-                        "met": True,
+                        "verdict": "right",
                         "missing_part": None,
                         "evidence_quote": "faster means lower pressure",
                     }
@@ -358,3 +359,24 @@ async def test_full_walkthrough_closes_own_shown_and_early_steps(
     assert [step["status"] for step in reply["practice"]["steps"]] == ["shown", "own", "own"]
     assert reply["practice"]["finished"]
     assert [step["outcome"] for step in reply["recap"]["steps"]] == ["shown", "own", "own"]
+
+
+async def test_each_numeric_answer_logs_its_cell_and_no_text(
+    turn_db: AsyncSession, model: TurnModel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One line per numeric check, for the pilot: never the text or the saved value."""
+    seeded = await _seeded(turn_db, written=_builders.fluid_numeric())
+    opened = await _run(turn_db, seeded, "open", 0)
+    caplog.set_level(logging.INFO, logger="apollo.stages.practice.turn")
+
+    await _run(turn_db, seeded, "answer", opened["practice"]["rev"], "my secret is 7 m/s")
+
+    lines = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("apollo_practice_numeric")
+    ]
+    assert len(lines) == 1
+    assert lines[0].startswith("apollo_practice_numeric message_id=")
+    assert lines[0].endswith("check=0 code=wrong judge=different cell=charge")
+    assert "secret" not in lines[0]

@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.practice.engine import Action, JudgeKind, JudgeResult, Transition, decide, refuse
 from apollo.stages.practice.formula_names import formula_names, mentions
-from apollo.stages.practice.state import MISS_LIMIT, TURN_LIMIT, dump_state
+from apollo.stages.practice.state import MAX_REASKS, MISS_LIMIT, TURN_LIMIT, dump_state
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.tests._builders import Turn, judge
 from apollo.stages.script_schema import StoredNumericCheck, StoredScript
@@ -105,7 +105,9 @@ def test_guided_step_is_shown_only_after_two_misses(
         assert added == int(after.miss)
         for step in after.state.steps:
             assert step.misses <= MISS_LIMIT
-            assert (step.outcome == "shown") == (step.misses == MISS_LIMIT)
+            stuck = step.reasks == MAX_REASKS  # shown after two free re-asks, no try charged
+            assert step.misses < MISS_LIMIT or step.outcome == "shown"
+            assert step.outcome != "shown" or step.misses == MISS_LIMIT or stuck
             assert step.outcome not in ("own", "hint") or step.reason_ok
 
 

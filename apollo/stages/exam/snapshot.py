@@ -36,8 +36,10 @@ async def build(
 ) -> dict[str, Any]:
     """``exam.state``, plus ``report`` once the attempt is graded."""
     if attempt.result != "graded":
-        grading = session.phase == SessionPhase.SOLVING.value and not await _claim_is_stale(
-            db, session_id=int(session.id)
+        grading = await grading_is_running(
+            db,
+            session_id=int(session.id),
+            phase=session.phase,  # type: ignore[arg-type]  # untyped column
         )
         return {"exam": {"state": "grading" if grading else "writing"}}
     payload: dict[str, Any] = {"exam": {"state": "graded"}}
@@ -47,10 +49,12 @@ async def build(
     return payload
 
 
-async def _claim_is_stale(db: AsyncSession, *, session_id: int) -> bool:
+async def grading_is_running(db: AsyncSession, *, session_id: int, phase: str | None) -> bool:
     """A grade that died keeps its claim; a submit may take over one this old, so
-    the student has to be shown the writing view. Compared as the claim compares
-    it: in SQL, against the application's clock."""
+    the student has to be shown the writing view and allowed to write. Compared as
+    the claim compares it: in SQL, against the application's clock."""
+    if phase != SessionPhase.SOLVING.value:
+        return False
     cutoff = datetime.now(UTC) - _STALE_CLAIM_AFTER
     stale = await db.scalar(
         select(TutoringSession.id).where(
@@ -58,7 +62,7 @@ async def _claim_is_stale(db: AsyncSession, *, session_id: int) -> bool:
             TutoringSession.updated_at < cutoff,  # type: ignore[arg-type]  # untyped column
         )
     )
-    return stale is not None
+    return stale is None
 
 
 async def _report(

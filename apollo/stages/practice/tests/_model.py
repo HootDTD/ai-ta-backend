@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from apollo.agent.structured_llm import LLMUsage, StructuredResult
+from apollo.stages.numparse import find_numbers
 from apollo.stages.practice import tutor
 from apollo.stages.practice.tests import _builders
 from apollo.stages.script_schema import StoredScript
@@ -57,6 +58,29 @@ class FakeModel:
         return StructuredResult(data=answer, raw="", usage=USAGE)
 
 
+def _honest_judge(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Transcribes a number per open check: the one that is the saved value, or the last."""
+    numbers = find_numbers(payload["student_message"])
+    stated = []
+    for check in payload["numeric_checks"]:
+        saved = Decimal(check["saved_value"])
+        right = [n for n in numbers if abs(n.readings[0][0] - saved) <= abs(saved) / 1000]
+        if not numbers:
+            continue
+        number = (right or numbers)[-1]
+        unit = number.unit_text
+        stated.append(
+            {
+                "check": check["check"],
+                "number": number.raw,
+                "unit": unit,
+                "quote": f"{number.raw} {unit}".strip(),
+                "verdict": "same" if right else "different",
+            }
+        )
+    return {"kind": "answer", "stated": stated}
+
+
 def turn_context(
     script: StoredScript | None = None, *, message: str = "", **extra: Any
 ) -> tutor.TurnContext:
@@ -69,7 +93,8 @@ def turn_context(
 @dataclass
 class TurnModel:
     """Both calls of a turn, answered by purpose. With nothing queued the judge
-    reads a plain answer and the writer writes a reply that reveals nothing."""
+    reads an answer and compares its numbers honestly, and the writer writes a
+    reply that reveals nothing."""
 
     judged: list[dict[str, Any] | BaseException] = field(default_factory=list)
     replies: list[dict[str, Any] | BaseException] = field(default_factory=list)
@@ -88,8 +113,8 @@ class TurnModel:
         self.calls.append({"purpose": purpose, "payload": dict(payload), "schema": schema})
         self.on_call()
         queued = self.judged if purpose == "tutor_judge" else self.replies
-        plain = {"kind": "answer"} if purpose == "tutor_judge" else written("Keep going.")
-        answer = queued.pop(0) if queued else plain
+        plain = _honest_judge if purpose == "tutor_judge" else lambda _: written("Keep going.")
+        answer = queued.pop(0) if queued else plain(payload)
         if isinstance(answer, BaseException):
             raise answer
         return StructuredResult(data=answer, raw="", usage=USAGE)

@@ -22,7 +22,7 @@ from apollo.stages.practice.engine import (
 )
 from apollo.stages.practice.state import TURN_LIMIT, PracticeState, StepState
 from apollo.stages.practice.tests import _builders as build
-from apollo.stages.practice.tests._builders import Turn, judge
+from apollo.stages.practice.tests._builders import Turn, agreeing, judge
 
 
 def _step(result: Transition, index: int = 0) -> StepState:
@@ -72,12 +72,12 @@ def test_numeric_miss_only_created_by_code() -> None:
     state = build.opened(script).state
 
     right = read_message(state, script, "4 m/s")
-    claimed_wrong = judge("answer", unmet=[0])
+    claimed_wrong = agreeing(judge(), read_message(state, script, "5 m/s"))
     assert not decide(state, script, WALKTHROUGH, "answer", right, claimed_wrong).miss
 
     wrong = read_message(state, script, "5 m/s")
     assert needs_judge(state, script, WALKTHROUGH, wrong), "the judge runs before a miss"
-    assert decide(state, script, WALKTHROUGH, "answer", wrong, judge()).miss
+    assert decide(state, script, WALKTHROUGH, "answer", wrong, claimed_wrong).miss
     assert not decide(state, script, WALKTHROUGH, "answer", wrong, judge("question")).miss
     assert not decide(state, script, WALKTHROUGH, "answer", wrong, judge("off_topic")).miss
 
@@ -87,9 +87,9 @@ def test_accepting_verdict_without_verbatim_quote_is_downgraded() -> None:
     result = JudgeResult(
         kind="answer",
         idea=[
-            IdeaJudgement(check=0, met=True, evidence_quote="both sections are level"),
-            IdeaJudgement(check=1, met=True, evidence_quote="the heights cancel"),
-            IdeaJudgement(check=2, met=True, evidence_quote="  "),
+            IdeaJudgement(check=0, verdict="right", evidence_quote="both sections are level"),
+            IdeaJudgement(check=1, verdict="right", evidence_quote="the heights cancel"),
+            IdeaJudgement(check=2, verdict="right", evidence_quote="  "),
         ],
         gave_reason=True,
         reason_quote="because it is horizontal",
@@ -97,7 +97,7 @@ def test_accepting_verdict_without_verbatim_quote_is_downgraded() -> None:
 
     checked = verify_quotes(result, "Since both sections\nare level, rho g h drops.")
 
-    assert [item.met for item in checked.idea] == [True, False, False]
+    assert [item.verdict for item in checked.idea] == ["right", "unclear", "unclear"]
     assert not checked.gave_reason
     assert verify_quotes(result, "yes, because it is horizontal").gave_reason
 
@@ -272,7 +272,10 @@ def test_unmet_idea_is_no_miss_when_the_message_made_other_progress() -> None:
 def test_unmet_idea_with_no_other_progress_is_a_miss_with_its_part() -> None:
     state = _state("fluid", "4 m/s")
 
-    wrong = JudgeResult(kind="answer", idea=[IdeaJudgement(check=0, met=False, missing_part="a2")])
+    wrong = JudgeResult(
+        kind="answer",
+        idea=[IdeaJudgement(check=0, verdict="wrong", missing_part="a2", evidence_quote="x")],
+    )
     result = build.answer(state, build.fluid(), Turn("the pressure drops", wrong))
 
     assert result.miss

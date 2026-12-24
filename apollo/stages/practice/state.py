@@ -17,6 +17,8 @@ STATE_VERSION: Literal[1] = 1
 TURN_LIMIT = 60
 MISS_LIMIT = 2
 HINT_LIMIT = 3  # Coached, for the whole attempt
+# Free re-asks in a row on one step; the next one shows the step instead.
+MAX_REASKS = 2
 
 Outcome = Literal["own", "hint", "shown"]
 
@@ -26,10 +28,11 @@ class _Model(BaseModel):
 
 
 class ReportedValue(_Model):
-    """A number the student gave: ``text`` as written, ``value`` in the check's unit."""
+    """A number the student gave: ``text`` as written, ``value`` in the check's unit,
+    or ``None`` when only the judge could read it."""
 
     text: str
-    value: str
+    value: str | None
     unit: str | None
 
 
@@ -46,6 +49,7 @@ class StepSources(_Model):
 
 class StepState(_Model):
     misses: int = 0
+    reasks: int = 0
     hints: int = 0
     nudged: bool = False
     formula_revealed: bool = False

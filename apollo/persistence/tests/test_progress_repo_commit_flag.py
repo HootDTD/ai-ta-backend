@@ -1,13 +1,13 @@
-"""``apply_xp(commit=...)``: the default commits as before, False leaves it to the caller."""
+"""``apply_xp(commit=False)`` leaves the award in the caller's transaction. The default
+is pinned in ``apollo/stages/practice/tests/test_off_equals_today.py``."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import cast
-from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import Table, event, select
+from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from apollo.persistence.models import StudentProgress
@@ -34,29 +34,6 @@ async def db() -> AsyncIterator[AsyncSession]:
 
 async def _xp(db: AsyncSession) -> object:
     return await db.scalar(select(StudentProgress.xp_total).where(StudentProgress.user_id == _USER))
-
-
-async def test_default_commits_exactly_once_at_the_end(
-    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Rule 1: the Done path and the Exam rely on one commit, after every statement."""
-    order: list[str] = []
-    event.listen(
-        db.get_bind(),
-        "before_cursor_execute",
-        lambda conn, cursor, statement, *_: order.append(statement.split()[0]),
-    )
-    commit = db.commit
-
-    async def _commit() -> None:
-        order.append("COMMIT")
-        await commit()
-
-    monkeypatch.setattr(db, "commit", AsyncMock(side_effect=_commit))
-
-    await apply_xp(db=db, user_id=_USER, course_id=_COURSE, xp_delta=10)
-
-    assert order == ["INSERT", "UPDATE", "UPDATE", "COMMIT"]
 
 
 async def test_commit_false_leaves_the_transaction_open(db: AsyncSession) -> None:

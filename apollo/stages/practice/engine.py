@@ -1,14 +1,13 @@
 """What one practice turn does, decided by code (contracts 6.5).
 
-Pure: no database, no model call, no SymPy. The judge only reports what the
-student said; every number is judged by ``numeric_verdict`` and every
-transition is made here. Walkthrough and Guided share one path; Coached, which
-has no step in play, is ``coached.py``.
+Pure: no database, no model call, no SymPy. The judge reads the message and
+compares it with the saved value; code reads it too, only code can charge a try
+(``numeric_cell``), and every transition is made here. Walkthrough and Guided
+share one path; Coached, which has no step in play, is ``coached.py``.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import re
 from collections.abc import Mapping
@@ -28,6 +27,7 @@ from apollo.stages.numeric_verdict import (
 from apollo.stages.numparse import find_numbers, prepare
 from apollo.stages.practice.formula_names import formula_names, mentions, safe_step_names
 from apollo.stages.practice.state import (
+    MAX_REASKS,
     MISS_LIMIT,
     TURN_LIMIT,
     Dropped,
@@ -66,9 +66,22 @@ TransitionKind = Literal[
     "unverifiable",
 ]
 PlanVerdict = Literal["reaches", "fails", "unclear"]
-AskWhat = Literal["digits", "unit", "which_number", "value", "plain_form", "reason", "which_step"]
+AskWhat = Literal[
+    "digits",
+    "unit",
+    "which_number",
+    "value",
+    "plain_form",
+    "confirm",
+    "explanation",
+    "more",
+    "reason",
+    "which_step",
+]
 HintLevel = Literal["nudge", "formula", "step"]  # step: name and nudge, Coached
 Offer = Literal["hint", "more_help"]
+Said = Literal["same", "different", "unclear"]
+Cell = Literal["accept", "charge", "digits", "reask"]
 
 # A number code could not read in full. It is asked again and never a miss.
 _HALF_READ: Mapping[str, AskWhat] = {
@@ -76,12 +89,17 @@ _HALF_READ: Mapping[str, AskWhat] = {
     "unit_unknown": "unit",
     "ambiguous": "which_number",
 }
-# Readings the judge's transcription may replace; no number at all is one too.
-_REREADABLE = frozenset({"no_number", "unit_unknown", "ambiguous"})
+# Readings code cannot decide; a judge's "same" is enough for these.
+_UNREAD = frozenset({"no_number", "unit_unknown", "ambiguous"})
+# Asks after which the step was not read as answered one way or the other.
+_UNSETTLED: frozenset[AskWhat] = frozenset({*_HALF_READ.values(), "confirm"})
 _PLAIN_NUMBER = re.compile(r"[-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?")
 # "P2 =": a name, not the writing of a unit.
 _NAMED = re.compile(r"[a-z]+_?\d*\s*[=≈]")
 _UNIT_TEXT = re.compile(r"[a-z%$€£°µμω]")
+_QUOTE_MARKS = str.maketrans(
+    {**dict.fromkeys("‘’ʼ′", "'"), **dict.fromkeys("“”", '"'), **dict.fromkeys("‐‑‒–—―−", "-")}
+)
 
 
 class _JudgeModel(BaseModel):
@@ -90,18 +108,21 @@ class _JudgeModel(BaseModel):
 
 class IdeaJudgement(_JudgeModel):
     check: int  # index among the current step's checks
-    met: bool
+    verdict: Literal["right", "partly", "wrong", "unclear"] = "unclear"
     missing_part: str | None = None
     evidence_quote: str = ""
 
 
 class StatedValue(_JudgeModel):
-    """What the student wrote for a numeric check, as the judge transcribed it."""
+    """What the student wrote for a numeric check, as the judge transcribed it, and
+    how the judge says it compares with the saved value. ``number`` is "" once the
+    quote has failed, and code then reads the raw message."""
 
     check: int
     number: str
     unit: str = ""
     quote: str
+    verdict: Said = "unclear"
 
 
 class StepReason(_JudgeModel):
@@ -112,7 +133,7 @@ class StepReason(_JudgeModel):
 
 
 class JudgeResult(_JudgeModel):
-    """The judge's answer. It has no field that says a number is right or wrong."""
+    """The judge's answer. It is read by code only, never by the reply writer."""
 
     kind: JudgeKind
     idea: list[IdeaJudgement] = Field(default_factory=list)
@@ -137,11 +158,20 @@ class Readings:
     numeric: Mapping[int, NumericVerdict | None]
     symbolic: Mapping[int, SymbolicVerdict]  # unmet symbolic checks of the current step
     early: Mapping[str, NumericVerdict]  # results of later steps, by symbol
+    bare: bool = False  # the whole message is one number with an optional unit
     names_formula: bool = False  # the message writes this step's formula name
     # Coached only: one reading per undone step, and what belongs to the whole message.
     by_step: Mapping[int, Readings] = field(default_factory=dict)
     named_symbols: frozenset[str] = frozenset()  # written as "<symbol> ="
     has_number: bool = False
+
+
+class _Judged(NamedTuple):
+    """A numeric check's reading, the judge's comparison, and the value as written."""
+
+    reading: NumericVerdict | None
+    said: Said | None
+    text: str
 
 
 class _Open(NamedTuple):
@@ -164,6 +194,16 @@ class CheckVerdict:
 
 
 @dataclass(frozen=True)
+class NumericCell:
+    """How one numeric check was decided. No student text and no value."""
+
+    check: int
+    code: str | None
+    said: Said | None
+    cell: Cell
+
+
+@dataclass(frozen=True)
 class Ask:
     what: AskWhat
     check: int
@@ -177,6 +217,7 @@ class Transition:
     miss: bool = False
     verdicts: tuple[CheckVerdict, ...] = ()  # for the step that was current
     asks: tuple[Ask, ...] = ()
+    cells: tuple[NumericCell, ...] = ()  # one per open numeric check, for the log
     closed_steps: tuple[int, ...] = ()
     entered_step: int | None = None
     say_mistake: int | None = None
@@ -289,8 +330,25 @@ def read_message(state: PracticeState, script: StoredScript, message: str) -> Re
         for index, check in enumerate(step.checks)
         if isinstance(check, StoredSymbolicCheck) and index not in met
     }
-    named = any(mentions(message, name) for name in formula_names(step))
-    return Readings(numeric=numeric, symbolic=symbolic, early=early, names_formula=named)
+    return Readings(
+        numeric=numeric,
+        symbolic=symbolic,
+        early=early,
+        bare=_is_bare(message),
+        names_formula=any(mentions(message, name) for name in formula_names(step)),
+    )
+
+
+def _is_bare(message: str) -> bool:
+    """Whether the message is one number, its unit if any, and nothing else."""
+    numbers = find_numbers(message)
+    if len(numbers) != 1:
+        return False
+    number, text = numbers[0], prepare(message)
+    after = text[number.end :].lstrip()
+    if number.unit_text and not number.percent:
+        after = after.removeprefix(number.unit_text)
+    return not (text[: number.start] + after).strip(" \t\n.!$")
 
 
 def _unmet_numeric(state: PracticeState, script: StoredScript) -> list[_Open]:
@@ -315,62 +373,81 @@ def _used_numbers(state: PracticeState, script: StoredScript) -> set[str]:
     }
 
 
-def _with_stated(
-    state: PracticeState, script: StoredScript, readings: Readings, judge: JudgeResult
-) -> Readings:
-    """``readings`` with the judge's transcription where the raw message was not accepted.
+def numeric_cell(reading: NumericVerdict | None, said: Said | None) -> Cell:
+    """What a numeric check comes to. Only ``charge`` costs a try, and it needs both
+    code and the judge; every disagreement is a free re-ask."""
+    if reading is not None and reading.outcome == "too_coarse":
+        return "digits"
+    unread = reading is None or reading.outcome in _UNREAD
+    accepted = reading is not None and reading.is_accepted
+    if said == "same" and (accepted or unread):
+        return "accept"
+    # The judge compares with the saved value, which a value worked out from the
+    # student's own earlier slip cannot match. Code proved that one.
+    if said == "different" and accepted and reading is not None and reading.carried:
+        return "accept"
+    if said == "different" and reading is not None and reading.is_miss:
+        return "charge"
+    return "reask"
 
-    Code still decides: the transcription goes through ``judge_numeric`` like any
-    other text.
+
+def _judged_numbers(
+    state: PracticeState, script: StoredScript, readings: Readings, judge: JudgeResult | None
+) -> dict[int, _Judged]:
+    """Code's reading of each open numeric check, on the judge's transcription where
+    there is one, else on the raw message.
+
+    With no judge a right value is taken as confirmed and nothing can be charged.
     """
     current = state.current
     assert current is not None
     step = script.steps[current]
     unmet = _unmet_numeric(state, script)
-    numeric = dict(readings.numeric)
     values = _student_values(state)
+    raw_accepted = {i: v for i, v in readings.numeric.items() if v and v.is_accepted}
+    for index, verdict in raw_accepted.items():
+        check = step.checks[index]
+        assert isinstance(check, StoredNumericCheck)
+        if verdict.value is not None:
+            values[check.symbol] = verdict.value
     used = _used_numbers(state, script)
     answered = set(readings.early)
+    judged: dict[int, _Judged] = {}
     for index, raw in readings.numeric.items():
         check = step.checks[index]
         assert isinstance(check, StoredNumericCheck)
-        if raw is not None and raw.is_accepted:
+        items = [item for item in judge.stated if item.check == index] if judge else []
+        text = _written(raw) if raw else ""
+        if raw and raw.is_accepted and (readings.bare or judge is None):
+            judged[index] = _Judged(raw, "same", text)
+        elif len(items) != 1:
+            judged[index] = _Judged(raw, "unclear" if items else None, text)
+        elif not items[0].number:
+            judged[index] = _Judged(raw, items[0].verdict, text)
+        else:
+            text = f"{items[0].number} {items[0].unit}".strip()
+            verdict = judge_numeric(
+                text,
+                check,
+                inputs=evaluation_inputs(step, index),
+                reported=values,
+                later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
+            )
+            others = {_written(v) for i, v in raw_accepted.items() if i != index}
+            # A number that satisfied another check is not this check's answer.
+            taken = _written(verdict) in used | others
+            judged[index] = _Judged(verdict, "unclear" if taken else items[0].verdict, text)
+        reading, said, _ = judged[index]
+        if reading and numeric_cell(reading, said) == "accept":
             answered.add(check.symbol)
-            used.add(_written(raw))
-            if raw.value is not None:
-                values[check.symbol] = raw.value
-    for item in judge.stated:
-        if item.check not in numeric:
-            continue
-        raw = numeric[item.check]
-        if raw is not None and not (raw.is_miss or raw.outcome in _REREADABLE):
-            continue
-        check = step.checks[item.check]
-        assert isinstance(check, StoredNumericCheck)
-        verdict = judge_numeric(
-            f"{item.number} {item.unit}".strip(),
-            check,
-            inputs=evaluation_inputs(step, item.check),
-            reported=values,
-            later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
-        )
-        if _written(verdict) in used:
-            continue
-        numeric[item.check] = verdict
-        if verdict.is_accepted:
-            answered.add(check.symbol)
-            used.add(_written(verdict))
-    return dataclasses.replace(readings, numeric=numeric)
+            used.add(_written(reading))
+    return judged
 
 
 def _student_values(state: PracticeState) -> dict[str, Decimal]:
-    values = {
-        symbol: Decimal(item.value)
-        for step in state.steps
-        for symbol, item in step.reported.items()
-    }
-    values.update({symbol: Decimal(item.value) for symbol, item in state.early.items()})
-    return values
+    reported = [(symbol, item) for step in state.steps for symbol, item in step.reported.items()]
+    reported += state.early.items()
+    return {symbol: Decimal(item.value) for symbol, item in reported if item.value is not None}
 
 
 def _written(verdict: NumericVerdict) -> str:
@@ -385,8 +462,9 @@ def _names(prepared: str, symbol: str) -> bool:
 
 
 def _plain(text: str) -> str:
-    """Case, spacing and thousands separators levelled, for comparing a quote."""
-    words = " ".join(text.casefold().replace("−", "-").split())
+    """Case, apostrophes, dashes, spacing and thousands separators levelled, for
+    comparing a quote."""
+    words = " ".join(text.translate(_QUOTE_MARKS).casefold().split())
     return re.sub(r"(?<=\d)[, ](?=\d{3}(?!\d))", "", words)
 
 
@@ -397,41 +475,52 @@ def _whole(part: str) -> str:
     return before + re.escape(part) + after
 
 
+def _quoted(quote: str | None, message: str) -> bool:
+    said, words = _plain(message), _plain(quote or "")
+    return bool(words) and re.search(_whole(words), said) is not None
+
+
 def _is_transcribed(item: StatedValue, message: str) -> bool:
-    """Whether the message holds the quote, the quote the number, and the unit is backed."""
-    said, quote, number = _plain(message), _plain(item.quote), _plain(item.number)
-    if not quote or not _PLAIN_NUMBER.fullmatch(number):
+    """Whether the message holds the quote, the number is a plain one that does not
+    contradict the quote's digits, and the unit is backed by the quote.
+
+    The quote need not hold digits at all: the number may be written in words.
+    """
+    quote, number = _plain(item.quote), _plain(item.number)
+    if not (_quoted(item.quote, message) and _PLAIN_NUMBER.fullmatch(number)):
         return False
-    if not (re.search(_whole(quote), said) and re.search(_whole(number), quote)):
+    words = _NAMED.sub("", quote)
+    if re.search(r"\d", words) and not re.search(_whole(number), words):
         return False
-    rest = _NAMED.sub("", quote).replace(number, "", 1)
-    return not item.unit.strip() or _UNIT_TEXT.search(rest) is not None
+    return not item.unit.strip() or _UNIT_TEXT.search(words.replace(number, "", 1)) is not None
 
 
 def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
-    """An accepting verdict, or a transcribed value, stands only on what the student wrote."""
-    said = " ".join(message.split())
-
-    def quoted(quote: str | None) -> bool:
-        words = " ".join((quote or "").split())
-        return bool(words) and words in said
+    """A judge's verdict stands only on what the student wrote; without that it is
+    ``unclear``, which costs nothing."""
+    unread = {"number": "", "verdict": "unclear"}
 
     plan = judge.plan_verdict
-    if plan == "reaches" and not quoted(judge.plan_quote):
+    if plan == "reaches" and not _quoted(judge.plan_quote, message):
         plan = "unclear"
     failing = judge.plan_failing_quote
 
     return judge.model_copy(
         update={
             "idea": [
-                item.model_copy(update={"met": item.met and quoted(item.evidence_quote)})
+                item
+                if _quoted(item.evidence_quote, message)
+                else item.model_copy(update={"verdict": "unclear"})
                 for item in judge.idea
             ],
-            "stated": [item for item in judge.stated if _is_transcribed(item, message)],
-            "gave_reason": judge.gave_reason and quoted(judge.reason_quote),
-            "reasons": [item for item in judge.reasons if quoted(item.quote)],
+            "stated": [
+                item if _is_transcribed(item, message) else item.model_copy(update=unread)
+                for item in judge.stated
+            ],
+            "gave_reason": judge.gave_reason and _quoted(judge.reason_quote, message),
+            "reasons": [item for item in judge.reasons if _quoted(item.quote, message)],
             "plan_verdict": plan,
-            "plan_failing_quote": failing if quoted(failing) else None,
+            "plan_failing_quote": failing if _quoted(failing, message) else None,
         }
     )
 
@@ -444,19 +533,13 @@ def needs_judge(state: PracticeState, script: StoredScript, stage: int, readings
         return True
     assert state.current is not None
     met = state.steps[state.current].met
-    open_idea = any(
-        isinstance(check, StoredIdeaCheck) and index not in met
+    open_words = any(
+        isinstance(check, StoredIdeaCheck | StoredSymbolicCheck) and index not in met
         for index, check in enumerate(script.steps[state.current].checks)
     )
-    # A miss is never charged before the judge has had the chance to remove it, and
-    # the judge reads what code could not before the student is asked again.
-    return (
-        open_idea
-        or any(
-            v is None or v.is_miss or v.outcome in _REREADABLE for v in readings.numeric.values()
-        )
-        or any(v != "correct" for v in readings.symbolic.values())
-    )
+    # A lone right number is the one answer code accepts by itself.
+    right = any(v is not None and v.is_accepted for v in readings.numeric.values())
+    return open_words or not (readings.bare and right)
 
 
 def _needs_judge_guided(state: PracticeState, script: StoredScript, readings: Readings) -> bool:
@@ -564,7 +647,9 @@ def _drop_down(state: PracticeState, script: StoredScript, stage: int) -> Transi
         if position in done
         # A slip at the higher stage must not show the line on the next one, and
         # the recap still counts it.
-        else step.model_copy(update={"misses": 0, "retried": step.retried or step.misses > 0})
+        else step.model_copy(
+            update={"misses": 0, "reasks": 0, "retried": step.retried or step.misses > 0}
+        )
         for position, step in enumerate(state.steps)
     ]
     early = dict(state.early)
@@ -601,9 +686,11 @@ class _Marks:
     reported: dict[str, ReportedValue]
     verdicts: list[CheckVerdict]
     asks: list[Ask]
+    cells: list[NumericCell]
     wrong_numbers: dict[str, NumericVerdict]  # by symbol
     wrong_symbolic: bool = False
     unmet_idea: bool = False
+    numbers: Mapping[int, _Judged] = field(default_factory=dict)  # as judged, by check
 
 
 def _mark_step(
@@ -612,57 +699,95 @@ def _mark_step(
     assert state.current is not None
     own = state.steps[state.current]
     ideas = {item.check: item for item in judge.idea} if judge else {}
-    marks = _Marks(set(), dict(own.reported), [], [], {})
+    numbers = _judged_numbers(state, script, readings, judge)
+    marks = _Marks(set(), dict(own.reported), [], [], [], {}, numbers=numbers)
     for index, check in enumerate(script.steps[state.current].checks):
         if index in own.met:
             continue
         idea = ideas.get(index)
         if isinstance(check, StoredNumericCheck):
-            verdict = readings.numeric[index]
-            if verdict is None:
-                marks.verdicts.append(CheckVerdict(index, "no_number"))
-                marks.asks.append(Ask("value", index))
-                continue
-            marks.verdicts.append(
-                CheckVerdict(index, verdict.outcome, verdict.cause, verdict.part, verdict.carried)
-            )
-            if verdict.is_accepted:
-                marks.met.add(index)
-                marks.reported[check.symbol] = _reported(verdict)
-            elif verdict.is_miss:
-                marks.wrong_numbers[check.symbol] = verdict
-            else:
-                marks.asks.append(Ask(_HALF_READ.get(verdict.outcome, "value"), index))
+            _mark_number(marks, index, check, numbers[index])
         elif isinstance(check, StoredSymbolicCheck):
             outcome: str = readings.symbolic[index]
             if outcome == "correct":
                 marks.met.add(index)
             elif outcome == "wrong":
                 marks.wrong_symbolic = True
-            elif idea and idea.met:
+            elif idea and idea.verdict == "right":
                 marks.met.add(index)
                 outcome = "unverified"
             else:
                 marks.asks.append(Ask("plain_form", index))
             marks.verdicts.append(CheckVerdict(index, outcome))
-        elif idea:
-            if idea.met:
-                marks.met.add(index)
-                marks.verdicts.append(CheckVerdict(index, "met"))
-            else:
-                marks.unmet_idea = True
-                declared = {part.id for part in check.accept}
-                part = idea.missing_part if idea.missing_part in declared else None
-                marks.verdicts.append(CheckVerdict(index, "unmet", part=part))
+        else:
+            _mark_idea(marks, index, check, idea)
     return marks
 
 
+def _mark_number(marks: _Marks, index: int, check: StoredNumericCheck, judged: _Judged) -> None:
+    reading, said, text = judged
+    cell = numeric_cell(reading, said)
+    code = reading.outcome if reading else None
+    marks.cells.append(NumericCell(index, code, said, cell))
+    if cell == "accept":
+        marks.met.add(index)
+        read = reading if reading and reading.is_accepted else None
+        marks.reported[check.symbol] = (
+            _reported(read) if read else ReportedValue(text=text, value=None, unit=check.unit)
+        )
+        marks.verdicts.append(
+            CheckVerdict(index, read.outcome, carried=read.carried)
+            if read
+            else CheckVerdict(index, "correct")
+        )
+        return
+    what: AskWhat
+    outcome: str
+    if cell == "charge":
+        assert reading is not None
+        marks.wrong_numbers[check.symbol] = reading
+        marks.verdicts.append(
+            CheckVerdict(index, reading.outcome, reading.cause, reading.part, reading.carried)
+        )
+        return
+    if reading is None or reading.outcome == "no_number":
+        # Nothing was read; with no comparison either, the value is simply missing.
+        outcome, what = "no_number", "value" if said is None else "confirm"
+    elif cell == "digits" or reading.outcome in _UNREAD | {"early"}:
+        outcome, what = reading.outcome, _HALF_READ.get(reading.outcome, "value")
+    else:  # code and the judge disagree, so the writer is told neither side
+        outcome, what = "ask_again", "confirm"
+    marks.verdicts.append(CheckVerdict(index, outcome))
+    marks.asks.append(Ask(what, index))
+
+
+def _mark_idea(
+    marks: _Marks, index: int, check: StoredIdeaCheck, idea: IdeaJudgement | None
+) -> None:
+    declared = {part.id for part in check.accept}
+    part = idea.missing_part if idea and idea.missing_part in declared else None
+    verdict = idea.verdict if idea else "unclear"
+    if verdict == "right":
+        marks.met.add(index)
+        marks.verdicts.append(CheckVerdict(index, "met"))
+    elif verdict == "wrong":
+        marks.unmet_idea = True
+        marks.verdicts.append(CheckVerdict(index, "unmet", part=part))
+    elif verdict == "partly":
+        marks.asks.append(Ask("more", index))
+        marks.verdicts.append(CheckVerdict(index, "partly", part=part))
+    else:
+        marks.asks.append(Ask("explanation", index))
+        marks.verdicts.append(CheckVerdict(index, "unclear"))
+
+
 def _reported(verdict: NumericVerdict) -> ReportedValue:
-    return ReportedValue(text=_written(verdict), value=str(verdict.value), unit=verdict.unit)
+    value = None if verdict.value is None else str(verdict.value)
+    return ReportedValue(text=_written(verdict), value=value, unit=verdict.unit)
 
 
 def _is_miss(kind: JudgeKind, marks: _Marks, *, progress: bool) -> bool:
-    half_read = any(ask.what in _HALF_READ.values() for ask in marks.asks)
+    half_read = any(ask.what in _UNSETTLED for ask in marks.asks)
     if marks.wrong_numbers:
         return True
     if kind == "give_up":
@@ -686,8 +811,6 @@ def _answer_in_order(
     turns = state.turns + 1
     guided = stage == GUIDED
     kind: JudgeKind = judge.kind if judge else "answer"
-    if judge:
-        readings = _with_stated(state, script, readings, judge)
     if kind == "hint_request" and not guided:  # there is no hint control at this stage
         kind = "question"
     marks = _mark_step(state, script, readings, judge)
@@ -719,7 +842,8 @@ def _answer_in_order(
             chose_formula=chose_formula,
         )
 
-    miss = not declined and _is_miss(kind, marks, progress=progress)
+    closing = reason_ok and len(met) == len(checks)  # the step is complete: nothing to charge
+    miss = not (declined or closing) and _is_miss(kind, marks, progress=progress)
     if not declined:
         for symbol, verdict in marks.wrong_numbers.items():
             # A carried slip is charged once; a wrong unit has no usable value.
@@ -728,16 +852,26 @@ def _answer_in_order(
 
     misses = own.misses + miss
     all_met = len(met) == len(checks)
+    answered = miss or progress or reason_ok != own.reason_ok  # a new reason answers too
+    stuck = kind == "answer" and not answered and bool(marks.asks)
+    reasks = own.reasks
+    if kind == "answer" and answered:
+        reasks = 0
     outcome = None
     if all_met and (reason_ok or not guided):
         outcome = "hint" if own.hints else "own"
     elif miss and misses >= MISS_LIMIT:
         outcome = "shown"
+    elif stuck and reasks >= MAX_REASKS:
+        outcome = "shown"  # asking again is not working; no try is charged for it
+    elif stuck:
+        reasks += 1
     needs_reason = all_met and outcome is None
     stepped = own.model_copy(
         update={
             "met": sorted(met),
             "misses": misses,
+            "reasks": reasks,
             "reported": marks.reported,
             "reason_ok": reason_ok,
             "needs_reason": needs_reason,
@@ -801,6 +935,7 @@ def _answer_in_order(
         miss=miss,
         verdicts=tuple(marks.verdicts),
         asks=asks,
+        cells=tuple(marks.cells),
         closed_steps=closed,
         entered_step=entered,
         say_mistake=say_mistake if say_now is None else say_now,

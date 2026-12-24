@@ -14,6 +14,7 @@ from apollo.stages.practice.engine import (
     IdeaJudgement,
     JudgeKind,
     JudgeResult,
+    Said,
     StatedValue,
     StepReason,
     Transition,
@@ -22,11 +23,17 @@ from apollo.stages.practice.engine import (
     read_message,
     verify_quotes,
 )
-from apollo.stages.practice.state import PracticeState
+from apollo.stages.practice.state import MAX_REASKS, PracticeState
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.tests._builders import Turn
 from apollo.stages.practice.view import practice_view
 from apollo.stages.script_schema import StoredNumericCheck, StoredScript
+
+
+def _as(
+    verdict: Said, items: Sequence[tuple[int, str, str]]
+) -> tuple[Said, Sequence[tuple[int, str, str]]]:
+    return verdict, items
 
 
 def _judged(
@@ -34,20 +41,26 @@ def _judged(
     *,
     matched: int | None = None,
     stated: Sequence[tuple[int, str, str]] = (),
+    right: Sequence[tuple[int, str, str]] = (),
     reasons: Sequence[int] = (),
     met: Sequence[int] = (),
     unmet: Sequence[int] = (),
     verifiable: bool = True,
 ) -> JudgeResult:
-    """A verified judge result. ``stated``, ``met`` and ``unmet`` use flat check numbers."""
+    """A verified judge result, by flat check number. The judge says a ``stated``
+    value differs from the saved one and a ``right`` one is the same."""
     return JudgeResult(
         kind=kind,
         matched_step=matched,
-        stated=[StatedValue(check=k, number=n, unit=u, quote=n) for k, n, u in stated],
+        stated=[
+            StatedValue(check=k, number=n, unit=u, quote=n, verdict=verdict)
+            for verdict, items in (_as("different", stated), _as("same", right))
+            for k, n, u in items
+        ],
         reasons=[StepReason(step=step, quote="x") for step in reasons],
         idea=[
-            *(IdeaJudgement(check=k, met=True, evidence_quote="x") for k in met),
-            *(IdeaJudgement(check=k, met=False) for k in unmet),
+            *(IdeaJudgement(check=k, verdict="right", evidence_quote="x") for k in met),
+            *(IdeaJudgement(check=k, verdict="wrong", evidence_quote="x") for k in unmet),
         ],
         verifiable=verifiable,
     )
@@ -153,7 +166,7 @@ def test_student_may_restate_or_start_working_after_a_failed_plan() -> None:
     state = _say(_open(script), script, "add the areas", fails).state
 
     restated = _say(state, script, "use continuity, then pressure", reaches)
-    working = _say(state, script, "v2 = 4 m/s", _judged(matched=0))
+    working = _say(state, script, "v2 = 4 m/s", _judged(matched=0, right=[(0, "4", "m/s")]))
 
     assert restated.kind == "plan" and restated.state.plan.accepted
     assert working.state.steps[0].met == [0] and working.asks == (Ask("reason", 0),)
@@ -163,7 +176,9 @@ def test_student_may_restate_or_start_working_after_a_failed_plan() -> None:
 def test_a_result_before_any_plan_starts_the_attempt() -> None:
     script = build.fluid_numeric()
 
-    result = _say(_open(script), script, "v2 = 4 m/s", _judged(matched=0, reasons=[0]))
+    said = _judged(matched=0, reasons=[0], right=[(0, "4", "m/s")])
+
+    result = _say(_open(script), script, "v2 = 4 m/s", said)
 
     assert result.state.plan.stated and result.closed_steps == (0,)
 
@@ -172,7 +187,8 @@ def test_steps_close_in_the_students_own_order() -> None:
     script = build.fluid()
 
     level = _say(_planned(script), script, "the pipe is level", _judged(matched=1, met=[1]))
-    speed = _say(level.state, script, "4 m/s as mass is kept", _judged(matched=0, reasons=[0]))
+    said = _judged(matched=0, reasons=[0], right=[(0, "4", "m/s")])
+    speed = _say(level.state, script, "4 m/s as mass is kept", said)
 
     assert level.closed_steps == (1,) and speed.closed_steps == (0,)
     assert speed.state.done_steps == [1, 0] and speed.state.current is None
@@ -186,7 +202,7 @@ def test_one_message_can_close_two_steps() -> None:
         _planned(script),
         script,
         "4 m/s, and the pipe is level",
-        _judged(matched=0, met=[1], reasons=[0]),
+        _judged(matched=0, met=[1], reasons=[0], right=[(0, "4", "m/s")]),
     )
 
     assert result.closed_steps == (0, 1) and not result.completes
@@ -195,7 +211,7 @@ def test_one_message_can_close_two_steps() -> None:
 def test_a_restated_given_closes_nothing() -> None:
     script = build.fluid_numeric()
 
-    result = _say(_planned(script), script, "the figure is 4 m/s", _judged(reasons=[0]))
+    result = _say(_planned(script), script, "4 m/s", _judged(reasons=[0]))
 
     assert result.closed_steps == () and result.state.steps[0].met == []
     assert result.state.steps[0].reported == {} and result.verdicts == ()
@@ -224,6 +240,7 @@ def test_right_value_tied_to_the_wrong_step_is_never_a_miss(
     assert not result.miss and result.say_mistake is None
     assert all(step.misses == 0 for step in result.state.steps)
     assert not any(v.outcome in ("wrong", "wrong_unit") for v in result.verdicts)
+    assert not any(c.cell == "charge" for c in result.cells)
 
 
 def test_a_number_that_answers_another_step_is_asked_which_step() -> None:
@@ -250,10 +267,12 @@ def test_a_wrong_number_the_judge_did_not_transcribe_is_asked_again() -> None:
     silent = _say(state, script, "5 m/s", _judged(matched=0))
     charged = _say(state, script, "5 m/s", _judged(matched=0, stated=[(0, "5", "m/s")]))
 
-    assert (silent.miss, silent.asks, silent.say_mistake) == (False, (Ask("value", 0),), None)
-    assert silent.verdicts == () and silent.state.steps[0].reported == {}
+    assert (silent.miss, silent.asks, silent.say_mistake) == (False, (Ask("confirm", 0),), None)
+    assert [v.outcome for v in silent.verdicts] == ["ask_again"]
+    assert silent.state.steps[0].reported == {}
     assert charged.miss and (charged.step, charged.say_mistake) == (0, 0)
     assert [v.outcome for v in charged.verdicts] == ["wrong"]
+    assert [c.cell for c in charged.cells] == ["charge"]
     assert charged.state.steps[0].reported["v2"].value == "5"
 
 
@@ -466,7 +485,7 @@ def test_drop_to_guided_starts_at_the_first_undone_step() -> None:
 
 def test_a_question_holding_a_wrong_number_is_no_miss() -> None:
     script = build.fluid_numeric()
-    asked = _judged("question", matched=1, stated=[(1, "5", "Pa")])
+    asked = _judged("question", matched=1, stated=[(1, "5", "Pa")], right=[(0, "4", "m/s")])
 
     result = _say(_planned(script), script, "v2 = 4 m/s, so is P2 = 5 Pa?", asked)
 
@@ -479,7 +498,9 @@ def test_a_hinted_step_stays_after_a_hint_when_the_final_answer_closes_it() -> N
     script = build.fluid_numeric()
     state = _act(_planned(script), script, "hint").state
 
-    result = _say(state, script, "194000 Pa, the speed rises", _judged(reasons=[1]))
+    said = _judged(reasons=[1], right=[(1, "194000", "Pa")])
+
+    result = _say(state, script, "194000 Pa, the speed rises", said)
 
     assert result.completes
     speed = result.state.steps[0]
@@ -494,3 +515,27 @@ def test_a_question_reports_only_what_counted() -> None:
 
     assert result.closed_steps == (0,) and not result.miss
     assert not any(v.outcome == "wrong" for v in result.verdicts)
+
+
+@pytest.mark.parametrize("said", ["same", "unclear"])
+def test_a_number_the_judge_does_not_call_different_is_never_a_miss(said: Said) -> None:
+    script = build.fluid_numeric()
+    result = _judged(matched=0).model_copy(
+        update={"stated": [StatedValue(check=0, number="5", quote="5", verdict=said)]}
+    )
+
+    played = _say(_planned(script), script, "it is 5 m/s", result)
+
+    assert not played.miss and played.state.steps[0].met == []
+    assert played.asks == (Ask("confirm", 0),)
+
+
+def test_coached_never_shows_a_step_for_repeated_re_asks() -> None:
+    script = build.fluid_numeric()
+    state = _planned(script)
+
+    for _ in range(MAX_REASKS + 2):
+        result = _say(state, script, "it is 5 m/s", _judged(matched=0))
+        state = result.state
+
+    assert state.steps[0].outcome is None and result.closed_steps == ()
