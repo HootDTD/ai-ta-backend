@@ -76,7 +76,8 @@ characters. `earlier` entries with an unknown or repeated symbol are dropped.
 ## When there is no note
 
 - The script is not numeric, or no numeric check has the answer's symbol.
-- No final value is stated.
+- No final value is stated, or different values are offered with no choice
+  between them (the reader's prompt; code cannot tell).
 - `judge_numeric` on `number unit` is not a miss (`wrong`, `wrong_unit`).
 - The quote read on its own is accepted, too coarse or has an unknown unit:
   the copy may have dropped what the quote holds.
