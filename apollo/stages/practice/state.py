@@ -16,6 +16,7 @@ from apollo.stages.script_schema import StoredScript
 STATE_VERSION: Literal[1] = 1
 TURN_LIMIT = 60
 MISS_LIMIT = 2
+HINT_LIMIT = 3  # Coached, for the whole attempt
 
 Outcome = Literal["own", "hint", "shown"]
 

@@ -1,0 +1,503 @@
+"""Stage 3, Coached: a plan, the student's own order, three hints (contracts 6.5).
+
+Pure, like ``engine``. No step is in play, so ``state.current`` stays null and a
+message is read against every undone step. The judge numbers their unmet checks
+in one flat list (``open_checks``); each step is then read and marked with the
+engine's own functions. A result counts only where something ties it to its
+check, so a right number is never a miss and a repeated given closes nothing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from typing import NamedTuple
+
+from apollo.stages.model import COACHED
+from apollo.stages.numeric_verdict import judge_numeric
+from apollo.stages.numparse import find_numbers, prepare
+from apollo.stages.practice.engine import (
+    _HALF_READ,
+    Action,
+    Ask,
+    CheckVerdict,
+    HintLevel,
+    JudgeResult,
+    Offer,
+    Readings,
+    Transition,
+    TransitionKind,
+    _is_miss,
+    _mark_step,
+    _Marks,
+    _names,
+    _reported,
+    _student_values,
+    _with_hint,
+    _with_stated,
+    _written,
+    read_message,
+)
+from apollo.stages.practice.formula_names import safe_step_names
+from apollo.stages.practice.state import (
+    HINT_LIMIT,
+    Plan,
+    PracticeState,
+    StepState,
+    build_summary,
+)
+from apollo.stages.script_schema import (
+    StoredCheck,
+    StoredIdeaCheck,
+    StoredNumericCheck,
+    StoredScript,
+    evaluation_inputs,
+)
+
+_DECLINED = ("question", "off_topic", "hint_request")
+
+
+class OpenCheck(NamedTuple):
+    step: int
+    check_index: int  # among the step's checks
+    check: StoredCheck
+
+
+@dataclass(frozen=True)
+class _StepRead:
+    """What this message did to one undone step."""
+
+    marks: _Marks
+    readings: Readings  # with the judge's transcription applied
+    stated: frozenset[int]  # check indexes the judge transcribed a value for
+    credited: frozenset[int]  # check indexes satisfied by this message
+
+
+def open_checks(state: PracticeState, script: StoredScript) -> tuple[OpenCheck, ...]:
+    """Unmet checks of undone steps. A position here is the judge's flat check number."""
+    return tuple(
+        OpenCheck(position, index, check)
+        for position, step in enumerate(script.steps)
+        if position not in state.done_steps
+        for index, check in enumerate(step.checks)
+        if index not in state.steps[position].met
+    )
+
+
+def read_coached(state: PracticeState, script: StoredScript, message: str) -> Readings:
+    """The ordinary reading of every undone step, each as if it were in play."""
+    by_step = {}
+    for position in range(len(script.steps)):
+        if position in state.done_steps:
+            continue
+        reading = read_message(state.model_copy(update={"current": position}), script, message)
+        by_step[position] = replace(reading, early={})  # each step has its own reading
+    prepared = prepare(message)
+    return Readings(
+        numeric={},
+        symbolic={},
+        early={},
+        by_step=by_step,
+        named_symbols=frozenset(
+            symbol
+            for item in open_checks(state, script)
+            if not isinstance(item.check, StoredIdeaCheck)
+            and _names(prepared, symbol := item.check.symbol)
+        ),
+        has_number=bool(find_numbers(message)),
+    )
+
+
+def next_hint(state: PracticeState) -> tuple[int, HintLevel] | None:
+    """(the step, the level) the hint control would give, or ``None``."""
+    if state.hints_used >= HINT_LIMIT:
+        return None
+    for position, step in enumerate(state.steps):
+        if position not in state.done_steps and not step.needs_reason:
+            if step.formula_revealed:
+                return None
+            return position, "formula" if step.nudged else "step"
+    return None
+
+
+def decide_coached(
+    state: PracticeState,
+    script: StoredScript,
+    action: Action,
+    readings: Readings | None,
+    judge: JudgeResult | None,
+) -> Transition:
+    if action == "open":
+        update = {"current": None, "step_names": safe_step_names(script)}
+        return Transition(state=state.model_copy(update=update), stage=COACHED, kind="open")
+    if action == "hint":
+        return _hint(state)
+    if action == "answer" and readings is not None and judge is not None:
+        return _answer(state, script, readings, judge)
+    raise ValueError(f"stage {COACHED} has no transition for {action!r}")
+
+
+def _hint(state: PracticeState) -> Transition:
+    turns = state.turns + 1
+    hint = next_hint(state)
+    if hint is None:
+        return Transition(
+            state=state.model_copy(update={"turns": turns}),
+            stage=COACHED,
+            kind="hint_offer",
+            offer="more_help",
+        )
+    position, level = hint
+    steps = list(state.steps)
+    steps[position] = _with_hint(steps[position], level)
+    used = state.hints_used + 1
+    return Transition(
+        state=state.model_copy(update={"steps": steps, "hints_used": used, "turns": turns}),
+        stage=COACHED,
+        kind="hint",
+        hint_given=level,
+        hint_step=position,
+        offer="more_help" if used >= HINT_LIMIT else None,
+    )
+
+
+def _offer(state: PracticeState) -> Offer:
+    return "hint" if next_hint(state) else "more_help"
+
+
+def _for_step(
+    judge: JudgeResult, checks: Sequence[OpenCheck], position: int
+) -> tuple[JudgeResult, frozenset[int]]:
+    """The flat judge result as one step's, and the checks it transcribed."""
+    local = {
+        number: item.check_index for number, item in enumerate(checks) if item.step == position
+    }
+    idea = [i.model_copy(update={"check": local[i.check]}) for i in judge.idea if i.check in local]
+    stated = [
+        s.model_copy(update={"check": local[s.check]}) for s in judge.stated if s.check in local
+    ]
+    return (
+        judge.model_copy(update={"idea": idea, "stated": stated}),
+        frozenset(item.check for item in stated),
+    )
+
+
+def _read_step(
+    state: PracticeState,
+    script: StoredScript,
+    position: int,
+    readings: Readings,
+    judge: JudgeResult,
+) -> _StepRead:
+    own_judge, stated = _for_step(judge, open_checks(state, script), position)
+    in_play = state.model_copy(update={"current": position})
+    read = _with_stated(in_play, script, readings.by_step[position], own_judge)
+    marks = _mark_step(in_play, script, read, own_judge)
+    ideas = {item.check for item in own_judge.idea if item.met}
+
+    def tied(index: int) -> bool:
+        check = script.steps[position].checks[index]
+        if isinstance(check, StoredIdeaCheck) or index in stated | ideas:
+            return True
+        if judge.matched_step == position or check.symbol in readings.named_symbols:
+            return True
+        weak = isinstance(check, StoredNumericCheck) and check.leak_check == "weak"
+        return check.symbol == script.answer.symbol and not weak
+
+    return _StepRead(marks, read, stated, frozenset(i for i in marks.met if tied(i)))
+
+
+def _answers(state: PracticeState, script: StoredScript, written: str) -> set[tuple[int, int]]:
+    """The open numeric checks ``written`` is a right answer to."""
+    found = set()
+    values = _student_values(state)
+    for item in open_checks(state, script):
+        if not isinstance(item.check, StoredNumericCheck):
+            continue
+        verdict = judge_numeric(
+            written,
+            item.check,
+            inputs=evaluation_inputs(script.steps[item.step], item.check_index),
+            reported=values,
+        )
+        if verdict.is_accepted or verdict.outcome == "too_coarse":
+            found.add((item.step, item.check_index))
+    return found
+
+
+def _accepted_texts(state: PracticeState, script: StoredScript) -> set[str]:
+    """What the student wrote for every numeric check already satisfied."""
+    return {
+        own.reported[check.symbol].text
+        for step, own in zip(script.steps, state.steps, strict=True)
+        for index, check in enumerate(step.checks)
+        if index in own.met and isinstance(check, StoredNumericCheck)
+    }
+
+
+@dataclass(frozen=True)
+class _Charge:
+    """What may be held against the one step the message is about."""
+
+    marks: _Marks  # only the errors that can cost a try
+    elsewhere: bool  # a number there answers another open check, and is not tied to it
+    unread: tuple[int, ...]  # checks whose wrong reading the judge did not back
+
+
+def _charge(
+    state: PracticeState,
+    script: StoredScript,
+    reads: dict[int, _StepRead],
+    target: int,
+    matched: bool,
+) -> _Charge:
+    """A numeric miss needs the judge's transcription and code's verdict on it."""
+    read = reads[target]
+    checks = script.steps[target].checks
+    credited = {(p, i) for p, r in reads.items() for i in r.credited}
+    used = _accepted_texts(state, script)
+    charged = {}
+    unread = []
+    elsewhere = False
+    for index, verdict in read.readings.numeric.items():
+        check = checks[index]
+        assert isinstance(check, StoredNumericCheck)
+        if verdict is None or not (verdict.is_miss or verdict.outcome == "early"):
+            continue
+        written = _written(verdict)
+        if written in used:
+            unread.append(index)
+        elif others := _answers(state, script, written):
+            elsewhere = elsewhere or not others & credited
+        elif matched and verdict.is_miss and index in read.stated:
+            charged[check.symbol] = verdict
+        else:
+            unread.append(index)
+    symbolic = any("correct" == v for r in reads.values() for v in r.readings.symbolic.values())
+    marks = replace(
+        read.marks,
+        wrong_numbers=charged,
+        wrong_symbolic=read.marks.wrong_symbolic and matched and not symbolic,
+    )
+    return _Charge(marks, elsewhere, tuple(unread))
+
+
+def _shown_verdicts(
+    script: StoredScript, position: int, read: _StepRead, charge: _Charge | None
+) -> tuple[CheckVerdict, ...]:
+    """What Hoot may say: what counted, and on the matched step what is off or half read."""
+
+    def shown(verdict: CheckVerdict) -> bool:
+        if verdict.check in read.credited:
+            return True
+        if charge is None:
+            return False
+        check = script.steps[position].checks[verdict.check]
+        if verdict.outcome == "wrong" and not isinstance(check, StoredNumericCheck):
+            return charge.marks.wrong_symbolic
+        if verdict.outcome in ("wrong", "wrong_unit"):
+            assert isinstance(check, StoredNumericCheck)
+            return check.symbol in charge.marks.wrong_numbers
+        return verdict.outcome in _HALF_READ or verdict.outcome == "unmet"
+
+    return tuple(v for v in read.marks.verdicts if shown(v))
+
+
+def _asks(read: _StepRead, charge: _Charge) -> tuple[Ask, ...]:
+    """Hoot asks about what was offered; a part not mentioned would say what to do next."""
+    asks = [
+        ask
+        for ask in charge.marks.asks
+        if ask.what in _HALF_READ.values() or (not read.credited and ask.check not in charge.unread)
+    ]
+    return (*asks, *(Ask("value", index) for index in charge.unread))
+
+
+def _answer(
+    state: PracticeState, script: StoredScript, readings: Readings, judge: JudgeResult
+) -> Transition:
+    kind = judge.kind
+    turns = state.turns + 1
+    reads = {p: _read_step(state, script, p, readings, judge) for p in readings.by_step}
+    reasoned = {reason.step for reason in judge.reasons}
+
+    steps = list(state.steps)
+    closing = []
+    for position, read in reads.items():
+        own = steps[position]
+        checks = script.steps[position].checks
+        met = set(own.met) | read.credited
+        # An explanation the judge accepted for an idea check is the reason too.
+        reason_ok = (
+            own.reason_ok
+            or position in reasoned
+            or any(isinstance(checks[i], StoredIdeaCheck) for i in met)
+        )
+        steps[position] = own.model_copy(update={"reason_ok": reason_ok})
+        if len(met) == len(checks) and reason_ok:
+            closing.append(position)
+    progress = bool(closing) or any(read.credited for read in reads.values())
+    same = state.model_copy(update={"steps": steps, "turns": turns})
+
+    declined = kind in _DECLINED
+    if declined and not progress:
+        if kind == "hint_request":
+            return Transition(state=same, stage=COACHED, kind="hint_offer", offer=_offer(same))
+        return Transition(
+            state=same, stage=COACHED, kind="question" if kind == "question" else "decline"
+        )
+
+    plan = state.plan
+    verdict = judge.plan_verdict
+    # Until a step is done, a plan that did not reach the answer may be restated.
+    restating = plan.stated and not plan.accepted and not state.done_steps
+    planning = not plan.stated or (restating and verdict in ("reaches", "fails"))
+    said = verdict if planning else None
+    quote = judge.plan_failing_quote if said == "fails" else None
+    if planning and not progress:
+        if kind == "give_up":
+            return Transition(state=same, stage=COACHED, kind="hint_offer", offer=_offer(same))
+        new_plan = Plan(
+            stated=plan.stated or said in ("reaches", "fails"), accepted=said == "reaches"
+        )
+        return Transition(
+            state=same.model_copy(update={"plan": new_plan}),
+            stage=COACHED,
+            kind="plan",
+            plan=said or "unclear",
+            plan_failing_quote=quote,
+        )
+
+    matched = judge.matched_step if judge.matched_step in reads else None
+    target = matched
+    if target is None and kind == "give_up":
+        target = next(iter(reads))
+    charge = None
+    miss = False
+    if target is not None:
+        charge = _charge(state, script, reads, target, matched is not None)
+        right_elsewhere = charge.elsewhere and not charge.marks.wrong_numbers
+        miss = not (declined or right_elsewhere) and _is_miss(kind, charge.marks, progress=progress)
+
+    for position, read in reads.items():
+        own = steps[position]
+        reported = dict(own.reported)
+        for index in read.credited:
+            check = script.steps[position].checks[index]
+            if isinstance(check, StoredNumericCheck):
+                reported[check.symbol] = read.marks.reported[check.symbol]
+        steps[position] = own.model_copy(
+            update={"met": sorted(set(own.met) | read.credited), "reported": reported}
+        )
+
+    say_mistake = None
+    offer: Offer | None = None
+    if miss:
+        assert target is not None and charge is not None
+        own = steps[target]
+        reported = dict(own.reported)
+        for symbol, wrong in charge.marks.wrong_numbers.items():
+            # A carried slip is charged once; a wrong unit has no usable value.
+            if wrong.outcome != "wrong_unit":
+                reported[symbol] = _reported(wrong)
+        say_mistake = None if own.mistake_said else target
+        steps[target] = own.model_copy(
+            update={"misses": own.misses + 1, "reported": reported, "mistake_said": True}
+        )
+
+    done = list(state.done_steps)
+    for position in closing:
+        steps[position] = _closed(steps[position])
+        done.append(position)
+    final = any(
+        not isinstance(check, StoredIdeaCheck) and check.symbol == script.answer.symbol
+        for position in done
+        for check in script.steps[position].checks
+    )
+    closed = list(closing)
+    if final:
+        for position in range(len(steps)):
+            if position not in done:
+                steps[position] = _closed(steps[position], own_route=not steps[position].hints)
+                done.append(position)
+                closed.append(position)
+
+    owing = []
+    for position, read in reads.items():
+        if position in done:
+            continue
+        needs_reason = len(steps[position].met) == len(script.steps[position].checks)
+        steps[position] = steps[position].model_copy(update={"needs_reason": needs_reason})
+        if needs_reason and (read.credited or position == matched):
+            owing.append(position)
+
+    completes = len(done) == len(steps)
+    new_state = state.model_copy(
+        update={
+            "done_steps": done,
+            "steps": steps,
+            "turns": turns,
+            "plan": Plan(stated=True, accepted=plan.accepted or said == "reaches"),
+        }
+    )
+    new_state = new_state.model_copy(update={"summary": build_summary(new_state)})
+
+    if miss:
+        focus = target
+    elif owing:
+        focus = matched if matched in owing else owing[0]
+    elif matched is not None:
+        focus = matched
+    else:
+        focus = closed[0] if closed else None
+
+    outcome_kind: TransitionKind = "feedback"
+    verdicts: tuple[CheckVerdict, ...] = ()
+    asks: tuple[Ask, ...] = ()
+    gave_up = miss and kind == "give_up"
+    if gave_up or (miss and target is not None and steps[target].misses > 1):
+        offer = _offer(new_state)
+    if charge is not None and charge.elsewhere and not miss and not progress:
+        focus, asks = None, (Ask("which_step", 0),)
+    else:
+        if focus is not None:
+            about_it = charge if focus == matched and not declined else None
+            verdicts = _shown_verdicts(script, focus, reads[focus], about_it)
+        if focus in owing and not miss:
+            asks = (Ask("reason", len(script.steps[focus].checks) - 1),)
+        elif charge and focus is not None and focus == matched and focus not in done:
+            asks = () if declined or gave_up else _asks(reads[focus], charge)
+        elif matched is None and not (progress or miss):
+            if judge.matched_step in state.done_steps:
+                outcome_kind = "question"
+            elif not judge.verifiable:
+                outcome_kind = "unverifiable"
+            elif readings.has_number:
+                asks = (Ask("which_step", 0),)
+
+    return Transition(
+        state=new_state,
+        stage=COACHED,
+        kind="ask" if asks and not miss else outcome_kind,
+        miss=miss,
+        verdicts=verdicts,
+        asks=asks,
+        closed_steps=tuple(closed),
+        say_mistake=say_mistake,
+        completes=completes,
+        offer=offer,
+        plan=said,
+        plan_failing_quote=quote,
+        step=focus,
+    )
+
+
+def _closed(step: StepState, *, own_route: bool = False) -> StepState:
+    return step.model_copy(
+        update={
+            "outcome": "hint" if step.hints else "own",
+            "retried": step.retried or step.misses > 0,
+            "needs_reason": False,
+            "own_route": own_route,
+        }
+    )

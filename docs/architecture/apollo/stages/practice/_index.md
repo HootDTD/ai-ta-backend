@@ -25,6 +25,7 @@ call time.
 |---|---|---|
 | [routes](routes.md) | Turn API (JSON and SSE), the order of a turn, session-snapshot additions | `routes.py`, `turn.py`, `stream.py`, `snapshot.py` |
 | [engine](engine.md) | Stored state, what a turn decides, the practice view | `state.py`, `engine.py`, `view.py` |
+| [coached](coached.md) | Stage 3: plan, own order, three hints, when a miss is charged | `coached.py` |
 | [turn-store](turn-store.md) | A turn's transactions; completion, recap and XP | `turn_store.py`, `finish.py` |
 | [sources-and-leaks](sources-and-leaks.md) | Leak checks on Hoot's text; a step's sources and chips; formula names | `leak_checks.py`, `citations.py`, `formula_names.py` |
 | [tutor](tutor.md) | Hoot's judge and writer calls, their payloads, the code-written fallback | `tutor.py`, `tutor_prompt.py` |

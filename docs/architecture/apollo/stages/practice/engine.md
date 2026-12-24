@@ -1,12 +1,13 @@
 ---
 doc: apollo/stages/practice/engine
-description: The stored practice state, the code that decides what one turn does (Walkthrough, Guided, dropping down), and the practice view sent to the client.
+description: The stored practice state, the code that decides what one turn does at Walkthrough and Guided (and dropping down), and the practice view sent to the client.
 owns:
   - apollo/stages/practice/state.py
   - apollo/stages/practice/engine.py
   - apollo/stages/practice/view.py
 related:
   - apollo/stages/practice/_index
+  - apollo/stages/practice/coached
   - apollo/stages/rounding
   - apollo/stages/script_schema
   - apollo/persistence/stage-models
@@ -22,7 +23,7 @@ Pure code: no database, no model call, no SymPy.
 
 - `state`: `PracticeState` and its parts (the `app.stage_attempts.practice_state`
   shape), `new_state`, `load_state` (empty object gives `None`), `dump_state`,
-  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2. Indexes are 0-based here and
+  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2, `HINT_LIMIT` 3. Indexes are 0-based here and
   1-based on the wire.
 - `engine.refuse(action, *, stage, opened, turns, pending)`: error code or
   `None`.
@@ -31,10 +32,12 @@ Pure code: no database, no model call, no SymPy.
 - `engine.verify_quotes(judge, message) -> JudgeResult`: an accepting verdict
   without the student's own words (whitespace aside) is downgraded, and a
   `stated` item is dropped unless its quote is in the message, its number is
-  whole in the quote and a non-empty unit is backed by text in the quote.
+  whole in the quote and a non-empty unit is backed by text in the quote. A
+  `reasons` row needs its words too, `reaches` without a verbatim `plan_quote`
+  becomes `unclear`, and an invented `plan_failing_quote` is cleared.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
-  for `open`, `answer`, `hint` (Guided) and `more_help`. A `retry` is decided as
-  the action it re-runs.
+  for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
+  is decided as the action it re-runs. Stage 3 goes to [coached](coached.md).
 - `engine.next_hint(step)`: `nudge`, `formula` or `None`.
 - `view.practice_view(...)`: names and statuses only, plus `in_flight`.
 
@@ -96,11 +99,12 @@ a step that had one stays `retried`. In Walkthrough a step with all checks met
 closes, which can complete the problem. A drop leaves at least 10 turns under
 `TURN_LIMIT`.
 
-## Plug points for Coached
+## Coached
 
-`_needs_judge_coached` and `_decide_coached` raise `NotImplementedError`. Also
-theirs: `view`'s `steps`, `hints`, `next_hint` and `awaiting`, which are still
-Walkthrough's at stage 3.
+At stage 3 `read_message` (with `current` null), `needs_judge` (always true) and
+`decide` hand over to [coached](coached.md). The view then lists only done
+steps, numbered in the order they were done, awaits `plan` until one is stated,
+and has `hints.limit` 3 and `next_hint` `step`, `formula` or null.
 
 ## Tests
 

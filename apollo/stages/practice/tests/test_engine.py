@@ -6,7 +6,7 @@ import logging
 
 import pytest
 
-from apollo.stages.model import COACHED, WALKTHROUGH
+from apollo.stages.model import WALKTHROUGH
 from apollo.stages.practice.engine import (
     Action,
     Ask,
@@ -373,18 +373,6 @@ def test_refusals_match_the_action_table(
     action: Action, stage: int, opened: bool, turns: int, pending: bool, code: str | None
 ) -> None:
     assert refuse(action, stage=stage, opened=opened, turns=turns, pending=pending) == code
-
-
-@pytest.mark.parametrize("stage", [COACHED])
-def test_stages_two_and_three_are_not_built_yet(stage: int) -> None:
-    script = build.fluid_numeric()
-    state = build.opened(script).state
-    readings = read_message(state, script, "4 m/s")
-
-    with pytest.raises(NotImplementedError):
-        needs_judge(state, script, stage, readings)
-    with pytest.raises(NotImplementedError):
-        decide(state, script, stage, "answer", readings, None)
 
 
 def test_each_decision_logs_once_without_student_text(caplog: pytest.LogCaptureFixture) -> None:

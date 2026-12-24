@@ -1,0 +1,75 @@
+---
+doc: apollo/stages/practice/coached
+description: Stage 3, Coached - the plan, steps worked in the student's own order, three hints, and what it takes to charge a miss when the step is only the judge's guess.
+owns:
+  - apollo/stages/practice/coached.py
+related:
+  - apollo/stages/practice/_index
+  - apollo/stages/practice/engine
+  - apollo/stages/practice/turn-store
+  - apollo/stages/script_schema
+last_verified: 2026-12-24
+stub: false
+---
+
+# apollo/stages/practice/coached
+
+Pure code, no model call. It builds on `engine`'s types and helpers, so `engine`
+imports it only inside `read_message` and `decide`.
+
+## Interface
+
+- `open_checks(state, script)`: the unmet checks of undone steps as
+  `OpenCheck(step, check_index, check)`. A position in it is the **flat check
+  number** the judge uses in `idea` and `stated`. `matched_step` and
+  `reasons[].step` are 0-based step positions.
+- `read_coached(state, script, message)`: `Readings` with `by_step` (the
+  ordinary reading of each undone step), `named_symbols` and `has_number`.
+- `next_hint(state)`: `(step, "step" | "formula")` or `None`.
+- `decide_coached(state, script, action, readings, judge)` for `open`, `answer`
+  and `hint`. `more_help` is the engine's drop.
+
+## Rules
+
+- `state.current` stays null. The judge is asked on every answer. The result
+  says which step its verdicts and asks are about in `Transition.step`.
+- **Credit.** A result code accepts counts only when tied to its check: an idea
+  or `stated` item names the check, `matched_step` is its step, the message
+  writes `<symbol> =`, or it is the final answer (not for a `weak` one). So a
+  repeated given closes nothing.
+- **Reason.** A step closes when its checks are met and its reason is given: a
+  verified `reasons` row, now or earlier, or a met idea check. Without it, `ask
+  reason`. Several steps may close in one message.
+- **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
+  words, anything else waits. No miss, and a give-up offers a hint. A credited
+  result also starts the attempt. While no step is done, an unaccepted plan may
+  be restated.
+- **Miss**, at most one a turn. A number costs a try only when the judge
+  transcribed it for a check of `matched_step`, code finds it wrong there, no
+  open check of any step takes it (else `ask which_step`) and it was not already
+  accepted. A wrong reading the judge did not back is `ask value`. An unmet idea
+  on `matched_step`, or a give-up (charged to the first undone step without a
+  match), is a miss as in `engine`. A declined message is never one.
+- The usual mistake goes with a step's first miss. A hint or "I need more help"
+  is offered from the second miss and on a give-up. No step is ever `shown`.
+- `matched_step` null with nothing credited: `unverifiable` when the judge says
+  the route cannot be checked, else `ask which_step` if there is a number. A
+  done `matched_step` is a question.
+- A charged give-up asks nothing, and a question only for a missing reason. Once
+  something on a step counted, Hoot does not ask for its other parts: that would
+  say what to do next.
+- **Completion.** Every step closed, or the final answer's step closes. Then the
+  steps left close as `hint`, or as `own` with `own_route`.
+- **Hints.** Three for the attempt. Each goes to the first undone step that does
+  not owe its reason: name and nudge (`step`), then its formula. A step with
+  both, or none left, is a `hint_offer` for `more_help` and spends nothing. The
+  third also offers `more_help`.
+
+## Tests
+
+`practice/tests/test_coached.py`, `test_coached_properties.py`,
+`test_coached_recap.py`.
+
+## Env flags
+
+None.

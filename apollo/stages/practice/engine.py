@@ -2,8 +2,8 @@
 
 Pure: no database, no model call, no SymPy. The judge only reports what the
 student said; every number is judged by ``numeric_verdict`` and every
-transition is made here. Walkthrough and Guided share one path; Coached is the
-plug points ``_needs_judge_coached`` and ``_decide_coached``.
+transition is made here. Walkthrough and Guided share one path; Coached, which
+has no step in play, is ``coached.py``.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import dataclasses
 import logging
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal, NamedTuple
 
@@ -54,10 +54,20 @@ Action = Literal["open", "answer", "hint", "more_help", "retry"]
 RefusalCode = Literal["action_not_allowed", "practice_turn_conflict", "turn_limit_reached"]
 JudgeKind = Literal["answer", "question", "give_up", "off_topic", "hint_request"]
 TransitionKind = Literal[
-    "open", "feedback", "question", "ask", "decline", "hint", "hint_offer", "drop_down"
+    "open",
+    "feedback",
+    "question",
+    "ask",
+    "decline",
+    "hint",
+    "hint_offer",
+    "drop_down",
+    "plan",
+    "unverifiable",
 ]
+PlanVerdict = Literal["reaches", "fails", "unclear"]
 AskWhat = Literal["digits", "unit", "which_number", "value", "plain_form", "reason", "which_step"]
-HintLevel = Literal["nudge", "formula"]
+HintLevel = Literal["nudge", "formula", "step"]  # step: name and nudge, Coached
 Offer = Literal["hint", "more_help"]
 
 # A number code could not read in full. It is asked again and never a miss.
@@ -94,6 +104,13 @@ class StatedValue(_JudgeModel):
     quote: str
 
 
+class StepReason(_JudgeModel):
+    """The student's words saying why, for one step. Coached only."""
+
+    step: int
+    quote: str
+
+
 class JudgeResult(_JudgeModel):
     """The judge's answer. It has no field that says a number is right or wrong."""
 
@@ -106,8 +123,10 @@ class JudgeResult(_JudgeModel):
     named_formula: bool = False
     matched_step: int | None = None
     verifiable: bool = True
-    plan_verdict: Literal["reaches", "fails", "unclear"] | None = None
+    plan_verdict: PlanVerdict | None = None
     plan_failing_quote: str | None = None
+    plan_quote: str | None = None
+    reasons: list[StepReason] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -119,6 +138,10 @@ class Readings:
     symbolic: Mapping[int, SymbolicVerdict]  # unmet symbolic checks of the current step
     early: Mapping[str, NumericVerdict]  # results of later steps, by symbol
     names_formula: bool = False  # the message writes this step's formula name
+    # Coached only: one reading per undone step, and what belongs to the whole message.
+    by_step: Mapping[int, Readings] = field(default_factory=dict)
+    named_symbols: frozenset[str] = frozenset()  # written as "<symbol> ="
+    has_number: bool = False
 
 
 class _Open(NamedTuple):
@@ -162,6 +185,9 @@ class Transition:
     hint_step: int | None = None
     offer: Offer | None = None
     chose_formula: bool = False  # the judge's word only: it reveals no name
+    plan: PlanVerdict | None = None
+    plan_failing_quote: str | None = None
+    step: int | None = None  # Coached: the step ``verdicts`` and ``asks`` are about
 
 
 def refuse(
@@ -186,7 +212,10 @@ def read_message(state: PracticeState, script: StoredScript, message: str) -> Re
     neither a miss nor a question for the check that was being read.
     """
     current = state.current
-    assert current is not None  # a finished attempt takes no turns
+    if current is None:  # Coached; a finished attempt takes no turns
+        from apollo.stages.practice.coached import read_coached  # it imports this module
+
+        return read_coached(state, script, message)
     step = script.steps[current]
     met = set(state.steps[current].met)
     values = _student_values(state)
@@ -387,6 +416,11 @@ def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
         words = " ".join((quote or "").split())
         return bool(words) and words in said
 
+    plan = judge.plan_verdict
+    if plan == "reaches" and not quoted(judge.plan_quote):
+        plan = "unclear"
+    failing = judge.plan_failing_quote
+
     return judge.model_copy(
         update={
             "idea": [
@@ -395,6 +429,9 @@ def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
             ],
             "stated": [item for item in judge.stated if _is_transcribed(item, message)],
             "gave_reason": judge.gave_reason and quoted(judge.reason_quote),
+            "reasons": [item for item in judge.reasons if quoted(item.quote)],
+            "plan_verdict": plan,
+            "plan_failing_quote": failing if quoted(failing) else None,
         }
     )
 
@@ -403,8 +440,8 @@ def needs_judge(state: PracticeState, script: StoredScript, stage: int, readings
     """Whether code cannot decide this answer alone."""
     if stage == GUIDED:
         return _needs_judge_guided(state, script, readings)
-    if stage == COACHED:
-        return _needs_judge_coached(state, script, readings)
+    if stage == COACHED:  # the plan, the order and the reasons are all the judge's to read
+        return True
     assert state.current is not None
     met = state.steps[state.current].met
     open_idea = any(
@@ -430,10 +467,6 @@ def _needs_judge_guided(state: PracticeState, script: StoredScript, readings: Re
     )
 
 
-def _needs_judge_coached(state: PracticeState, script: StoredScript, readings: Readings) -> bool:
-    raise NotImplementedError("Coached turns are not built yet")
-
-
 def decide(
     state: PracticeState,
     script: StoredScript,
@@ -450,7 +483,9 @@ def decide(
     if action == "more_help":
         result = _drop_down(state, script, stage)
     elif stage == COACHED:
-        result = _decide_coached(state, script, action, readings, judge)
+        from apollo.stages.practice.coached import decide_coached  # it imports this module
+
+        result = decide_coached(state, script, action, readings, judge)
     elif action == "open":
         result = _open_in_order(state, script, stage)
     elif action == "answer" and readings is not None:
@@ -468,16 +503,6 @@ def decide(
         list(result.closed_steps),
     )
     return result
-
-
-def _decide_coached(
-    state: PracticeState,
-    script: StoredScript,
-    action: Action,
-    readings: Readings | None,
-    judge: JudgeResult | None,
-) -> Transition:
-    raise NotImplementedError("Coached turns are not built yet")
 
 
 def _open_in_order(state: PracticeState, script: StoredScript, stage: int) -> Transition:
@@ -504,7 +529,7 @@ def next_hint(step: StepState) -> HintLevel | None:
 
 
 def _with_hint(step: StepState, level: HintLevel) -> StepState:
-    given = "nudged" if level == "nudge" else "formula_revealed"
+    given = "formula_revealed" if level == "formula" else "nudged"
     return step.model_copy(update={given: True, "hints": step.hints + 1})
 
 

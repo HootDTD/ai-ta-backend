@@ -1,16 +1,17 @@
 """The ``practice`` object of the turn API and the session snapshot (contracts 6.4).
 
-Names and statuses only: no values, no script text, no score. Coached still
-has Walkthrough's ``steps``, ``hints``, ``next_hint`` and ``awaiting``.
+Names and statuses only: no values, no script text, no score. Coached lists
+only the steps already done, so nothing is shown about what is left.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from apollo.stages.model import GUIDED
+from apollo.stages.model import COACHED, GUIDED
+from apollo.stages.practice import coached
 from apollo.stages.practice.engine import next_hint
-from apollo.stages.practice.state import PracticeState
+from apollo.stages.practice.state import HINT_LIMIT, PracticeState
 
 
 def practice_view(
@@ -26,11 +27,21 @@ def practice_view(
 ) -> dict[str, Any]:
     """``state`` is ``None`` until the attempt is opened."""
     awaiting = None if finished else "answer" if opened else "open"
-    guided = stage == GUIDED
-    playing = guided and opened and not finished
+    at_coached = stage == COACHED
+    playing = opened and not finished
     hint = None
-    if playing and state is not None and state.current is not None:
-        hint = next_hint(state.steps[state.current])
+    if playing and state is not None:
+        if at_coached:
+            if not state.plan.stated:
+                awaiting = "plan"
+            coached_hint = coached.next_hint(state)
+            hint = coached_hint[1] if coached_hint else None
+        elif stage == GUIDED and state.current is not None:
+            hint = next_hint(state.steps[state.current])
+    if at_coached:
+        steps = _done_steps(state)
+    else:
+        steps = _steps(state, every=stage == GUIDED)
     return {
         "rev": rev,
         "stage": stage,
@@ -38,14 +49,31 @@ def practice_view(
         "opened": opened,
         "finished": finished,
         "awaiting": awaiting,
-        "steps": _steps(state, every=guided),
-        "hints": {"used": state.hints_used if state else 0, "limit": None},
+        "steps": steps,
+        "hints": {
+            "used": state.hints_used if state else 0,
+            "limit": HINT_LIMIT if at_coached else None,
+        },
         "next_hint": hint,
         "can_ask_hint": hint is not None,
-        "can_drop_down": playing,
+        "can_drop_down": playing and stage in (GUIDED, COACHED),
         "pending": pending,
         "in_flight": in_flight,
     }
+
+
+def _done_steps(state: PracticeState | None) -> list[dict[str, Any]]:
+    """Numbered in the order they were done, so a gap gives nothing away."""
+    if state is None:
+        return []
+    return [
+        {
+            "index": number,
+            "name": state.step_names[position],
+            "status": state.steps[position].outcome,
+        }
+        for number, position in enumerate(state.done_steps, start=1)
+    ]
 
 
 def _steps(state: PracticeState | None, *, every: bool) -> list[dict[str, Any]]:

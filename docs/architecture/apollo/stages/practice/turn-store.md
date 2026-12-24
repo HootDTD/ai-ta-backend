@@ -7,6 +7,7 @@ owns:
 related:
   - apollo/stages/practice/_index
   - apollo/stages/practice/engine
+  - apollo/stages/practice/coached
   - apollo/stages/practice/routes
   - apollo/persistence/progress-repo
   - apollo/persistence/stage-models
@@ -65,13 +66,16 @@ recap, the reply row, `apply_xp(commit=False)` and the session phase `REPORT`.
   quarter when another attempt at the same problem and stage was completed.
 - The stored recap has no `progress` and no `next.ready`. `serve_recap` adds
   both, readiness from today's picker pool with the picker's reason texts.
+- Recap: steps the final answer closed in Coached (`own_route`) are one row,
+  "Your own route", where the first of them is; rows are numbered 1..n.
+  `mistakes` covers steps with a miss or `retried`, so a drop keeps them.
 - No grade: no attempt result, diagnostic report, grading run or learner-model
   row. `read_progress` only reads; `load_progress` would commit.
 
 ## Tests
 
-`practice/tests/test_turn_store.py`, `test_finish.py`, `test_snapshot.py`
-(SQLite); `tests/database/test_apollo_practice_turn_store_postgres.py`
+`practice/tests/test_turn_store.py`, `test_finish.py`, `test_coached_recap.py`,
+`test_snapshot.py` (SQLite); `tests/database/test_apollo_practice_turn_store_postgres.py`
 (concurrency) and `test_apollo_practice_runtime_postgres.py` (row security).
 
 ## Env flags

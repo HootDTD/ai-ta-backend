@@ -1,0 +1,496 @@
+"""Stage 3, Coached: decided by code (contracts 6.5, spec "Stage 3")."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import pytest
+
+from apollo.stages.model import COACHED, GUIDED
+from apollo.stages.practice.coached import open_checks
+from apollo.stages.practice.engine import (
+    Action,
+    Ask,
+    IdeaJudgement,
+    JudgeKind,
+    JudgeResult,
+    StatedValue,
+    StepReason,
+    Transition,
+    decide,
+    needs_judge,
+    read_message,
+    verify_quotes,
+)
+from apollo.stages.practice.state import PracticeState
+from apollo.stages.practice.tests import _builders as build
+from apollo.stages.practice.tests._builders import Turn
+from apollo.stages.practice.view import practice_view
+from apollo.stages.script_schema import StoredNumericCheck, StoredScript
+
+
+def _judged(
+    kind: JudgeKind = "answer",
+    *,
+    matched: int | None = None,
+    stated: Sequence[tuple[int, str, str]] = (),
+    reasons: Sequence[int] = (),
+    met: Sequence[int] = (),
+    unmet: Sequence[int] = (),
+    verifiable: bool = True,
+) -> JudgeResult:
+    """A verified judge result. ``stated``, ``met`` and ``unmet`` use flat check numbers."""
+    return JudgeResult(
+        kind=kind,
+        matched_step=matched,
+        stated=[StatedValue(check=k, number=n, unit=u, quote=n) for k, n, u in stated],
+        reasons=[StepReason(step=step, quote="x") for step in reasons],
+        idea=[
+            *(IdeaJudgement(check=k, met=True, evidence_quote="x") for k in met),
+            *(IdeaJudgement(check=k, met=False) for k in unmet),
+        ],
+        verifiable=verifiable,
+    )
+
+
+def _open(script: StoredScript) -> PracticeState:
+    return build.opened(script, stage=COACHED).state
+
+
+def _say(
+    state: PracticeState, script: StoredScript, message: str, result: JudgeResult | None = None
+) -> Transition:
+    return build.answer(state, script, Turn(message, result or _judged()), stage=COACHED)
+
+
+def _act(state: PracticeState, script: StoredScript, action: Action) -> Transition:
+    return decide(state, script, COACHED, action, None, None)
+
+
+def _planned(script: StoredScript) -> PracticeState:
+    result = _judged().model_copy(update={"plan_verdict": "reaches", "plan_quote": "x"})
+    return _say(_open(script), script, "continuity, then pressure", result).state
+
+
+def _view(state: PracticeState) -> dict[str, object]:
+    return practice_view(
+        state=state,
+        rev=1,
+        stage=COACHED,
+        started_stage=COACHED,
+        opened=True,
+        finished=False,
+        pending=None,
+        in_flight=False,
+    )
+
+
+def test_open_has_no_step_in_play_and_the_judge_reads_every_message() -> None:
+    script = build.fluid_numeric()
+
+    result = build.opened(script, stage=COACHED)
+
+    assert (result.kind, result.stage, result.entered_step) == ("open", COACHED, None)
+    assert result.state.current is None
+    readings = read_message(result.state, script, "4 m/s")
+    assert needs_judge(result.state, script, COACHED, readings)
+    assert sorted(readings.by_step) == [0, 1]
+
+
+def test_flat_check_numbers_run_over_the_unmet_checks_of_undone_steps() -> None:
+    script = build.fluid()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0, reasons=[0])).state
+
+    assert [(c.step, c.check_index) for c in open_checks(state, script)] == [(1, 0), (2, 0)]
+
+
+def test_plan_that_reaches_is_accepted_and_one_that_fails_names_only_the_students_words() -> None:
+    script = build.fluid_numeric()
+    message = "I will just add the areas together"
+    raw = _judged().model_copy(
+        update={"plan_verdict": "fails", "plan_failing_quote": "add the areas together"}
+    )
+
+    failed = _say(_open(script), script, message, verify_quotes(raw, message))
+    invented = verify_quotes(
+        raw.model_copy(update={"plan_failing_quote": "use Bernoulli"}), message
+    )
+
+    assert (failed.kind, failed.plan, failed.miss) == ("plan", "fails", False)
+    assert failed.plan_failing_quote == "add the areas together"
+    assert failed.state.plan.stated and not failed.state.plan.accepted
+    assert failed.verdicts == () and failed.asks == () and failed.hint_given is None
+    assert invented.plan_failing_quote is None
+    assert _planned(script).plan.accepted
+
+
+def test_accepted_plan_without_a_verbatim_quote_is_unclear() -> None:
+    script = build.fluid_numeric()
+    message = "I do not know how to start"
+    raw = JudgeResult(
+        kind="answer",
+        plan_verdict="reaches",
+        plan_quote="use continuity",
+        reasons=[StepReason(step=0, quote="mass is kept")],
+    )
+
+    checked = verify_quotes(raw, message)
+    result = _say(_open(script), script, message, checked)
+
+    assert checked.plan_verdict == "unclear" and checked.reasons == []
+    assert verify_quotes(raw.model_copy(update={"plan_quote": None}), message).plan_verdict == (
+        "unclear"
+    )
+    assert (result.kind, result.plan) == ("plan", "unclear")
+    assert not result.state.plan.stated and not result.state.steps[0].reason_ok
+    assert _view(result.state)["awaiting"] == "plan"
+
+
+def test_student_may_restate_or_start_working_after_a_failed_plan() -> None:
+    script = build.fluid_numeric()
+    fails = _judged().model_copy(update={"plan_verdict": "fails"})
+    reaches = _judged().model_copy(update={"plan_verdict": "reaches", "plan_quote": "x"})
+    state = _say(_open(script), script, "add the areas", fails).state
+
+    restated = _say(state, script, "use continuity, then pressure", reaches)
+    working = _say(state, script, "v2 = 4 m/s", _judged(matched=0))
+
+    assert restated.kind == "plan" and restated.state.plan.accepted
+    assert working.state.steps[0].met == [0] and working.asks == (Ask("reason", 0),)
+    assert _view(working.state)["awaiting"] == "answer"
+
+
+def test_a_result_before_any_plan_starts_the_attempt() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_open(script), script, "v2 = 4 m/s", _judged(matched=0, reasons=[0]))
+
+    assert result.state.plan.stated and result.closed_steps == (0,)
+
+
+def test_steps_close_in_the_students_own_order() -> None:
+    script = build.fluid()
+
+    level = _say(_planned(script), script, "the pipe is level", _judged(matched=1, met=[1]))
+    speed = _say(level.state, script, "4 m/s as mass is kept", _judged(matched=0, reasons=[0]))
+
+    assert level.closed_steps == (1,) and speed.closed_steps == (0,)
+    assert speed.state.done_steps == [1, 0] and speed.state.current is None
+    assert [s.outcome for s in speed.state.steps] == ["own", "own", None]
+
+
+def test_one_message_can_close_two_steps() -> None:
+    script = build.fluid()
+
+    result = _say(
+        _planned(script),
+        script,
+        "4 m/s, and the pipe is level",
+        _judged(matched=0, met=[1], reasons=[0]),
+    )
+
+    assert result.closed_steps == (0, 1) and not result.completes
+
+
+def test_a_restated_given_closes_nothing() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_planned(script), script, "the figure is 4 m/s", _judged(reasons=[0]))
+
+    assert result.closed_steps == () and result.state.steps[0].met == []
+    assert result.state.steps[0].reported == {} and result.verdicts == ()
+    assert (result.miss, result.asks) == (False, (Ask("which_step", 0),))
+
+
+@pytest.mark.parametrize(
+    ("message", "matched", "check"),
+    [
+        ("4 m/s", 1, 1),  # the speed, an earlier step, filed under the pressure
+        ("4 m/s", 1, None),
+        ("194000 Pa", 0, 0),  # the pressure, a later step, filed under the speed
+        ("194000 Pa", 0, None),
+        ("4 m/s", 0, 1),  # right matched step, wrong stated check
+    ],
+)
+def test_right_value_tied_to_the_wrong_step_is_never_a_miss(
+    message: str, matched: int, check: int | None
+) -> None:
+    script = build.fluid_numeric()
+    number, unit = message.split()
+    stated = [] if check is None else [(check, number, unit)]
+
+    result = _say(_planned(script), script, message, _judged(matched=matched, stated=stated))
+
+    assert not result.miss and result.say_mistake is None
+    assert all(step.misses == 0 for step in result.state.steps)
+    assert not any(v.outcome in ("wrong", "wrong_unit") for v in result.verdicts)
+
+
+def test_a_number_that_answers_another_step_is_asked_which_step() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_planned(script), script, "4 m/s", _judged(matched=1, stated=[(1, "4", "m/s")]))
+
+    assert result.asks == (Ask("which_step", 0),) and result.step is None
+
+
+def test_a_number_already_accepted_is_not_charged_against_another_step() -> None:
+    script = build.fluid_numeric()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0, reasons=[0])).state
+
+    result = _say(state, script, "4 m/s", _judged(matched=1, stated=[(0, "4", "m/s")]))
+
+    assert not result.miss and result.state.steps[1].misses == 0
+
+
+def test_a_wrong_number_the_judge_did_not_transcribe_is_asked_again() -> None:
+    script = build.fluid_numeric()
+    state = _planned(script)
+
+    silent = _say(state, script, "5 m/s", _judged(matched=0))
+    charged = _say(state, script, "5 m/s", _judged(matched=0, stated=[(0, "5", "m/s")]))
+
+    assert (silent.miss, silent.asks, silent.say_mistake) == (False, (Ask("value", 0),), None)
+    assert silent.verdicts == () and silent.state.steps[0].reported == {}
+    assert charged.miss and (charged.step, charged.say_mistake) == (0, 0)
+    assert [v.outcome for v in charged.verdicts] == ["wrong"]
+    assert charged.state.steps[0].reported["v2"].value == "5"
+
+
+def test_two_misses_never_show_the_step() -> None:
+    script = build.fluid_numeric()
+    wrong = _judged(matched=0, stated=[(0, "5", "m/s")])
+
+    first = _say(_planned(script), script, "5 m/s", wrong)
+    second = _say(first.state, script, "5 m/s", wrong)
+    third = _say(second.state, script, "5 m/s", wrong)
+
+    assert [t.miss for t in (first, second, third)] == [True, True, True]
+    assert [t.say_mistake for t in (first, second, third)] == [0, None, None]
+    assert (first.offer, second.offer, third.offer) == (None, "hint", "hint")
+    assert third.state.steps[0].outcome is None and third.closed_steps == ()
+
+
+def test_giving_up_is_charged_to_the_first_undone_step_and_offers_help() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_planned(script), script, "no idea", _judged("give_up"))
+
+    assert result.miss and (result.step, result.say_mistake, result.offer) == (0, 0, "hint")
+    assert result.asks == ()
+
+
+def test_an_unmet_idea_is_a_miss_on_the_matched_step_only() -> None:
+    script = build.fluid()
+    state = _planned(script)
+
+    matched = _say(state, script, "it is warm", _judged(matched=1, unmet=[1]))
+    unmatched = _say(state, script, "it is warm", _judged(unmet=[1]))
+
+    assert matched.miss and matched.state.steps[1].misses == 1
+    assert not unmatched.miss
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected", "offer"),
+    [
+        ("off_topic", "decline", None),
+        ("question", "question", None),
+        ("hint_request", "hint_offer", "hint"),
+    ],
+)
+def test_a_message_that_answers_nothing_changes_only_the_turn_count(
+    kind: JudgeKind, expected: str, offer: str | None
+) -> None:
+    script = build.fluid_numeric()
+    state = _planned(script)
+
+    result = _say(state, script, "hm?", _judged(kind, matched=0))
+
+    assert (result.kind, result.offer, result.miss) == (expected, offer, False)
+    assert result.state == state.model_copy(update={"turns": state.turns + 1})
+
+
+def test_giving_up_on_the_plan_is_no_miss_and_offers_a_hint() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_open(script), script, "no idea", _judged("give_up"))
+
+    assert (result.kind, result.offer, result.miss) == ("hint_offer", "hint", False)
+
+
+def test_a_message_about_a_done_step_is_a_question() -> None:
+    script = build.fluid_numeric()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0, reasons=[0])).state
+
+    result = _say(state, script, "why was that 9?", _judged(matched=0))
+
+    assert (result.kind, result.miss) == ("question", False)
+
+
+def test_route_code_cannot_check_is_no_miss() -> None:
+    script = build.fluid_numeric()
+    state = _planned(script)
+
+    other = _say(state, script, "the momentum flux is 37", _judged(verifiable=False))
+    unplaced = _say(state, script, "I got 37", _judged())
+
+    assert (other.kind, other.miss, other.asks) == ("unverifiable", False, ())
+    assert (unplaced.miss, unplaced.asks) == (False, (Ask("which_step", 0),))
+
+
+def test_bare_final_answer_is_asked_why() -> None:
+    script = build.fluid_numeric()
+
+    result = _say(_open(script), script, "194000 Pa")
+
+    assert (result.kind, result.completes, result.step) == ("ask", False, 1)
+    assert result.asks == (Ask("reason", 0),)
+    assert result.state.steps[1].needs_reason and result.closed_steps == ()
+
+
+def test_final_answer_with_a_reason_completes_and_closes_the_rest_as_own_route() -> None:
+    script = build.fluid_numeric()
+    state = _say(_open(script), script, "194000 Pa").state
+
+    result = _say(state, script, "because the speed rises", _judged(reasons=[1]))
+
+    assert result.completes and result.closed_steps == (1, 0)
+    assert [(s.outcome, s.own_route) for s in result.state.steps] == [
+        ("own", True),
+        ("own", False),
+    ]
+    assert result.state.summary.hinted_or_retried == 0
+
+
+def test_a_weak_final_answer_needs_a_tie() -> None:
+    script = build.fluid_numeric()
+    speed, pressure = script.steps
+    check = pressure.checks[0]
+    assert isinstance(check, StoredNumericCheck)
+    weak = pressure.model_copy(update={"checks": [check.model_copy(update={"leak_check": "weak"})]})
+    script = script.model_copy(update={"steps": [speed, weak]})
+    state = _planned(script)
+
+    untied = _say(state, script, "194000 Pa", _judged(reasons=[1]))
+    tied = _say(state, script, "194000 Pa", _judged(matched=1, reasons=[1]))
+
+    assert untied.state.steps[1].met == [] and not untied.completes
+    assert tied.completes
+
+
+def test_three_hints_then_guided_is_offered() -> None:
+    script = build.fluid()
+    state = _planned(script)
+    hints = []
+    for _ in range(2):
+        hints.append(_act(state, script, "hint"))
+        state = hints[-1].state
+    state = _say(state, script, "4 m/s", _judged(matched=0, reasons=[0])).state
+
+    third = _act(state, script, "hint")
+    fourth = _act(third.state, script, "hint")
+
+    assert [t.offer for t in (*hints, third)] == [None, None, "more_help"]
+    assert (third.kind, third.hint_step) == ("hint", 1)
+    assert (fourth.kind, fourth.hint_given, fourth.offer) == ("hint_offer", None, "more_help")
+    assert fourth.state.hints_used == 3 == sum(s.hints for s in fourth.state.steps)
+
+
+def test_second_hint_on_a_step_names_its_formula() -> None:
+    script = build.fluid_numeric()
+    state = _planned(script)
+    assert _view(state)["next_hint"] == "step"
+
+    first = _act(state, script, "hint")
+    second = _act(first.state, script, "hint")
+    both = _act(second.state, script, "hint")
+
+    assert (first.hint_given, first.hint_step) == ("step", 0)
+    assert first.state.steps[0].nudged and not first.state.steps[0].formula_revealed
+    assert _view(first.state)["next_hint"] == "formula"
+    assert (second.hint_given, second.state.steps[0].formula_revealed) == ("formula", True)
+    assert (both.kind, both.offer, both.state.hints_used) == ("hint_offer", "more_help", 2)
+    assert _view(both.state)["can_ask_hint"] is False
+
+
+def test_a_step_that_owes_its_reason_gets_no_hint() -> None:
+    script = build.fluid_numeric()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0)).state
+
+    result = _act(state, script, "hint")
+
+    assert result.hint_step == 1
+
+
+def test_problem_without_equations_completes_on_its_last_idea() -> None:
+    script = build.conceptual()
+    state = _planned(script)
+
+    for position in range(len(script.steps)):
+        number = [c.step for c in open_checks(state, script)].index(position)
+        result = _say(state, script, "my idea", _judged(matched=position, met=[number]))
+        state = result.state
+
+        assert result.closed_steps == (position,)
+        assert result.completes == (position == len(script.steps) - 1)
+
+
+def test_coached_view_shows_only_done_steps() -> None:
+    script = build.fluid()
+    state = _planned(script)
+    assert _view(state)["steps"] == []
+
+    state = _say(state, script, "level pipe", _judged(matched=1, met=[1])).state
+    state = _say(state, script, "4 m/s", _judged(matched=0, reasons=[0])).state
+    view = _view(state)
+
+    assert view["steps"] == [
+        {"index": 1, "name": state.step_names[1], "status": "own"},
+        {"index": 2, "name": state.step_names[0], "status": "own"},
+    ]
+    assert view["hints"] == {"used": 0, "limit": 3}
+    assert (view["next_hint"], view["can_drop_down"]) == ("step", True)
+
+
+def test_drop_to_guided_starts_at_the_first_undone_step() -> None:
+    script = build.fluid()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0, reasons=[0])).state
+    state = _say(state, script, "warm", _judged(matched=1, unmet=[0])).state
+
+    result = _act(state, script, "more_help")
+
+    assert (result.stage, result.entered_step, result.state.current) == (GUIDED, 1, 1)
+    assert (result.state.steps[1].misses, result.state.steps[1].retried) == (0, True)
+
+
+def test_a_question_holding_a_wrong_number_is_no_miss() -> None:
+    script = build.fluid_numeric()
+    asked = _judged("question", matched=1, stated=[(1, "5", "Pa")])
+
+    result = _say(_planned(script), script, "v2 = 4 m/s, so is P2 = 5 Pa?", asked)
+
+    assert result.state.steps[0].met == [0]
+    assert not result.miss and result.state.steps[1].misses == 0
+    assert result.say_mistake is None and result.offer is None
+
+
+def test_a_hinted_step_stays_after_a_hint_when_the_final_answer_closes_it() -> None:
+    script = build.fluid_numeric()
+    state = _act(_planned(script), script, "hint").state
+
+    result = _say(state, script, "194000 Pa, the speed rises", _judged(reasons=[1]))
+
+    assert result.completes
+    speed = result.state.steps[0]
+    assert (speed.outcome, speed.own_route) == ("hint", False)
+
+
+def test_a_question_reports_only_what_counted() -> None:
+    script = build.ibp()
+    asked = _judged("question", matched=1, met=[0])
+
+    result = _say(_planned(script), script, "x^2 for v?", asked)
+
+    assert result.closed_steps == (0,) and not result.miss
+    assert not any(v.outcome == "wrong" for v in result.verdicts)
