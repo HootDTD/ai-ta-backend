@@ -130,6 +130,7 @@ class _Judged(NamedTuple):
     reading: NumericVerdict | None
     said: Said | None
     text: str
+    heard: bool = True  # False when ``said`` is code's own, taking a right value as confirmed
 
 
 class _Open(NamedTuple):
@@ -364,7 +365,7 @@ def _judged_numbers(
         items = [item for item in judge.stated if item.check == index] if judge else []
         text = _written(raw) if raw else ""
         if raw and raw.is_accepted and (readings.bare or judge is None):
-            judged[index] = _Judged(raw, "same", text)
+            judged[index] = _Judged(raw, "same", text, heard=False)
         elif len(items) != 1:
             judged[index] = _Judged(raw, "unclear" if items else None, text)
         elif not items[0].number:
@@ -382,7 +383,7 @@ def _judged_numbers(
             # A number that satisfied another check is not this check's answer.
             taken = _written(verdict) in used | others
             judged[index] = _Judged(verdict, "unclear" if taken else items[0].verdict, text)
-        reading, said, _ = judged[index]
+        reading, said = judged[index].reading, judged[index].said
         if reading and numeric_cell(reading, said) == "accept":
             answered.add(check.symbol)
             used.add(_written(reading))
@@ -599,10 +600,10 @@ def _mark_step(
 
 
 def _mark_number(marks: _Marks, index: int, check: StoredNumericCheck, judged: _Judged) -> None:
-    reading, said, text = judged
+    reading, said, text, heard = judged
     cell = numeric_cell(reading, said)
     code = reading.outcome if reading else None
-    marks.cells.append(NumericCell(index, code, said, cell))
+    marks.cells.append(NumericCell(index, code, said if heard else None, cell))
     if cell == "accept":
         marks.met.add(index)
         read = reading if reading and reading.is_accepted else None

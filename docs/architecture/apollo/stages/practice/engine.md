@@ -50,6 +50,8 @@ writes reaches the reply writer or the student.
 - It runs on every typed answer, except when the whole message is one number
   with an optional unit that code reads as right and no explanation or formula
   check is open. That number is accepted with no call.
+  `Transition.cells[*].said`, which the pilot's log line prints, is `None`
+  whenever code took a right value without the judge's verdict.
 - Code reads `judge_numeric` of the verified `number unit` when there is one,
   else of the raw message, then `numeric_cell`:
 
