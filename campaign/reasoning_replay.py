@@ -2,7 +2,8 @@
 
 It measures what the rule changes: the real adjudicator builds the real prompt
 for each case in both arms, and the served score is computed from its verdicts.
-It reads case files only and never opens a database.
+It reads case files only and never opens a database. ``report`` turns row files
+into markdown with the pass criteria and calls no model.
 
 IT COSTS MONEY: every sample is at least one model call. ``--max-usd`` and both
 prices are required, and rows go to a file outside the repository because a
@@ -10,6 +11,7 @@ stored case makes them student data.
 
     python -m campaign.reasoning_replay run --cases PATH --out FILE \\
         --max-usd N --usd-per-mtok-in N --usd-per-mtok-out N
+    python -m campaign.reasoning_replay report FILE [FILE ...] [--rule-version V]
 """
 
 from __future__ import annotations
@@ -38,19 +40,17 @@ from apollo.overseer.rubric import score_to_band
 from apollo.overseer.topic_score import TopicScoreResult, compute_centrality, compute_topic_score
 from apollo.schemas.problem import Problem
 from apollo.smart_questions.selection import is_graded
+from campaign.reasoning_replay_report import ARMS, PATTERNS, SPLITS, load_rows, render_report
 from campaign.transcript_replay import fixture_paths, ledger_rows
 from campaign.turn_replay_clients import ReplayClient
 
 _LOG = logging.getLogger(__name__)
 _ROOT = Path(__file__).resolve().parents[1]
 _SUBJECTS = _ROOT / "apollo" / "subjects"
+_WRITTEN_CASES = _ROOT / "campaign" / "fixtures" / "reasoning_rule"
 _ROLES = frozenset({"student", "apollo", "system"})
 _DEFAULT_SAMPLES = 4
 _EXIT_BUDGET_STOP = 3
-
-PATTERNS = ("wrong_number", "bare_right", "right_number", "wrong_method", "terse")
-SPLITS = ("tune", "held_out")
-ARMS = ("off", "on")
 
 
 def score_coverage(
@@ -402,12 +402,27 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--case", action="append", help="only these case names")
     run.add_argument("--arm", action="append", choices=ARMS)
     run.add_argument("--allow-single-draw", action="store_true")
+    report = commands.add_parser("report", help="print the report over row files (free)")
+    report.add_argument("files", type=Path, nargs="+")
+    report.add_argument("--rule-version", help="keep only the on rows of this version")
     return parser
+
+
+def _report(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    try:
+        rows = load_rows(args.files, args.rule_version)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    written = [case.name for case in load_cases([_WRITTEN_CASES])]
+    print(render_report(rows, expected=written), end="")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "report":
+        return _report(parser, args)
     out = args.out.resolve()
     if args.samples < 1 or args.concurrency < 1:
         parser.error("--samples and --concurrency must be at least 1")
