@@ -1,11 +1,12 @@
 ---
 doc: apollo/stages/exam/routes
-description: The Exam (stage 5), its message route, and the submit and snapshot stubs.
+description: The Exam (stage 5), its message route and verdict check, and the submit and snapshot stubs.
 owns:
   - apollo/stages/exam/message.py
   - apollo/stages/exam/routes.py
   - apollo/stages/exam/snapshot.py
   - apollo/stages/exam/submit.py
+  - apollo/stages/exam/verdicts.py
 related:
   - apollo/stages/exam/_index
   - apollo/conversation/routing/router
@@ -30,6 +31,13 @@ stub: false
 - `async handle_exam_done(db, *, neo, session_id, user_id, ctx) -> dict`: what
   the done route runs for a stage 5 session while the latch is on. Raises
   `StageNotAvailableError` today.
+
+- `async require_every_verdict(coverage, spans, *, graded_ids, readjudicate,
+  attempt_id) -> (coverage, spans)`: not called yet. When a graded id has no
+  `procedure_scores` entry it awaits `readjudicate()` once and takes only those
+  ids, their spans included, from the second pass; the inputs are not mutated.
+  An id still missing raises `CoverageGradingError(stage="exam_missing_verdict")`:
+  the node ids are logged, and only their count reaches the 503 body.
 
 ## Data flow
 

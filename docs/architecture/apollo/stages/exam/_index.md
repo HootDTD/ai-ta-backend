@@ -22,4 +22,4 @@ served; `implemented_stages()` reads it at call time.
 
 | Doc | One-liner | Owns |
 |---|---|---|
-| [routes](routes.md) | Message route; snapshot additions and submit (stubs) | `message.py`, `routes.py`, `snapshot.py`, `submit.py` |
+| [routes](routes.md) | Message route and verdict check; snapshot additions and submit (stubs) | `message.py`, `routes.py`, `snapshot.py`, `submit.py`, `verdicts.py` |
