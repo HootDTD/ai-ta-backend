@@ -29,12 +29,15 @@ Pure code: no database, no model call, no SymPy.
   `None`.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
-- `engine.verify_quotes(judge, message) -> JudgeResult`: a verdict stands only
-  on the student's own words, compared with case, apostrophes, dashes, spacing
-  and thousands separators levelled. A failed quote makes the item `unclear`
-  and, for `stated`, empties its `number`. A `stated` quote need hold no digits
-  (number words); when it has digits the number must be one of them, whole, and
-  a non-empty unit must be backed by text in the quote.
+- `engine.verify_quotes(judge, message) -> JudgeResult`: quotes are compared
+  with case, apostrophes, dashes, spacing and thousands separators levelled. A
+  `stated` item keeps its `number` and verdict when its quote is in the message,
+  its number is a plain one that does not contradict the quote's digits, and a
+  non-empty unit is backed by text in the quote (a quote need hold no digits:
+  number words). Otherwise `number` is empty and the verdict `unclear`. Only
+  such an item can cost a try. A `same` item also keeps its number in `claimed`,
+  which can only accept, and keeps its `quote` only when the quote is in the
+  message and backs the unit.
 - `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open` and `answer`. A `retry` is decided as the action it re-runs.
@@ -52,8 +55,9 @@ writes reaches the reply writer or the student.
   check is open. That number is accepted with no call.
   `Transition.cells[*].said`, which the pilot's log line prints, is `None`
   whenever code took a right value without the judge's verdict.
-- Code reads `judge_numeric` of the verified `number unit` when there is one,
-  else of the raw message, then `numeric_cell`:
+- **What can cost a try** (and every other outcome of an item that is not
+  `same`): code reads `judge_numeric` of the verified `number unit` when there is
+  one, else of the raw message, then `numeric_cell`:
 
   | code reads | judge says | result |
   |---|---|---|
@@ -67,6 +71,22 @@ writes reaches the reply writer or the student.
   (`carried`) stands over `different`, because the judge compares with the saved
   value. Two `stated` items for one check, or one whose number already satisfied
   another check, count as `unclear`. With no judge nothing can be charged.
+- **What a `same` accepts** (owner decision, 2026-12-24: "1 and a 1/2 should
+  work"). When the table above does not accept and the one item says `same`,
+  `_agreed` takes the judge at its word unless code can show otherwise. The
+  number need not be written in the message. In words:
+
+  | the judge's `same` | result |
+  |---|---|
+  | its number is one code reads whole (a decimal, a/b, a closed form) and it is right with its unit, or code cannot settle it (unknown unit, several numbers) | accept |
+  | the same, but too few digits | ask for more digits, free |
+  | the same, but clearly wrong, a wrong unit, a later step's value, or a number that satisfied another check | free re-ask |
+  | its number is one code cannot read (words, a mixed number) | accept, unless its unit measures something else |
+  | its quote is not in the message, or does not back its unit | accept only if code also reads a right value in the raw message, else as above |
+
+  Code never reads the raw message to overrule a `same`, so a judge that states
+  the wrong number and calls it `same` is believed when that number is right:
+  "206 kPa" stated as 194 is accepted.
 - A value only the judge could read is stored in `reported` with `value: null`.
 - A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and
   the judge disagree); it carries no cause.

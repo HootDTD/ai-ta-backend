@@ -186,21 +186,25 @@ def test_quotes_are_compared_with_case_apostrophes_dashes_and_spaces_levelled(
 
 
 @pytest.mark.parametrize(
-    ("message", "number", "quote"),
+    ("message", "number", "quote", "accepted"),
     [
-        ("206 kPa", "194", "194 kPa"),  # the quote is not in the message
-        ("206 kPa", "194", "206 kPa"),  # other digits than the ones quoted
-        ("-194 kPa", "194", "-194 kPa"),  # the sign dropped
+        ("206 kPa", "194", "194 kPa", False),  # the quote is not in the message
+        ("206 kPa", "194", "206 kPa", True),  # other digits than the ones quoted
+        ("-194 kPa", "194", "-194 kPa", True),  # the sign dropped
     ],
 )
-def test_a_failed_quote_is_a_free_re_ask(message: str, number: str, quote: str) -> None:
+def test_a_failed_quote_is_a_free_re_ask(
+    message: str, number: str, quote: str, accepted: bool
+) -> None:
+    """A "same" that points at the student's words accepts, though its number is not
+    the one written (owner decision, 2026-12-24)."""
     script, state = _at_pressure()
     judged = _says("same", number, "kPa", quote)
 
     result = _turn(script, state, message, judged)
 
     assert verify_quotes(judged, message).stated[0].verdict == "unclear"
-    assert not result.miss and not result.closed_steps
+    assert not result.miss and bool(result.closed_steps) is accepted
 
 
 def test_two_values_for_one_check_are_unclear() -> None:

@@ -101,7 +101,8 @@ The user message is one JSON object. Fill only the fields of the schema.
 for. First transcribe only what is written: never add a unit the student did not
 write, never repair a value, never compute, convert or round.
 - `number`: the value, as they wrote it, in plain digits. Turn number words into
-  digits.
+  digits. A closed form such as `sqrt(2)` or `pi/4` is a value too: give it as
+  written.
 - `unit`: the unit or scale they wrote for it, in standard symbol form (`kPa`,
   `km/h`, `billion`, `%`), or "" when they wrote none.
 - `quote`: the shortest exact piece of `student_message` that holds that number and

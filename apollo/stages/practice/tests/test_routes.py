@@ -253,15 +253,16 @@ def test_a_wrong_stated_value_stays_a_miss(env: _Env, model: TurnModel) -> None:
 
 
 @pytest.mark.parametrize(
-    ("message", "number", "unit", "quote"),
+    ("message", "number", "unit", "quote", "status"),
     [
-        ("206", "194", "kPa", "194 kPa"),  # the quote is not in the message
-        ("206 kPa", "194", "kPa", "206 kPa"),  # the number is not in the message
-        ("194", "194", "kPa", "194"),  # a unit added to a bare number
+        ("206", "194", "kPa", "194 kPa", "current"),  # the quote is not in the message
+        # The number is not in the message, but the judge points at it and says same.
+        ("206 kPa", "194", "kPa", "206 kPa", "own"),
+        ("194", "194", "kPa", "194", "current"),  # a unit added to a bare number
     ],
 )
 def test_a_stated_value_that_was_not_written_is_dropped(
-    env: _Env, model: TurnModel, message: str, number: str, unit: str, quote: str
+    env: _Env, model: TurnModel, message: str, number: str, unit: str, quote: str, status: str
 ) -> None:
     seeded, rev = _at_step_two(
         env, model, _builders.fluid_numeric(), "fluid_bernoulli_01", "v2 = 4 m/s"
@@ -270,7 +271,7 @@ def test_a_stated_value_that_was_not_written_is_dropped(
 
     body = env.turn(seeded.session_id, "answer", rev, message).json()
 
-    assert body["practice"]["steps"][1]["status"] == "current"
+    assert body["practice"]["steps"][1]["status"] == status
 
 
 def test_only_the_judge_is_sent_the_saved_value(env: _Env, model: TurnModel) -> None:

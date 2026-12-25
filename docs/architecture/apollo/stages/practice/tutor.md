@@ -42,6 +42,7 @@ time so tests and a spend meter can wrap it.
   number is left out (`scrub_script_text`).
 - The judge is sent the criteria and the saved value and unit of each open
   numeric check of the step in play, never a later step's or a worked line. It
+  is told to give a closed form (`sqrt(2)`, `pi/4`) in `number` as written, and
   returns a verdict with each transcription (`same | different | unclear`) and
   `right | partly | wrong` per idea or formula check. A symbolic check is described by its `verify` relation, not its expression.
 - Student text appears only in `student_message` and `history`; both prompts

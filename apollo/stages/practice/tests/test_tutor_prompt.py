@@ -18,7 +18,7 @@ from apollo.stages.practice import tutor_prompt
         ),
         (
             tutor_prompt.JUDGE_SYSTEM,
-            "024b9d25eb47af0ee7240b3ea8b20a690c351a05a95aed67e17dcbd4f5f7de99",
+            "7aebeed7e2ebdd47b8e0d19bbda3d379dab6c284f13c49e99042a867c39d4b3c",
         ),
     ],
 )
