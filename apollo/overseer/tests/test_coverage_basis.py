@@ -198,6 +198,7 @@ async def test_an_off_enum_basis_is_dropped_and_never_fails_the_grading(caplog):
     assert coverage["basis"] == {"p2": "implied"}
     assert coverage["procedure_scores"]["p1"] == pytest.approx(1.0)
     assert "transcript_coverage_basis_off_enum" in caplog.text
+    assert payload["verdicts"][0]["basis"] not in caplog.text
 
 
 @pytest.mark.asyncio

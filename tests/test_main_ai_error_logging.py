@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 from unittest.mock import MagicMock
@@ -96,6 +97,26 @@ def test_a_failed_call_logs_the_class_only(
     (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert event in record.getMessage()
     assert "BadRequestError" in record.getMessage()
+    assert re.search(r"test_main_ai_error_logging\.py:\d+ _fails", record.getMessage())
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: mai._clamp_0_1(_SAID),
+        lambda: mai._importance_from_snippet(MagicMock(final_score={"importance": _SAID})),
+    ],
+    ids=["score", "importance"],
+)
+def test_an_unreadable_model_number_is_not_quoted(
+    caplog: pytest.LogCaptureFixture, call: Callable[[], Any]
+) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    call()
+
+    assert "conversion failed: str" in caplog.text
+    assert _MARKER not in caplog.text
 
 
 def test_a_failed_ranking_call_logs_the_class_only(
@@ -122,7 +143,8 @@ def test_a_scoring_worker_that_raises_logs_the_class_only(
     mai._prepare_solve_prompt(ParsedTask(problem_type="conceptual"), bundle, subject="Physics")
 
     records = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert [r.getMessage() for r in records] == [
-        "Parallel snippet processing failed: BadRequestError"
-    ]
+    (message,) = [r.getMessage() for r in records]
+    assert message.startswith("Parallel snippet processing failed: BadRequestError at=")
+    assert re.search(r"test_main_ai_error_logging\.py:\d+ _fails", message)
     assert records[0].exc_info is None
+    assert _MARKER not in caplog.text

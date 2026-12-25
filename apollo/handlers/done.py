@@ -22,6 +22,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.errors import (
     CoverageGradingError,
     EmptyAttemptError,
@@ -1559,8 +1560,13 @@ async def _grade_claimed_attempt(
             )
             if remediated_feedback is not None:
                 feedback = remediated_feedback
-        except Exception:
-            _LOG.exception("remediation_review_failed attempt_id=%s", attempt.id)
+        except Exception as exc:
+            _LOG.error(
+                "remediation_review_failed attempt_id=%s error=%s kind=%s at=%s",
+                attempt.id,
+                *error_label(exc),
+                error_frames(exc),
+            )
 
     # Re-attempt detection (unchanged from V2).
     is_reattempt_in_session = attempt.result is not None

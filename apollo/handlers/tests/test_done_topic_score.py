@@ -17,6 +17,8 @@ Covers:
 
 from __future__ import annotations
 
+import logging
+import re
 from copy import deepcopy
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -559,3 +561,34 @@ async def test_topic_score_raising_artifact_receives_none(monkeypatch):
     write_mock.assert_awaited_once()
     assert write_mock.await_args.kwargs["topic_score"] is None
     assert "topics" not in out
+
+
+async def test_a_failed_review_lookup_logs_the_class_and_place_only(monkeypatch, caplog):
+    monkeypatch.setenv("INTERACTION3", "true")
+    monkeypatch.delenv("INTERACTION_CONCEPTS", raising=False)
+    caplog.set_level(logging.DEBUG)
+
+    async def _lookup_fails(**kwargs):
+        raise RuntimeError("zebra-marker I think it is about 4")
+
+    out = await _run(
+        monkeypatch,
+        diagnostic_result=(
+            "flattened",
+            {
+                "headline": "Headline",
+                "topic_feedback": [
+                    {"canonical_key": "eq1", "note": "Strong.", "quote": None},
+                    {"canonical_key": "c1", "note": "Review this.", "quote": None},
+                ],
+                "recap": [],
+                "next_step": "Try again.",
+            },
+        ),
+        remediation_retrieve=_lookup_fails,
+    )
+
+    assert out["feedback"]["headline"] == "Headline"
+    assert "zebra-marker" not in caplog.text
+    assert "error=RuntimeError kind=none" in caplog.text
+    assert re.search(r"test_done_topic_score\.py:\d+ _lookup_fails", caplog.text)

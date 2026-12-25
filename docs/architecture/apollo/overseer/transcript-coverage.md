@@ -14,7 +14,7 @@ related:
   - apollo/overseer/jev-node-judge
   - apollo/ontology/graph
   - apollo/conversation/handlers/done
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -105,7 +105,7 @@ frames in the same order.
   429/timeout/5xx, which would forge the "unsupported" signal) drops it; that path rebuilds with `credit_enum=False` (byte-identical to pre-P1.1), logs
   `transcript_coverage_credit_enum_downgraded`, latches the enum off for the PROCESS (a restart
   re-arms it, when a provider fix lands), and earns an EXTRA attempt so it never spends the retry
-  a transient fault is entitled to. `_snap_credit` anchors either way. A failed call logs class and kind only.
+  a transient fault is entitled to. `_snap_credit` anchors either way. A failed call logs class, kind and frames only.
 - **`reasoning_rule` (per-course "grade on reasoning") is the one optional block with no data
   block.** Appended LAST, it overrides the credit guidance and calibration examples above it: a wrong
   number costs an explained item nothing, a bare result earns 0. `REASONING_RULE_VERSION` hashes its

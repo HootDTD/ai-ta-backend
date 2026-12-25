@@ -7,7 +7,7 @@ related:
   - rag-pipeline/router-wiring
   - rag-pipeline/router-llm
   - chats/bundle-cache
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -34,7 +34,7 @@ NONE / AUGMENT / FRESH.
 - **Fail-open asymmetry**: misrouting toward FRESH costs only efficiency;
   misrouting toward NONE can cost correctness. So router errors, an empty
   question, and any NONE/AUGMENT below `ROUTER_MIN_CONFIDENCE` all downgrade to
-  FRESH.
+  FRESH. A router error logs class, kind and frames only.
 - Classifies the RAW question (never the memory-prefixed `q_effective`, which
   would dominate the evidence).
 

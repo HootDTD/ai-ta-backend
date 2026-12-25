@@ -12,7 +12,7 @@ related:
   - chats/service
   - platform/config-contracts
   - database/models
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -50,6 +50,7 @@ picks the path (NONE/AUGMENT/FRESH). `persist_turn_outcome` saves the bundle bac
 
 - **Uses `get_async_session` directly (NOT `get_db_session`)** — reached only via
   the sync `/ask` bridge, so it is never RLS-enforced.
+- A failed prepare or persist logs class, kind and frames only.
 - **`persist_turn_outcome` never raises** — cache/telemetry failures must not
   break the request.
 

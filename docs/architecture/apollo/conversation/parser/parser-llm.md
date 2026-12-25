@@ -15,7 +15,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/ontology/nodes
   - apollo/ontology/edges
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -59,7 +59,7 @@ is empty glue).
 - **Two LLM tiers, not one:** the extraction call uses a direct client at MAIN_MODEL;
   only the triviality classifier uses `cheap_chat`. (Mapper drift: it is not a
   single `cheap_chat` extraction.)
-- A failed triviality call logs the error's class and kind only.
+- A failed triviality call logs the error's class, kind and frames only.
 - A parse miss contributes no nodes but the chat turn still proceeds; per-entry
   confidence defaults to 1.0; malformed entries are skipped, never raised mid-build.
 

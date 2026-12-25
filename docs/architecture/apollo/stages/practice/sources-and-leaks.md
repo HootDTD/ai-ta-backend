@@ -13,7 +13,7 @@ related:
   - apollo/stages/structured-llm
   - apollo/conversation/hoot-bridge-reference-answer
   - rag-pipeline/_index
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -85,7 +85,7 @@ outside a math span or an `=` clause.
 
 - `find_step_sources(db, *, context, script, step_index, state) -> StepSources`:
   one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure gives no sources and one
-  log line, and leaves `db`'s transaction alone.
+  log line (class, kind and frames), and leaves `db`'s transaction alone.
 - `reload_step_sources(...) -> SourceBundle`: re-reads the stored chunk ids
   through `active_document_conditions`, so week gating applies on every turn.
 - `render_sources(reply, cited, bundle) -> (content, chips)`: `[S1]` becomes the
