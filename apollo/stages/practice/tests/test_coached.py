@@ -699,3 +699,60 @@ def test_drop_to_guided_keeps_no_reason_from_the_plan() -> None:
     assert planned.kind == "plan" and planned.state.steps[1].met == []
     assert not any(step.reason_ok for step in dropped.state.steps)
     assert (dropped.stage, dropped.entered_step, dropped.closed_steps) == (GUIDED, 0, ())
+
+
+def test_an_untied_number_is_asked_to_be_confirmed_naming_nothing() -> None:
+    script = build.fluid_combined()
+
+    result = _say(_planned(script), script, "i got 4", _judged(matched=0))
+
+    assert result.asks == (Ask("confirm", None),)
+
+
+def test_an_unread_explanation_is_asked_for_naming_nothing() -> None:
+    script = build.conceptual()
+
+    result = _say(_planned(script), script, "i started on the problem", _judged(matched=0))
+
+    assert result.asks == (Ask("explanation", None),)
+
+
+def test_writing_a_symbol_ties_the_message_to_its_check() -> None:
+    script = build.fluid_combined()
+
+    result = _say(_planned(script), script, "v2 = 4", _judged(matched=0))
+
+    assert [ask.check for ask in result.asks] == [0]
+    assert [v.check for v in result.verdicts] == [0]
+
+
+def test_an_expression_code_can_read_ties_the_message_to_its_check() -> None:
+    script = build.ibp()
+
+    result = _say(_planned(script), script, "x^3", _judged(matched=1))
+
+    assert [(v.check, v.outcome) for v in result.verdicts] == [(0, "wrong")]
+
+
+def _stating(number: str, quote: str, message: str) -> JudgeResult:
+    """A transcription of check 0 the judge cannot compare, with its quote checked."""
+    item = StatedValue(check=0, number=number, quote=quote, verdict="unclear")
+    return verify_quotes(_judged(matched=0).model_copy(update={"stated": [item]}), message)
+
+
+def test_a_transcription_the_message_does_not_hold_touches_nothing() -> None:
+    """Rule 6: an invented value must not make Hoot name the check."""
+    script = build.fluid_combined()
+    message = "i started on the problem"
+
+    result = _say(_planned(script), script, message, _stating("4", "4", message))
+
+    assert result.asks == (Ask("confirm", None),) and result.verdicts == ()
+
+
+def test_a_transcribed_value_ties_the_message_to_its_check() -> None:
+    script = build.fluid_combined()
+
+    result = _say(_planned(script), script, "i got 4", _stating("4", "4", "i got 4"))
+
+    assert [ask.check for ask in result.asks] == [0]
