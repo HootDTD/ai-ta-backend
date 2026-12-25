@@ -216,7 +216,9 @@ def _read_step(
 
     # A plan sentence explains no step, so it closes no idea check.
     credited = frozenset(
-        i for i in marks.met if tied(i) and not (plan_turn and isinstance(checks[i], StoredIdeaCheck))
+        i
+        for i in marks.met
+        if tied(i) and not (plan_turn and isinstance(checks[i], StoredIdeaCheck))
     )
     # An unverified transcription has no number left and says "unclear".
     touched = {item.check for item in own_judge.stated if item.number or item.verdict != "unclear"}
