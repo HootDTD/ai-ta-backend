@@ -8,7 +8,7 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
-from apollo.stages.practice.engine import JudgeResult, verify_quotes
+from apollo.stages.practice.engine import JudgeResult, Said, verify_quotes
 from apollo.stages.practice.tests import _builders, _stages
 from apollo.stages.practice.tests._builders import Turn
 from apollo.stages.practice.tests.test_engine_agreed import (
@@ -90,10 +90,10 @@ def test_a_unit_the_student_did_not_write_cannot_make_a_right_value_a_miss() -> 
 
 
 @pytest.mark.parametrize("said", ["unclear", "same"])
-def test_only_the_judges_different_charges_a_fraction(said: str) -> None:
+def test_only_the_judges_different_charges_a_fraction(said: Said) -> None:
     script, state = _at_value("1.5")
 
-    result = _answer(script, state, "two thirds", _item("2/3", said, "two thirds"))  # type: ignore[arg-type]
+    result = _answer(script, state, "two thirds", _item("2/3", said, "two thirds"))
 
     assert not result.miss
 
@@ -169,7 +169,7 @@ def test_a_disputed_number_that_costs_nothing_is_as_if_never_read() -> None:
     opened = _builders.opened(script, stage=COACHED)
     planned = _stages.say(opened.state, script, COACHED, "my plan", _stages.plan("reaches"))
 
-    def turn(said: str) -> list[str]:
+    def turn(said: Said) -> list[str]:
         judged = verify_quotes(
             JudgeResult(kind="answer", matched_step=0, stated=[_item("2", said, "4/2")]), "4/2"
         )
