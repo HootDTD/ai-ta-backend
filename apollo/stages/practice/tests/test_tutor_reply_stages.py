@@ -431,3 +431,36 @@ async def test_guided_draft_placing_a_given_before_a_hint_is_written_again(
 
     assert (reply.content, reply.fallback) == ("Continuity fits. Set it up.", False)
     assert fake.calls[1]["payload"]["violation"] == ["placement"]
+
+
+@pytest.mark.parametrize("hinted", [False, True])
+def test_a_mistake_that_places_a_given_reaches_the_student_only_after_a_hint(
+    hinted: bool,
+) -> None:
+    """Neither the writer nor the code-written fallback places a given for free."""
+    script = _builders.fluid_numeric()
+    mistake = "Using v1 = 2 m/s with A2 = 0.005 m^2, which inverts the ratio."
+    steps = list(script.steps)
+    steps[0] = steps[0].model_copy(update={"usual_mistake": mistake})
+    script = script.model_copy(update={"steps": steps})
+    state = _guided_named(script).state
+    if hinted:
+        state = _stages.act(state, script, GUIDED, "hint").state
+    message = "v2 = 1 m/s"
+    judged = JudgeResult.model_validate(
+        {
+            "kind": "answer",
+            "stated": [
+                {"check": 0, "number": "1", "unit": "m/s", "quote": message, "verdict": "different"}
+            ],
+        }
+    )
+    missed = _stages.say(state, script, GUIDED, message, judged)
+    turn = turn_context(script, message=message)
+
+    payload = tutor.build_writer_payload(missed, turn)["step"]
+    fallback = tutor.fallback_reply(missed, turn)
+
+    assert missed.miss
+    assert (payload.get("usual_mistake") == mistake) is hinted
+    assert (mistake in fallback) is hinted

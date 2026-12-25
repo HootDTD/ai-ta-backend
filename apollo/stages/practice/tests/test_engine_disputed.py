@@ -201,3 +201,11 @@ def test_a_judge_number_too_long_to_read_is_asked_again() -> None:
     result = _answer(script, state, "the ratio is 5", _item("7" * 60, "different", "ratio is 5"))
 
     assert not result.miss
+
+
+def test_a_wrong_fraction_beside_too_few_digits_costs_nothing() -> None:
+    script, state = _at_value("1.5")
+
+    result = _answer(script, state, "2/3 so about 2", _item("2/3", "different", "2/3"))
+
+    assert not result.miss

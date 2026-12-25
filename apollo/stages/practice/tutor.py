@@ -1197,7 +1197,8 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
             asked = _EXPLAIN if ideas_only else _CHOOSE
             lines.append(_REASON_OWED if state.steps[current].needs_reason else asked)
     if say_mistake is not None and (mistake := clean(script.steps[say_mistake].usual_mistake)):
-        lines.append(f"A common mistake: {mistake}")
+        if not places_a_given(mistake, leaks):
+            lines.append(f"A common mistake: {mistake}")
     lines.append(_offer_line(transition))
     if transition.completes:
         lines.append("That was the last step. Your recap is ready.")

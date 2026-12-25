@@ -248,16 +248,27 @@ def test_a_billed_failure_keeps_its_usage() -> None:
     )
 
 
-def _placement(reply: str, *, hints: int = 0, stage: int = GUIDED, typed: str = "") -> list[str]:
+def _placement(
+    reply: str,
+    *,
+    hints: int = 0,
+    stage: int = GUIDED,
+    typed: str = "",
+    owes_reason: bool = False,
+    problem: str | None = None,
+) -> list[str]:
     """The first step of the packaged pipe: A1 = 0.01, v1 = 2, A2 = 0.005."""
     script = _builders.fluid_numeric()
     state = _builders.opened(script, stage=stage).state
-    steps = [state.steps[0].model_copy(update={"hints": hints}), *state.steps[1:]]
+    own = state.steps[0].model_copy(update={"hints": hints, "needs_reason": owes_reason})
+    facts = _builders.fluid_facts()
+    if problem is not None:
+        facts = replace(facts, problem_text=problem)
     context = leak_context(
         script,
-        state.model_copy(update={"steps": steps}),
+        state.model_copy(update={"steps": [own, *state.steps[1:]]}),
         stage=stage,
-        problem=_builders.fluid_facts(),
+        problem=facts,
         student_text=typed,
     )
     return [code for code in check_draft(reply, [], context, stage, ()) if code == "placement"]
@@ -296,3 +307,11 @@ def test_a_guided_draft_that_places_nothing_passes(reply: str) -> None:
 
 def test_a_placement_the_student_wrote_may_be_said_back() -> None:
     assert _placement("Yes, $v_1 = 2$ m/s is right.", typed="v1 = 2") == []
+
+
+def test_a_step_that_owes_only_its_reason_may_have_its_values_placed() -> None:
+    assert _placement("Yes, v1 = 2 m/s.", owes_reason=True) == []
+
+
+def test_a_placement_the_problem_statement_makes_may_be_repeated() -> None:
+    assert _placement("Yes, v1 = 2 m/s.", problem="Water flows with v1 = 2 m/s.") == []

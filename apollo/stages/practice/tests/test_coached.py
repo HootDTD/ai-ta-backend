@@ -1072,3 +1072,11 @@ def test_work_that_would_cost_nothing_after_a_plan_is_not_called_wrong(
     )
 
     assert not result.wrong_value and not result.miss
+
+
+def test_a_wrong_expression_before_a_plan_is_said_to_be_wrong() -> None:
+    script = build.ibp()
+
+    result = _say(_open(script), script, "x", _judged(matched=1))
+
+    assert (result.kind, result.wrong_value, result.miss) == ("plan", True, False)

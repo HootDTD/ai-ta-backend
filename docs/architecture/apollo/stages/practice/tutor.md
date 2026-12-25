@@ -9,7 +9,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/sources-and-leaks
   - apollo/stages/structured-llm
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -51,7 +51,8 @@ idea text; all script text for the writer also loses withheld formula names
   sent from the start. **Placing values** (owner decision, 2026-12-24): the step
   carries `may_place_values` only once a hint is spent on it; without it the
   prompt forbids saying which given goes into which term, script `why` or
-  `usual_mistake` text that does so is withheld, and `check_draft` rejects a
+  `usual_mistake` text that does so is withheld (the mistake also from the
+  code-written fallback), and `check_draft` rejects a
   draft where code can tell (`placement`). Never an instruction, input, display or route
   while the step is open. A step whose result is accepted and that only owes its
   reason carries `owes_reason`; the code-written reply then asks for the why
