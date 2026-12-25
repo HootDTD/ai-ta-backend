@@ -1002,14 +1002,21 @@ def test_a_value_accepted_on_the_judges_word_is_progress_before_a_plan(
     assert agreed == plain == ([[0], []], "feedback", True, [0, 1])
 
 
-def test_a_value_accepted_on_the_judges_word_is_progress_on_a_give_up_turn() -> None:
+@pytest.mark.parametrize(("number", "said"), [("3 2/2", "3 and 2/2"), ("8/2", "8/2")])
+def test_a_value_accepted_on_the_judges_word_is_progress_on_a_give_up_turn(
+    number: str, said: str
+) -> None:
     """Owner's decision of 2026-12-24: another step's newly accepted value is progress,
-    so giving up is not charged, as with that value written as a plain number."""
+    so giving up is not charged, as with that value written as a plain number.
+
+    The "8/2" row is the one that depends on progress: "3 and 2/2" leaves several
+    numbers for the pressure check, and a give-up beside such a half-read ask is free
+    whatever counts as progress."""
     script = build.fluid_numeric()
     state = _planned(script)
     frame = "v2 is {} m/s but I give up on the pressure"
 
     plain = _speed_as(state, script, "give_up", frame, "4", "4")
-    agreed = _speed_as(state, script, "give_up", frame, "3 2/2", "3 and 2/2")
+    agreed = _speed_as(state, script, "give_up", frame, number, said)
 
     assert agreed == plain == ([[0], []], "ask", False, [0, 0])
