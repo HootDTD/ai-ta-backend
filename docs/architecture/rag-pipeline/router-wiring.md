@@ -51,6 +51,7 @@ picks the path (NONE/AUGMENT/FRESH). `persist_turn_outcome` saves the bundle bac
 - **Uses `get_async_session` directly (NOT `get_db_session`)** — reached only via
   the sync `/ask` bridge, so it is never RLS-enforced.
 - A failed prepare or persist logs class, kind and frames only.
+- The per-turn `router:` line carries mode, call flag, confidence and latency only.
 - **`persist_turn_outcome` never raises** — cache/telemetry failures must not
   break the request.
 

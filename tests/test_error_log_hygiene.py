@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import sys
+from collections.abc import AsyncIterator
 from types import ModuleType, SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 import ai.orchestrator as orchestrator
 from ai.router import mode, wiring
+from ai.router.llm_router import Stage2Decision
 from apollo.agent import leakage_judge
 from apollo.handlers import chat_stream as cs
 from retrieval.reranker import AITARerankerService
@@ -96,6 +99,43 @@ async def test_router_context_preparation(
 
     assert context is None
     _assert_logged(caplog, "router: prepare_router_context failed")
+
+
+async def test_the_routed_turn_line_omits_the_router_reason(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    reason = f"The student asks about '{_SAID}'"
+
+    async def _classify(*args: Any, **kwargs: Any) -> Stage2Decision:
+        return Stage2Decision("conceptual_explainer", "FRESH", 0.9, reason)
+
+    @contextlib.asynccontextmanager
+    async def _session() -> AsyncIterator[None]:
+        yield None
+
+    monkeypatch.setattr(wiring, "get_async_session", _session)
+    monkeypatch.setattr(
+        wiring,
+        "get_chat_session_for_user",
+        AsyncMock(return_value=SimpleNamespace(id=1, course_id=1)),
+    )
+    monkeypatch.setattr(
+        wiring,
+        "load_bundle_cache",
+        AsyncMock(return_value=SimpleNamespace(visible_docs_hash="h", titles=[])),
+    )
+    monkeypatch.setattr(wiring, "compute_visible_docs_hash", AsyncMock(return_value="h"))
+    monkeypatch.setattr(wiring, "list_recent_turns", AsyncMock(return_value=[]))
+    monkeypatch.setattr(wiring, "_get_llm_router", lambda: SimpleNamespace(classify=_classify))
+
+    context = await wiring.prepare_router_context(
+        chat_id="c", user_id="u", search_space_id=1, question=_SAID, has_attachments=False
+    )
+
+    assert context is not None
+    assert context.decision.reason == reason
+    assert "router: mode=FRESH llm=True conf=0.90" in caplog.text
+    assert _MARKER not in caplog.text
 
 
 async def test_router_outcome_persistence(

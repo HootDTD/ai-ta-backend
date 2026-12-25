@@ -98,8 +98,8 @@ frames in the same order.
   (`_archive/experiments/2026-08-08-apollo-06-floor.md`) was answered by adding 0.3 beneath it, not by clamping/flooring.
 - **`basis` is PERSISTED and gates NOTHING (2026-08-08)**, so the next lever can be sized before
   it is written: the evidence class per node, keyed like `procedure_scores`, riding into every
-  `node_ledger` row. An off-enum value is DROPPED (`transcript_coverage_basis_off_enum`), never
-  raised on — a diagnostic must never 503 a grading the student earned.
+  `node_ledger` row. An off-enum value is DROPPED (`transcript_coverage_basis_off_enum`; the
+  log lines carry its type or `off_enum`), never raised on — a diagnostic must never 503 a grading the student earned.
 - **The credit enum is neither a new failure mode nor a permanent tax.** ONLY an error matching
   `_is_schema_rejection` (a request-validation signature AND a schema subject — never a
   429/timeout/5xx, which would forge the "unsupported" signal) drops it; that path rebuilds with `credit_enum=False` (byte-identical to pre-P1.1), logs

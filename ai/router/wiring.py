@@ -148,12 +148,11 @@ async def prepare_router_context(
             )
 
         log.info(
-            "router: mode=%s llm=%s conf=%.2f latency=%dms reason=%s",
+            "router: mode=%s llm=%s conf=%.2f latency=%dms",
             decision.mode,
             decision.llm_invoked,
             decision.confidence,
             decision.latency_ms,
-            decision.reason,
         )
         return RouterTurnContext(
             chat_session_id=chat_session_id,

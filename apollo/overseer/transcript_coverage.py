@@ -1028,7 +1028,7 @@ async def _adjudicate_verdicts(
         _LOG.info(
             "transcript_coverage_credit node_id=%s basis=%s credit=%s span_ok=%s",
             verdict.node_id,
-            verdict.basis,
+            verdict.basis if verdict.basis in BASIS_VALUES else "off_enum",
             verdict.credit,
             validate_span(verdict.evidence_span, student_messages),
         )
