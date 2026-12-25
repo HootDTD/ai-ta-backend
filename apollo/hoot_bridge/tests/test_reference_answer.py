@@ -6,7 +6,7 @@ and leakage boundaries without a database, retrieval service, or LLM.
 
 from __future__ import annotations
 
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -27,6 +27,14 @@ from apollo.hoot_bridge.reference_answer import (
 from config.contracts import BundleSnippet, FinalAnswer, ParsedTask
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def _no_lookup_database(monkeypatch):
+    """The bridge opens its own session for sources; there is no database here."""
+    monkeypatch.setattr(
+        "apollo.stages.practice.citations._lookup_session", lambda: nullcontext(MagicMock())
+    )
 
 
 def _snippet(*, snippet_id: str, document_id: int, marker: str) -> BundleSnippet:

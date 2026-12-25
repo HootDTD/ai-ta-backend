@@ -25,6 +25,7 @@ import asyncio
 import os
 import re
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
@@ -332,6 +333,7 @@ async def answer_reference_question(
         solve_with_bundle,
     )
     from ai.prompts.apollo_aside import apollo_aside_prompt
+    from apollo.stages.practice.citations import _lookup_session
     from config.contracts import ParsedTask, ResearchBundle, ResearchMetadata
     from retrieval.context_packer import _summarize_snippets
     from retrieval.pipeline import retrieve_for_question
@@ -366,14 +368,20 @@ async def answer_reference_question(
         elif isinstance(entry, str) and entry.strip():
             keywords.append(entry.strip())
 
-    snippets, diagnostics = await retrieve_for_question(
-        query=question,
-        keywords=keywords,
-        search_space_id=course_id,
-        db_session=db,
-    )
-
-    excluded_ids = await _excluded_document_ids(db, course_id=course_id, problem=problem)
+    # Not ``db``: a student's session cannot read uploads or provisioning runs,
+    # which hides released weekly material and empties the solution exclusion.
+    async with _lookup_session() as lookup:
+        snippets, diagnostics = await retrieve_for_question(
+            query=question,
+            keywords=keywords,
+            search_space_id=course_id,
+            db_session=lookup,
+        )
+        # No problem id: with one it reads the problem row without a course filter,
+        # and the paired solution it then adds is already in the course-wide set.
+        excluded_ids = await _excluded_document_ids(
+            lookup, course_id=course_id, problem=cast(Any, SimpleNamespace(database_id=None))
+        )
     snippets = _filter_leaked_snippets(snippets, excluded_ids)
 
     if not snippets:
