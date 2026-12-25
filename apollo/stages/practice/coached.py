@@ -181,7 +181,7 @@ def _for_step(judge: JudgeResult, checks: Sequence[OpenCheck], position: int) ->
 
 def _in_unit_of(reading: NumericVerdict | None, check: StoredNumericCheck) -> bool:
     """Whether code read a number written in a unit of the check's kind."""
-    if reading is None or not reading.unit:
+    if reading is None or not reading.unit or not check.unit:
         return False
     given, wanted = parse_unit(reading.unit), parse_unit(check.unit)
     return given is not None and wanted is not None and conversion_factor(given, wanted) is not None
