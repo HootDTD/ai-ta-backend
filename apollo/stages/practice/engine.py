@@ -390,12 +390,16 @@ def _judged_numbers(
             verdict = read(text)
             heard_as: Said = "unclear" if _written(verdict) in taken else items[0].verdict
             judged[index] = _Judged(verdict, heard_as, text)
-        if len(items) == 1 and numeric_cell(judged[index].reading, judged[index].said) != "accept":
-            judged[index] = _agreed(items[0], raw, check, read, taken) or judged[index]
         reading, said = judged[index].reading, judged[index].said
         if reading and numeric_cell(reading, said) == "accept":
             answered.add(check.symbol)
             used.add(_written(reading))
+        elif len(items) == 1 and (agreed := _agreed(items[0], raw, check, read, taken)):
+            judged[index] = agreed
+            # Not added to ``answered``: a later check that states this value would
+            # then read as wrong, and be charged, instead of as this one's.
+            if agreed.reading:
+                used.add(_written(agreed.reading))
     return judged
 
 

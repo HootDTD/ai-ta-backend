@@ -38,6 +38,7 @@ def _rewritten(
                 "unit": unit,
                 "tol_abs": "0",
                 "diagnostics": [],
+                "expression": value,  # so no earlier value can be carried into it
             }
         )
         assert isinstance(new[index], StoredNumericCheck)
@@ -223,6 +224,23 @@ def test_both_checks_of_a_step_close_on_the_judges_same() -> None:
     )
 
     assert sorted(result.state.steps[0].met) == [0, 1] and not result.miss
+
+
+def test_a_newly_accepted_check_does_not_change_what_the_next_one_costs() -> None:
+    """On staging "4/2" left check 0 open, so check 1's 2.0 was its value given
+    again and cost nothing."""
+    script, state = _two_checks()
+    message = "the ratio is 2.0 and MRS is 4/2"
+
+    result = _answer(
+        script,
+        state,
+        message,
+        _item("4/2", "same", "MRS is 4/2"),
+        _item("2.0", "different", "ratio is 2.0", check=1),
+    )
+
+    assert result.state.steps[0].met == [0] and not result.miss
 
 
 def test_too_few_digits_in_the_judges_number_still_asks_for_more() -> None:
