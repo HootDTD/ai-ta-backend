@@ -86,6 +86,10 @@ writes reaches the reply writer or the student.
   | its number is one code cannot read (words, a mixed number) | accept, unless its unit measures something else |
   | its quote is not in the message, or does not back its unit | accept only if code also reads a right value in the raw message, else as above |
 
+  In the last two rows a right value code reads in the raw message is that
+  check's answer, so if it already satisfied another check the result is a free
+  re-ask.
+
   Code never reads the raw message to overrule a `same`, so a judge that states
   the wrong number and calls it `same` is believed when that number is right:
   "206 kPa" stated as 194 is accepted.

@@ -557,3 +557,28 @@ def test_a_judge_that_repeats_the_students_unit_in_its_number_is_believed(
     assert result.closed_steps == (1,) and not result.miss
     if message.endswith(stated_unit):  # the stored value then holds its unit once
         assert result.state.steps[1].reported["r"].text == message
+
+
+@pytest.mark.parametrize(
+    ("message", "number", "quote"),
+    [
+        ("so 1.5", "one and a half", "so 1.5"),  # a number code cannot read
+        ("so 1.5", "1.5", "the value is 1.5"),  # a quote that is not in the message
+        ("so 1.5", "one and a half", "the value is 1.5"),
+    ],
+)
+def test_one_restated_value_does_not_meet_two_checks(
+    message: str, number: str, quote: str
+) -> None:
+    script = _rewritten(_builders.fluid_combined(), 0, ("m", "1.5", None), ("r", "1.5", None))
+    state = _builders.opened(script).state
+
+    result = _answer(
+        script,
+        state,
+        message,
+        _item(number, "same", quote),
+        _item(number, "same", quote, check=1),
+    )
+
+    assert len(result.state.steps[0].met) <= 1 and not result.miss

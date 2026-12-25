@@ -432,6 +432,8 @@ def _agreed(
         return None
     if not item.quote and right is None:
         return None
+    if reading and _written(reading) in taken:
+        return None
     return _Judged(reading, "same", text.strip())
 
 
