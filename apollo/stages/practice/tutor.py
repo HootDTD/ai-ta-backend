@@ -613,7 +613,7 @@ def _asked_step(script: StoredScript, position: int | None) -> StoredStep | None
 
 
 def _ask(step: StoredStep | None, ask: Ask) -> dict[str, Any]:
-    if ask.what == "which_step":  # about no step yet
+    if ask.check is None or ask.what == "which_step":  # which_step: about no step yet
         return {"ask_for": ask.what}
     assert step is not None
     return _present(
@@ -627,7 +627,9 @@ def _ask(step: StoredStep | None, ask: Ask) -> dict[str, Any]:
 
 def _asked_unit(step: StoredStep, ask: Ask) -> str | None:
     """A reason is not a value, so asking for one names no unit."""
-    return None if ask.what == "reason" else _unit_wanted(step, ask.check)
+    if ask.what == "reason" or ask.check is None:
+        return None
+    return _unit_wanted(step, ask.check)
 
 
 def _verdict(

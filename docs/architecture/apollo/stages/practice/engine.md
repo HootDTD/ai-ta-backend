@@ -42,6 +42,7 @@ Pure code: no database, no model call, no SymPy.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
   is decided as the action it re-runs. Stage 3 goes to [coached](coached.md).
+  `Ask.check` is `None` for an ask about no particular check (Coached).
 - `engine.next_hint(step)`: `nudge`, `formula` or `None`.
 - `view.practice_view(...)`: names and statuses only, plus `in_flight`.
 

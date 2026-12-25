@@ -207,7 +207,7 @@ class NumericCell:
 @dataclass(frozen=True)
 class Ask:
     what: AskWhat
-    check: int
+    check: int | None  # None: about no particular check
 
 
 @dataclass(frozen=True)

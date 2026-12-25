@@ -69,7 +69,7 @@ idea text; all script text for the writer also loses withheld formula names
   a step this turn closed, as do `worked_line` and `expected_text` (never at
   Coached). A wrong idea is sent as `unmet` with no accept id or text; a partly
   right one carries the text of the missing accept part (not at Coached), for the
-  writer to draw out and not state. An ask for a value names its unit, and nothing
+  writer to draw out and not state. An ask about a check names it (a value ask with its unit), and nothing
   the judge wrote is sent.
 - The judge is sent the criteria and the saved value and unit of each open
   numeric check (of the step in play; of every undone step at Coached), never a

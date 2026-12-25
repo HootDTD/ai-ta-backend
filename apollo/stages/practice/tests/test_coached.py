@@ -7,6 +7,7 @@ from collections.abc import Sequence
 import pytest
 
 from apollo.stages.model import COACHED, GUIDED
+from apollo.stages.practice import tutor
 from apollo.stages.practice.coached import open_checks
 from apollo.stages.practice.engine import (
     Action,
@@ -26,6 +27,7 @@ from apollo.stages.practice.engine import (
 from apollo.stages.practice.state import MAX_REASKS, PracticeState
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.tests._builders import Turn
+from apollo.stages.practice.tests._model import turn_context
 from apollo.stages.practice.view import practice_view
 from apollo.stages.script_schema import StoredNumericCheck, StoredScript
 
@@ -539,3 +541,40 @@ def test_coached_never_shows_a_step_for_repeated_re_asks() -> None:
         state = result.state
 
     assert state.steps[0].outcome is None and result.closed_steps == ()
+
+
+def test_coached_asks_and_verdicts_name_nothing_the_message_did_not_touch() -> None:
+    """Rule 6: the next step is never given without a hint."""
+    script = build.fluid_combined()
+    message = "i started on the problem"
+
+    result = _say(_planned(script), script, message, _judged(matched=0))
+    payload = tutor.build_writer_payload(result, turn_context(script, message=message))
+    fallback = tutor.fallback_reply(result, turn_context(script, message=message))
+
+    assert (result.kind, result.miss) == ("ask", False)
+    assert payload["asks"] == [{"ask_for": "value"}] and payload["verdicts"] == []
+    assert fallback == "Send the value you got."
+
+
+def test_coached_asks_only_about_the_check_the_message_tied_to() -> None:
+    script = build.fluid_combined()
+    idea = _judged(matched=0).model_copy(
+        update={"idea": [IdeaJudgement(check=2, verdict="partly", evidence_quote="x")]}
+    )
+
+    result = _say(_planned(script), script, "the pipe is flat", idea)
+
+    assert result.asks == (Ask("more", 2),)
+    assert [v.check for v in result.verdicts] == [2]
+
+
+@pytest.mark.parametrize("message", ["i got 2 sections", "it weighs 5 kg"])
+def test_a_number_in_no_checks_unit_ties_to_none_of_them(message: str) -> None:
+    script = build.fluid_combined()
+
+    result = _say(_planned(script), script, message, _judged(matched=0))
+    fallback = tutor.fallback_reply(result, turn_context(script, message=message))
+
+    assert not result.miss and all(ask.check is None for ask in result.asks)
+    assert "m/s" not in fallback and "Pa" not in fallback

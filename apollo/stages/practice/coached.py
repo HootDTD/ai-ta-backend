@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 from apollo.stages.model import COACHED
-from apollo.stages.numeric_verdict import judge_numeric
+from apollo.stages.numeric_verdict import NumericVerdict, judge_numeric
 from apollo.stages.numparse import find_numbers, prepare
 from apollo.stages.practice.engine import (
     _HALF_READ,
@@ -53,6 +53,7 @@ from apollo.stages.script_schema import (
     StoredScript,
     evaluation_inputs,
 )
+from apollo.stages.units import conversion_factor, parse_unit
 
 _DECLINED = ("question", "off_topic", "hint_request")
 # Verdicts on a check that did not count which Hoot may still speak to.
@@ -71,6 +72,7 @@ class _StepRead:
 
     marks: _Marks
     credited: frozenset[int]  # check indexes satisfied by this message
+    touched: frozenset[int]  # check indexes the message gave something for
 
 
 def open_checks(state: PracticeState, script: StoredScript) -> tuple[OpenCheck, ...]:
@@ -177,6 +179,14 @@ def _for_step(judge: JudgeResult, checks: Sequence[OpenCheck], position: int) ->
     return judge.model_copy(update={"idea": idea, "stated": stated})
 
 
+def _in_unit_of(reading: NumericVerdict | None, check: StoredNumericCheck) -> bool:
+    """Whether code read a number written in a unit of the check's kind."""
+    if reading is None or not reading.unit:
+        return False
+    given, wanted = parse_unit(reading.unit), parse_unit(check.unit)
+    return given is not None and wanted is not None and conversion_factor(given, wanted) is not None
+
+
 def _read_step(
     state: PracticeState,
     script: StoredScript,
@@ -200,7 +210,18 @@ def _read_step(
         weak = isinstance(check, StoredNumericCheck) and check.leak_check == "weak"
         return check.symbol == script.answer.symbol and not weak
 
-    return _StepRead(marks, frozenset(i for i in marks.met if tied(i)))
+    credited = frozenset(i for i in marks.met if tied(i))
+    # An unverified transcription has no number left and says "unclear".
+    touched = {item.check for item in own_judge.stated if item.number or item.verdict != "unclear"}
+    touched |= {item.check for item in own_judge.idea}
+    touched |= {i for i, v in readings.by_step[position].symbolic.items() if v != "unreadable"}
+    for index, check in enumerate(script.steps[position].checks):
+        number = readings.by_step[position].numeric.get(index)
+        if not isinstance(check, StoredIdeaCheck) and check.symbol in readings.named_symbols:
+            touched.add(index)
+        elif isinstance(check, StoredNumericCheck) and _in_unit_of(number, check):
+            touched.add(index)
+    return _StepRead(marks, credited, credited | touched)
 
 
 def _answers(state: PracticeState, script: StoredScript, written: str) -> set[tuple[int, int]]:
@@ -294,7 +315,7 @@ def _shown_verdicts(
     def shown(verdict: CheckVerdict) -> bool:
         if verdict.check in read.credited:
             return True
-        if charge is None:
+        if charge is None or verdict.check not in read.touched:
             return False
         check = script.steps[position].checks[verdict.check]
         if verdict.outcome == "wrong" and not isinstance(check, StoredNumericCheck):
@@ -309,12 +330,20 @@ def _shown_verdicts(
 
 def _asks(read: _StepRead, charge: _Charge) -> tuple[Ask, ...]:
     """Hoot asks about what was offered; a part not mentioned would say what to do next."""
-    asks = [
+    open_asks = [
         ask
         for ask in charge.marks.asks
         if ask.what in _UNSETTLED or ask.what == "more" or not read.credited
     ]
-    return (*asks, *(Ask("confirm", index) for index in charge.unbacked))
+    asks = [ask for ask in open_asks if ask.check in read.touched]
+    asks += [Ask("confirm", index) for index in charge.unbacked]
+    if not asks and open_asks and not read.credited:  # ask, naming nothing
+        kinds = {ask.what for ask in open_asks}
+        if kinds == {"explanation"}:
+            asks = [Ask("explanation", None)]
+        else:
+            asks = [Ask("confirm" if "confirm" in kinds else "value", None)]
+    return tuple(asks)
 
 
 def _answer(
