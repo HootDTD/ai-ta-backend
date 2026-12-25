@@ -40,6 +40,12 @@ _WORKED_OUT = st.integers(5, 10**7).filter(lambda n: n not in _GIVEN and n != 10
         ("nominal/deflator*100", "nominal/deflator*100"),
         ("at 2.0 m/s it starts at 200000 Pa", "at 2.0 m/s it starts at 200000 Pa"),
         ("A1 v1 = A2 v2", "A1 v1 = A2 v2"),
+        ("so the value is .75", "so the value is #"),
+        ("x = -.5 m", "x = # m"),
+        ("so it comes to 1/4.", "so it comes to #."),
+        ("I = -3/2", "I = #"),
+        ("V = 1/2 rho v^2", "V = 1/2 rho v^2"),
+        ("the antiderivative is -1/2 e^(-2x).", "the antiderivative is -1/2 e^(-2x)."),
     ],
 )
 def test_only_worked_out_numbers_are_hidden(text: str, shown: str) -> None:

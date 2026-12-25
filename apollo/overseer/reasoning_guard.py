@@ -51,7 +51,8 @@ REASONING_GATE_TEXT = _REASONING_GATE_INSTRUCTION + json.dumps(_REASONING_GATE_S
 _NUMBER = re.compile(
     r"(?:(?<=[=≈] )-|(?<=[=≈])-)?"  # a sign slip is a slip too
     r"(?<![A-Za-z_\d.])"  # not the 2 of "v2"
-    r"\d+(?:[, \u00a0\u202f]\d{3}(?!\d))*(?:\.\d+)?(?:[eE][+-]?\d+)?"
+    r"(?:(?<![*/^)])\d+/[1-9]\d*(?=\s*(?:[.,;:!?](?!\d)|$))|"  # a result such as "= 3/2."
+    r"(?:\d+(?:[, \u00a0\u202f]\d{3}(?!\d))*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)"
 )
 _FORMULA_CONSTANTS = frozenset({"0", "1", "2", "3", "4", "100"})
 _OPERATOR_BEFORE = tuple("/*×·{")
@@ -60,7 +61,8 @@ _GLUED_WORD = re.compile(r"[^\W\d_]+")
 
 
 def _value(number: str) -> float:
-    return abs(float(re.sub(r"[, \u00a0\u202f]", "", number)))
+    top, _, bottom = re.sub(r"[, \u00a0\u202f]", "", number).partition("/")
+    return abs(float(top) / float(bottom or 1))
 
 
 def given_numbers(problem: Any) -> frozenset[float]:
