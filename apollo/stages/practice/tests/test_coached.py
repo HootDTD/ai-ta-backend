@@ -765,3 +765,25 @@ def test_a_charged_value_is_not_then_asked_for() -> None:
     result = _say(_planned(script), script, "7", wrong)
 
     assert result.miss and result.asks == ()
+
+
+@pytest.mark.parametrize("asked", ["pressed", "typed"])
+def test_a_hint_when_only_reasons_are_owed_says_so_and_charges_nothing(asked: str) -> None:
+    script = build.fluid_numeric()
+    state = _say(_planned(script), script, "4 m/s", _judged(matched=0)).state
+    said = _judged(matched=1, right=[(0, "194000", "Pa")])
+    state = _say(state, script, "194000 Pa", said).state
+    assert all(step.needs_reason for step in state.steps)
+
+    if asked == "pressed":
+        result = _act(state, script, "hint")
+    else:
+        result = _say(state, script, "hint please", _judged("hint_request"))
+    reply = tutor.fallback_reply(result, turn_context(script))
+
+    assert result.kind == "hint_offer"
+    assert reply == (
+        "Your results are accepted. Only the reasons are missing: "
+        "say why the relations and numbers you used apply."
+    )
+    assert (result.state.hints_used, result.state.steps) == (state.hints_used, state.steps)

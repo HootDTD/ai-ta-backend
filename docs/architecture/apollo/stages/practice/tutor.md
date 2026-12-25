@@ -91,7 +91,9 @@ idea text; all script text for the writer also loses withheld formula names
   `fallback_reply`, logged as `tutor_leak_check_failed` with the 0-based step
   (`None` at Coached without a hinted or closed step) and the checks.
 - Code words these without a writer call (not fallbacks): `decline`, the Coached
-  opening, `unverifiable` and `hint_offer`.
+  opening, `unverifiable` and `hint_offer`. A `hint_offer` when only reasons are
+  owed (the step in play; at Coached, every undone step) says so instead of
+  saying there is no further hint.
 - The Guided and Coached fallback holds no instruction or input, and a formula
   name only once earned.
 - `usage` sums the calls that returned usage; `cost_usd` is a string.

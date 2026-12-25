@@ -96,6 +96,10 @@ _REASON_OWED = (
     "Your result for this step is accepted. Only the reason is missing: "
     "say why that relation and those numbers apply."
 )
+_REASONS_OWED = (
+    "Your results are accepted. Only the reasons are missing: "
+    "say why the relations and numbers you used apply."
+)
 # The stage "I need more help" moves to.
 _LOWER_STAGE = {GUIDED: "Walkthrough", COACHED: "Guided"}
 _PLAN_LINES = {
@@ -1014,9 +1018,14 @@ def _fixed_reply(transition: Transition) -> str | None:
     if transition.kind == "unverifiable":
         return _UNVERIFIABLE
     if transition.kind == "hint_offer":
-        current = transition.state.current
-        # No hint is left because nothing but the why is missing.
-        if current is not None and transition.state.steps[current].needs_reason:
+        state = transition.state
+        # No hint is left because nothing but the why is missing. Coached has no
+        # step in play, so every undone step must owe only that.
+        if state.current is None:
+            undone = (s for n, s in enumerate(state.steps) if n not in state.done_steps)
+            if all(step.needs_reason for step in undone):
+                return _REASONS_OWED
+        elif state.steps[state.current].needs_reason:
             return _REASON_OWED
         return _offer_line(transition)
     if transition.kind == "open" and transition.stage == COACHED:
