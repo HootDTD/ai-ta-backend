@@ -24,26 +24,20 @@ Pure code: no database, no model call, no SymPy.
 - `state`: `PracticeState` and its parts (the `app.stage_attempts.practice_state`
   shape), `new_state`, `load_state` (empty object gives `None`), `dump_state`,
   `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2, `HINT_LIMIT` 3,
-  `MAX_REASKS` 2. Indexes are 0-based here and
-  1-based on the wire.
-- `engine.refuse(action, *, stage, opened, turns, pending)`: error code or
-  `None`.
+  `MAX_REASKS` 2. Indexes are 0-based here, 1-based on the wire.
+- `engine.refuse(action, *, stage, opened, turns, pending)`: error code or `None`.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
-- `engine.verify_quotes(judge, message) -> JudgeResult`: a verdict stands only
-  on the student's own words, compared with case, apostrophes, dashes, spacing
-  and thousands separators levelled. A `stated` item keeps its `number` and
-  verdict when its quote is in the message, its number is a plain one that does
-  not contradict the quote's digits, and a non-empty unit is backed by text in
-  the quote (a quote need hold no digits: number words). That text is looked for
-  with a plain `number` taken out; a number given in the student's words may hold
-  the unit, so it stays. Otherwise `number` is empty and the verdict `unclear`.
-  Only such an item can cost a try. A `same` item also keeps its number in
-  `claimed`, which can only accept, and keeps its `quote` only when the quote is
-  in the message and backs the unit. A failed idea quote makes the item
-  `unclear`. A `reasons` row needs its words too, `reaches` without a verbatim
-  `plan_quote` becomes `unclear`, and an invented `plan_failing_quote` is
-  cleared.
+- `engine.verify_quotes(judge, message) -> JudgeResult`: quotes must be the
+  student's words (case, apostrophes, dashes, spacing and thousands separators
+  levelled). A `stated` item keeps `number` and verdict, and so can cost a try,
+  only with a quoted, plain number that fits the quote's digits (number words
+  have none) and a unit the quote backs outside that number; else `number` is
+  empty and the verdict `unclear`. A `same` item also keeps its number in
+  `claimed` (accept only) and its `quote` when that is quoted and backs the unit
+  (a number in words may hold the unit). Unquoted ideas are `unclear`, unquoted
+  `reasons` rows and `plan_failing_quote` are dropped, and `reaches` needs a
+  verbatim `plan_quote`.
 - `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
@@ -54,8 +48,7 @@ Pure code: no database, no model call, no SymPy.
 
 ## Rules (Walkthrough)
 
-The judge reads and compares, code holds the charge (owner decision,
-2026-12-24). The judge sees the saved value and unit of each open numeric check
+The judge reads and compares, code holds the charge (2026-12-24). It sees the saved value and unit of each open numeric check
 and returns the transcription plus `same`, `different` or `unclear`. Nothing it
 writes reaches the reply writer or the student.
 
@@ -79,8 +72,8 @@ writes reaches the reply writer or the student.
   One exception: a value accepted only through the student's own earlier slip
   (`carried`) stands over `different`, because the judge compares with the saved
   value. Two `stated` items for one check, or one whose number already satisfied
-  another check, count as `unclear`. A number satisfies a check only by being
-  accepted: one asked for more digits leaves it free for the step's other check. With no judge nothing can be charged.
+  another check, count as `unclear`. Only an accepted number satisfies a check
+  (one asked for more digits does not). With no judge nothing can be charged.
 - **What a `same` accepts** (owner decision, 2026-12-24: "1 and a 1/2 should
   work"). When the table above does not accept and the one item says `same`,
   `_agreed` takes the judge at its word unless code can show otherwise. The
@@ -94,25 +87,20 @@ writes reaches the reply writer or the student.
   | its number is one code cannot read (words, a mixed number) | accept, unless its unit measures something else |
   | its quote is not in the message, or does not back its unit | accept only if code also reads a right value in the raw message, else as above |
 
-  In the last two rows a right value code reads in the raw message is that
-  check's answer, so if it already satisfied another check the result is a free
-  re-ask.
-
-  Code never reads the raw message to overrule a `same`, so a judge that states
-  the wrong number and calls it `same` is believed when that number is right:
-  "206 kPa" stated as 194 is accepted.
+  A right raw value used by the last two rows must not have satisfied another
+  check (else free re-ask). Code never reads the raw message to overrule a
+  `same`: "206 kPa" stated as 194 is accepted.
 - A value only the judge could read is stored in `reported` with `value: null`.
 - A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and
   the judge disagree); it carries no cause.
 - Explanation checks: `right` closes, `wrong` costs a try, `partly` asks for the
   missing part (`more`), a missing or `unclear` item asks again (`explanation`).
   A formula code cannot read is accepted only on `right` (`unverified`).
-- Two free re-asks in a row on one step for messages classed as `answer`; the
-  third closes the step as `shown` with `misses` unchanged. Progress or a charged
+- Two free re-asks in a row on one step for `answer` messages; the third closes the step as `shown` with `misses` unchanged. Progress or a charged
   miss clears the count; other kinds of message leave it.
 - A number that answers another check is credited to it and is no miss on the
-  check being read, even when the judge transcribes it as this check's value; the message's other numbers are then tried for that check,
-  for acceptance only.
+  check being read, even when the judge transcribes it as this check's value;
+  the other numbers are then tried for that check, for acceptance only.
 - A result of a later step is kept in `early` and satisfies its check when the
   step is reached; a step covered that way closes as `own` in the same turn. It
   is read by code alone, as the number judged for a current check or after

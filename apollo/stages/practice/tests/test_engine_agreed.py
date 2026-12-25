@@ -498,7 +498,11 @@ def test_a_long_message_is_verified_without_stalling(number: str, said: Said) ->
 
 @pytest.mark.parametrize(
     "message",
-    ["both are 1.4", "m is 1.4 and the ratio is 1.4", "m is about one point four and the ratio is 1.4"],
+    [
+        "both are 1.4",
+        "m is 1.4 and the ratio is 1.4",
+        "m is about one point four and the ratio is 1.4",
+    ],
 )
 def test_a_check_only_asked_for_more_digits_does_not_stop_the_next_ones_charge(
     message: str,
@@ -567,9 +571,7 @@ def test_a_judge_that_repeats_the_students_unit_in_its_number_is_believed(
         ("so 1.5", "one and a half", "the value is 1.5"),
     ],
 )
-def test_one_restated_value_does_not_meet_two_checks(
-    message: str, number: str, quote: str
-) -> None:
+def test_one_restated_value_does_not_meet_two_checks(message: str, number: str, quote: str) -> None:
     script = _rewritten(_builders.fluid_combined(), 0, ("m", "1.5", None), ("r", "1.5", None))
     state = _builders.opened(script).state
 
