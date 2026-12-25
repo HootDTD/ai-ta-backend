@@ -116,3 +116,24 @@ async def test_preflight_reports_reasoning_grading_and_points_at_the_answer_keys
     ]
     (keys,) = _about(lines, "answer_keys")
     assert keys.startswith("info ") and "apollo_stage_problems documents" in keys
+
+
+async def test_a_script_waiting_on_a_course_material_value_is_named(
+    db_session: AsyncSession, course_id: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    concept = await _concept(db_session, course_id, "Tables")
+    problem = await factories.make_problem(db_session, concept)
+    row: Any = await factories.make_usable_script(db_session, problem)
+    row.script = {
+        "steps": [
+            {"inputs": [{"symbol": "rho", "verified": False, "source": {"kind": "material"}}]}
+        ]
+    }
+    await db_session.flush()
+
+    status, lines = await _said(db_session, course_id, capsys)
+
+    assert status == 1
+    (warned,) = _about(lines, "material_inputs")
+    assert warned.startswith(f"warn material_inputs: problem {problem.id} ")
+    assert "step 1 rho" in warned and "confirm-material" in warned

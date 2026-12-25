@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from apollo.persistence.models import Problem
 from apollo.persistence.stage_models import ProblemStepScript
 from apollo.stages import script_store
+from apollo.stages.script_schema import document_sha
+from apollo.stages.scripts import solution_fingerprint
 from database.models import Base
 from scripts.apollo_write_step_scripts import main
 
@@ -217,3 +219,63 @@ def test_mark_unusable_stores_the_reason_for_a_problem_of_the_course(
     assert (row.problem_id, row.status, row.unusable_reason) == (11, "unusable", "wrong figure")
     out = capsys.readouterr().out
     assert "problem 99 is not in course 1" in out and "problem 11 marked unusable" in out
+
+
+def _add_material_script(url: str) -> None:
+    script = {
+        "steps": [
+            {
+                "inputs": [
+                    {
+                        "symbol": "rho",
+                        "value": "1000",
+                        "unit": "kg/m^3",
+                        "verified": False,
+                        "source": {"kind": "material", "doc_id": 7, "note": "table 2, water"},
+                    }
+                ]
+            }
+        ]
+    }
+
+    async def add() -> None:
+        engine = create_async_engine(url, execution_options=_SCHEMA_MAP)
+        async with AsyncSession(engine) as db:
+            problem = await db.get_one(Problem, 11)
+            db.add(
+                ProblemStepScript(
+                    problem_id=11,
+                    course_id=1,
+                    status="usable",
+                    script=script,
+                    script_sha="sha-as-shown",
+                    solution_fingerprint=solution_fingerprint(problem),
+                )
+            )
+            await db.commit()
+        await engine.dispose()
+
+    asyncio.run(add())
+
+
+def test_confirm_material_records_only_the_script_the_person_was_shown(
+    db_url: str, no_calls: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _add_material_script(db_url)
+    command = _args(db_url, "confirm-material") + ["--problem-id", "11"]
+
+    assert main(command) == 0
+
+    shown = capsys.readouterr().out
+    assert "step 1 rho = 1000 kg/m^3 (document 7: table 2, water)" in shown
+    assert "--sha sha-as-shown" in shown
+    assert main(command + ["--sha", "an-older-one"]) == 2
+    assert "wrote nothing" in capsys.readouterr().out
+    assert _rows(db_url)[0].script["steps"][0]["inputs"][0]["verified"] is False
+
+    assert main(command + ["--sha", "sha-as-shown"]) == 0
+
+    (row,) = _rows(db_url)
+    assert row.script["steps"][0]["inputs"][0]["verified"] is True
+    assert row.script_sha == document_sha(row.script)
+    assert main(command) == 2

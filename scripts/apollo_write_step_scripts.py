@@ -4,6 +4,12 @@
         [--problem-id P] [--force] [--max-usd 5.00] [--dry-run]
     python -m scripts.apollo_write_step_scripts mark-unusable --course-id N \\
         --expect-slug S --problem-id P --reason TEXT
+    python -m scripts.apollo_write_step_scripts confirm-material --course-id N \\
+        --expect-slug S --problem-id P [--sha SHA]
+
+A script with a value read from course material is not offered until a person
+has confirmed it: ``confirm-material`` shows the values, and records them as
+confirmed when run again with the ``--sha`` it printed.
 
 Exit status: 0 done, 1 a problem ended in error, 2 refused with nothing written.
 """
@@ -45,6 +51,11 @@ def _parser() -> argparse.ArgumentParser:
     mark = commands.add_parser("mark-unusable", parents=[common], help="Withdraw a script.")
     mark.add_argument("--problem-id", type=int, required=True)
     mark.add_argument("--reason", required=True)
+    confirm = commands.add_parser(
+        "confirm-material", parents=[common], help="Show or confirm course-material values."
+    )
+    confirm.add_argument("--problem-id", type=int, required=True)
+    confirm.add_argument("--sha", help="The sha printed with the values you checked.")
     return parser
 
 
@@ -94,6 +105,31 @@ async def _write(args: argparse.Namespace, sessions: async_sessionmaker[AsyncSes
     return 1 if any(line.outcome == "error" for line in report.problems) else 0
 
 
+async def _confirm(args: argparse.Namespace, sessions: async_sessionmaker[AsyncSession]) -> int:
+    async with sessions() as db:
+        sha, waiting = await script_store.confirm_material(
+            db, problem_id=args.problem_id, course_id=args.course_id, sha=args.sha
+        )
+        await db.commit()
+    if not waiting:
+        print(f"problem {args.problem_id} has no course-material value to confirm; wrote nothing")
+        return 2
+    for number, item in waiting:
+        source = item["source"]
+        print(
+            f"step {number} {item['symbol']} = {item.get('value')} {item.get('unit') or ''} "
+            f"(document {source.get('doc_id')}: {source.get('note')})"
+        )
+    if args.sha is None:
+        print(f"check each value against its document, then rerun with --sha {sha}")
+    elif args.sha != sha:
+        print("the script has changed since those values were shown; wrote nothing")
+        return 2
+    else:
+        print(f"problem {args.problem_id}: confirmed")
+    return 0
+
+
 async def _run(args: argparse.Namespace, database_url: str) -> int:
     # SQLite (tests only) has no schemas.
     options = (
@@ -124,6 +160,8 @@ async def _run(args: argparse.Namespace, database_url: str) -> int:
             return 2
         if args.command == "write":
             return await _write(args, sessions)
+        if args.command == "confirm-material":
+            return await _confirm(args, sessions)
         async with sessions() as db:
             if not await script_store.mark_unusable(
                 db, problem_id=args.problem_id, course_id=args.course_id, reason=args.reason

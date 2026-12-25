@@ -27,7 +27,11 @@ from apollo.persistence.stage_models import (
 from apollo.schemas.problem import Difficulty
 from apollo.stages.authoring import spend
 from apollo.stages.authoring.writer import load_brief
-from apollo.stages.scripts import usable_script_problem_ids
+from apollo.stages.scripts import (
+    solution_fingerprint,
+    unconfirmed_inputs,
+    usable_script_problem_ids,
+)
 from apollo.stages.selection import _is_model_written
 from config.settings import (
     apollo_reasoning_grading_for_course,
@@ -242,9 +246,36 @@ async def _pool_findings(db: AsyncSession, course_id: int) -> list[Finding]:
         for (concept_id, difficulty), count in sorted(teachable.items())
         if not with_script[concept_id, difficulty]
     ]
+    findings += await _material_findings(db, rows)
     if not scripted:
         detail = f"the course has no usable step script; {_WRITE_SCRIPTS}"
         findings.append(Finding("step_scripts", "fail", detail))
+    return findings
+
+
+async def _material_findings(db: AsyncSession, problems: Sequence[Any]) -> list[Finding]:
+    """Scripts held back only until a person confirms a course-material value."""
+    by_id = {problem.id: problem for problem in problems}
+    result: Result[Any] = await db.execute(
+        select(
+            ProblemStepScript.problem_id,
+            ProblemStepScript.solution_fingerprint,
+            ProblemStepScript.script,
+        )
+        .where(ProblemStepScript.problem_id.in_(by_id), ProblemStepScript.status == "usable")
+        .order_by(ProblemStepScript.problem_id)
+    )
+    findings = []
+    for problem_id, stored, script in result:
+        waiting = unconfirmed_inputs(script)
+        if waiting and stored == solution_fingerprint(by_id[problem_id]):
+            named = ", ".join(f"step {number} {item['symbol']}" for number, item in waiting)
+            detail = (
+                f"problem {problem_id} {by_id[problem_id].problem_code}: {named} read from course "
+                "material and not confirmed, so the script is not offered; run "
+                "python -m scripts.apollo_write_step_scripts confirm-material"
+            )
+            findings.append(Finding("material_inputs", "warn", detail))
     return findings
 
 

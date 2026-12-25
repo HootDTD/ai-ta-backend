@@ -80,7 +80,8 @@ Walkthrough would be empty).
 `warn`: a concept with no description or fewer than two usable examples; a
 concept and difficulty whose teachable problems have no usable step script (run
 `apollo_write_step_scripts write` first; a withdrawn one needs `--force`); a
-paused job. `info`: teachable, scripted and model-written counts per concept and
+paused job; a script held back because a course-material value is not confirmed
+(`apollo/stages/scripts`). `info`: teachable, scripted and model-written counts per concept and
 difficulty; open and deferred jobs; whether the course is on
 `APOLLO_REASONING_GRADING_COURSE_IDS`; a pointer to `documents` for answer keys. The switches are those of the **CLI's own
 process**, which may differ from the deployed web and worker processes. With a
