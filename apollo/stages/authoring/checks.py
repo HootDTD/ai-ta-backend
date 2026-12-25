@@ -11,7 +11,7 @@ import json
 import logging
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal, TypeVar
@@ -34,6 +34,7 @@ from apollo.stages.rounding import accept, is_too_coarse
 from apollo.stages.script_eval import evaluate_script
 from apollo.stages.script_schema import (
     ProblemFacts,
+    StoredIdeaCheck,
     StoredNumericCheck,
     StoredScript,
     StoredStep,
@@ -65,6 +66,14 @@ _SPACED_OPERATOR = re.compile(r"\s*([-+*/^=<>\u2212\u00d7\u00f7\u00b7\u2264\u226
 # A token holding an operator, a bracket, a backslash or a digit glued to a letter.
 _FORMULA = re.compile(r"[-+*/^=<>()\[\]{}|\\−×÷·√∫∑≤≥≈]|[^\W\d_]#|#[^\W\d_]")
 
+# Hoot shows a problem and its script as Markdown: a link, an image or an HTML
+# tag. "x < 3" and "a<b and c>d" are maths, so a tag's attributes need "=".
+_MARKUP = re.compile(
+    r"(?i)\b(?:https?|ftp)://|\bwww\.\w|\b(?:mailto|javascript):\S|!\[[^\]]*\]\("
+    r"|\[[^\]]*\]\(\s*<?(?:[a-z][a-z0-9+.-]*:|//|/|\.{1,2}/|#|[\w-]+\.[a-z]{2,})"
+    r"|</?[a-z][a-z0-9-]*(?:\s+[\w:-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s\"'<>]+))*\s*/?>|<!--"
+)
+
 _JSON_SCHEMA_BOUNDS = frozenset({"minimum", "maximum"})
 
 _SOLVE_SYSTEM = """\
@@ -89,7 +98,13 @@ step, and no condition assumed that does not hold.
 A different valid method from the reference's is valid; the solution need not use its steps.
 When the input has computed, those are the values the reference's answer rests on, checked by \
 code: same_conclusion is false when the solution's numbers or what it concludes from them \
-disagree with them beyond rounding."""
+disagree with them beyond rounding.
+When the input has idea_checks, a tutor will mark a student right or wrong by them: \
+expected_text is what the student should say and accept lists the parts it must contain.
+- disagreeing_idea_checks: the check names of those where expected_text or any accept part \
+contradicts the reference's steps or conclusion, or is false for this problem. A check of an \
+intermediate idea need not mention the conclusion, and different wording is not a disagreement. \
+Otherwise, and without idea_checks, an empty list."""
 
 
 class _Reply(BaseModel):
@@ -107,6 +122,7 @@ class _ColdSolution(_Reply):
 class _Comparison(_Reply):
     same_conclusion: bool
     valid_reasoning: bool
+    disagreeing_idea_checks: list[str]
 
 
 _SOLVE_SCHEMA = strict_json_schema(_ColdSolution)
@@ -152,6 +168,13 @@ def _format(
             f"{'.'.join(map(str, found['loc']))}: {found['msg']}" for found in error.errors()
         )
         return CheckFailure("format", reason, True)
+    if marked := [
+        path
+        for path, text in _texts(draft.model_dump(include={"problem_text", "script"}))
+        if _MARKUP.search(text)
+    ]:
+        reason = f"{', '.join(marked)}: links, images and HTML are not allowed"
+        return CheckFailure("format", reason, True)
     payload = to_payload(draft, code=code, concept_slug=brief.concept_slug, difficulty=difficulty)
     types = {step["id"]: step["entry_type"] for step in payload["reference_solution"]}
     payload = annotate_reference_solution(
@@ -170,6 +193,16 @@ def _format(
             return CheckFailure("near_copy", reason, False)
         return CheckFailure("format", reason, True)
     return FormattedProblem(draft, payload, ProblemFacts.from_payload(payload))
+
+
+def _texts(value: object, path: str = "") -> Iterator[tuple[str, str]]:
+    """Every string in ``value`` with its dotted path."""
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict | list):
+        items = value.items() if isinstance(value, dict) else enumerate(value)
+        for key, item in items:
+            yield from _texts(item, f"{path}.{key}" if path else str(key))
 
 
 def check_numbers(draft: ProblemDraft, facts: ProblemFacts) -> StoredScript | CheckFailure:
@@ -256,24 +289,28 @@ def _cold_solve(
         schema_name="cold_solution",
         schema=_SOLVE_SCHEMA,
     ).data
-    if stored.kind == "numeric":
-        step, index, check = _answer_check(stored)
-        assert isinstance(check, StoredNumericCheck)
-        if solved["answer_value"] is None:
-            return "the blind solve gave no number"
-        outcome = _judge_number(solved, step, index, check)
-        return None if outcome is None else f"the blind solve disagrees: {outcome}"
+    if stored.kind == "numeric" and solved["answer_value"] is None:
+        return "the blind solve gave no number"
+    computed = _numeric_checks(stored)
     if stored.kind == "symbolic":
         _, _, check = _answer_check(stored)
         assert isinstance(check, StoredSymbolicCheck)
         judged = judge_symbolic(solved["answer_expression"] or "", check)
-        return None if judged == "correct" else f"the blind solve's function is {judged}"
-    computed = _numeric_checks(stored)
+        if judged != "correct":
+            return f"the blind solve's function is {judged}"
     # A number asked for in words has no answer symbol: any computed value may be it.
-    if computed and solved["answer_value"] is not None:
+    elif stored.kind == "conceptual" and computed and solved["answer_value"] is not None:
         if all(_judge_number(solved, *found) is not None for found in computed):
             return "the blind solve's number is not one the script computes"
-    return _compare_prose(facts, solved, computed, charges=charges, client=client)
+    elif stored.kind == "numeric":
+        step, index, check = _answer_check(stored)
+        assert isinstance(check, StoredNumericCheck)
+        if (outcome := _judge_number(solved, step, index, check)) is not None:
+            return f"the blind solve disagrees: {outcome}"
+    ideas = _idea_checks(stored)
+    if stored.kind != "conceptual" and not ideas:
+        return None
+    return _compare(facts, stored, solved, computed, ideas, charges=charges, client=client)
 
 
 def _numeric_checks(stored: StoredScript) -> list[tuple[StoredStep, int, StoredNumericCheck]]:
@@ -297,10 +334,21 @@ def _judge_number(
     return None if verdict.is_accepted else verdict.outcome
 
 
-def _compare_prose(
+def _idea_checks(stored: StoredScript) -> dict[str, StoredIdeaCheck]:
+    return {
+        f"step {number} check {index}": check
+        for number, step in enumerate(stored.steps, 1)
+        for index, check in enumerate(step.checks, 1)
+        if isinstance(check, StoredIdeaCheck)
+    }
+
+
+def _compare(
     facts: ProblemFacts,
+    stored: StoredScript,
     solved: Mapping[str, Any],
     computed: list[tuple[StoredStep, int, StoredNumericCheck]],
+    ideas: Mapping[str, StoredIdeaCheck],
     *,
     charges: list[Charge],
     client: Any | None,
@@ -317,6 +365,15 @@ def _compare_prose(
             {"symbol": check.symbol, "value": check.expected_value, "unit": check.unit}
             for _, _, check in computed
         ]
+    if ideas:
+        payload["idea_checks"] = [
+            {
+                "check": name,
+                "expected_text": check.expected_text,
+                "accept": [part.text for part in check.accept],
+            }
+            for name, check in ideas.items()
+        ]
     found = paid_call(
         charges=charges,
         purpose="idea_compare",
@@ -326,10 +383,16 @@ def _compare_prose(
         schema_name="solution_comparison",
         schema=_COMPARE_SCHEMA,
     ).data
-    if not found["same_conclusion"]:
-        return "the blind solve reaches a different conclusion"
-    if not found["valid_reasoning"]:
-        return "the blind solve's reasoning is not valid"
+    # A number or a function was already judged by code.
+    if stored.kind == "conceptual":
+        if not found["same_conclusion"]:
+            return "the blind solve reaches a different conclusion"
+        if not found["valid_reasoning"]:
+            return "the blind solve's reasoning is not valid"
+    if disagreeing := found["disagreeing_idea_checks"]:
+        # Only names this code sent: the rest of a reply can quote the problem.
+        named = ", ".join(name for name in ideas if name in disagreeing)
+        return f"idea checks disagree with the reference: {named or 'unnamed'}"
     return None
 
 

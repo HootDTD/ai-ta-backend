@@ -253,3 +253,90 @@ def test_material_input_is_rejected() -> None:
     data["script"]["steps"][0]["inputs"][0] = value
 
     assert _failure(_numbers(data)) == ("format", True)
+
+
+def _with_text(where: tuple[str | int, ...], text: str) -> dict[str, Any]:
+    data = fixture_draft("conceptual")
+    target: Any = data
+    for key in where[:-1]:
+        target = target[key]
+    target[where[-1]] = f"{target[where[-1]]} {text}"
+    return data
+
+
+_LAST = ("script", "steps", 1)
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        ("problem_text",),
+        ("script", "route"),
+        (*_LAST, "name"),
+        (*_LAST, "instruction"),
+        (*_LAST, "why"),
+        (*_LAST, "usual_mistake"),
+        (*_LAST, "hints", "nudge"),
+        (*_LAST, "checks", 0, "expected_text"),
+        (*_LAST, "checks", 0, "accept", 1, "text"),
+    ],
+)
+def test_a_link_in_the_problem_or_any_script_text_fails_the_format_check(
+    where: tuple[str | int, ...],
+) -> None:
+    """Hoot shows this text as Markdown: a link or an image in it would be live."""
+    result = check_format(
+        _with_text(where, "See [the notes](https://example.test/a)."),
+        brief(),
+        code="gen_1",
+        difficulty="intro",
+    )
+
+    assert isinstance(result, CheckFailure), result
+    assert _failure(result) == ("format", True)
+    assert ".".join(map(str, where)) in result.reason
+    assert "example.test" not in result.reason
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Read http://example.test/a first.",
+        "Read HTTPS://example.test first.",
+        "Read www.example.test first.",
+        "![chart](https://example.test/c.png)",
+        "![chart](c.png)",
+        "[notes](/courses/1)",
+        "[notes](example.test/a)",
+        "[notes](mailto:a@example.test)",
+        "[notes](javascript:alert(1))",
+        "\n[1]: https://example.test/a",
+        "<img src=x.png>",
+        '<a href="x">here</a>',
+        "<br/>",
+        "<!-- aside -->",
+        "<script>alert(1)</script>",
+    ],
+)
+def test_links_images_and_html_are_rejected(text: str) -> None:
+    result = check_format(
+        _with_text((*_LAST, "usual_mistake"), text), brief(), code="gen_1", difficulty="intro"
+    )
+
+    assert _failure(result) == ("format", True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Here x < 3 and y > 2.",
+        "Here x<3 and 0<y<=1.",
+        "The mean $\\langle v \\rangle$ is what matters.",
+        "Note that a<b and c>d.",
+        "Take $p<q$, then $q>r$.",
+        "The interval [0, 1] (closed) and E[X](1-p).",
+        "Data: the series is positive.",
+    ],
+)
+def test_maths_with_angle_brackets_or_brackets_is_not_markup(text: str) -> None:
+    formatted(_with_text((*_LAST, "usual_mistake"), text))
