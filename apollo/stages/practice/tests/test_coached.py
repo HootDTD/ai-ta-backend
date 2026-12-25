@@ -787,3 +787,175 @@ def test_a_hint_when_only_reasons_are_owed_says_so_and_charges_nothing(asked: st
         "say why the relations and numbers you used apply."
     )
     assert (result.state.hints_used, result.state.steps) == (state.hints_used, state.steps)
+
+
+def _send(
+    state: PracticeState, script: StoredScript, message: str, result: JudgeResult
+) -> Transition:
+    """One turn with exactly what the judge sent, quote-checked: no transcription is
+    added for it, as ``_say`` does."""
+    readings = read_message(state, script, message)
+    return decide(state, script, COACHED, "answer", readings, verify_quotes(result, message))
+
+
+def _why(*reasons: tuple[int, str], plan: Said | None = None, quote: str = "") -> JudgeResult:
+    return JudgeResult(
+        kind="answer",
+        plan_verdict=plan,
+        plan_quote=quote or None,
+        reasons=[StepReason(step=step, quote=said) for step, said in reasons],
+    )
+
+
+def _value(step: int, check: int, number: str, unit: str) -> JudgeResult:
+    said = f"{number} {unit}"
+    stated = StatedValue(check=check, number=number, unit=unit, quote=said, verdict="same")
+    return JudgeResult(kind="answer", matched_step=step, stated=[stated])
+
+
+_GIVENS = (
+    "I use continuity with v1 = 2 m/s because mass is kept, "
+    "then Bernoulli with P1 = 200000 Pa because the flow is steady"
+)
+_GIVENS_WHY = ((0, "mass is kept"), (1, "the flow is steady"))
+_FORMULAS = (
+    "Find v2 = A1 v1 / A2 because mass is kept, "
+    "then P2 = P1 + rho/2 (v1^2 - v2^2) because the flow is steady"
+)
+_ACCEPTED = ("continuity, then pressure", _why(plan="reaches", quote="continuity"))
+_RESENT = (_GIVENS, _why(*_GIVENS_WHY))
+_UNCLEAR = (_GIVENS, _why(*_GIVENS_WHY, plan="unclear"))
+_UNQUOTED = (_GIVENS, _why(*_GIVENS_WHY, plan="reaches", quote="use Bernoulli first"))
+_WRITTEN = (_FORMULAS, _why(*_GIVENS_WHY, plan="unclear"))
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [_ACCEPTED, _RESENT],
+        [
+            _ACCEPTED,
+            (
+                "the pressure starts at 200000 Pa and the flow is steady",
+                _why((1, "the flow is steady")),
+            ),
+        ],
+        [_UNCLEAR],
+        [_UNQUOTED],
+        [_UNCLEAR, _ACCEPTED],
+        [_WRITTEN],
+        [_WRITTEN, _ACCEPTED],
+    ],
+    ids=[
+        "plan resent with givens",
+        "given restated with a reason",
+        "first plan unclear",
+        "reaches without a verbatim quote",
+        "unclear then accepted",
+        "unclear with formulas",
+        "formulas then accepted",
+    ],
+)
+def test_a_reason_beside_givens_or_in_an_unsettled_plan_is_asked_for_again(
+    turns: list[tuple[str, JudgeResult]],
+) -> None:
+    script = build.fluid_numeric()
+    state = _open(script)
+    for message, result in turns:
+        state = _send(state, script, message, result).state
+
+    final = _send(state, script, "194000 Pa", _value(1, 1, "194000", "Pa"))
+
+    assert not final.completes and not final.miss
+    assert final.asks == (Ask("reason", 0),)
+
+
+def test_resent_givens_do_not_let_a_final_number_skip_an_untouched_idea_step() -> None:
+    script = build.fluid()
+    state = _send(_open(script), script, *_ACCEPTED).state
+    said = _why((0, "mass is kept"), (1, "then Bernoulli"), (2, "the flow is steady"))
+    state = _send(state, script, _GIVENS, said).state
+
+    final = _send(state, script, "194000 Pa", _value(2, 2, "194000", "Pa"))
+
+    assert not final.completes and final.closed_steps == ()
+    assert final.asks == (Ask("reason", 0),)
+
+
+@pytest.mark.parametrize(
+    ("script", "step", "given", "why", "number", "unit"),
+    [
+        (
+            build.fluid_numeric(),
+            0,
+            "it enters at 2 m/s and mass is kept",
+            "mass is kept",
+            "4",
+            "m/s",
+        ),
+        (
+            build.macro(),
+            1,
+            "from 2859.5 to 13598.5 billion dollars, I subtract because both are already real",
+            "because both are already real",
+            "10739",
+            "billion dollars",
+        ),
+    ],
+    ids=["speed", "change"],
+)
+def test_a_given_restated_with_a_reason_does_not_close_the_step(
+    script: StoredScript, step: int, given: str, why: str, number: str, unit: str
+) -> None:
+    state = _send(_open(script), script, *_ACCEPTED).state
+    state = _send(state, script, given, _why((step, why))).state
+
+    result = _send(state, script, f"{number} {unit}", _value(step, step, number, unit))
+
+    assert result.closed_steps == () and not result.miss
+    assert result.asks == (Ask("reason", 0),)
+
+
+@pytest.mark.parametrize("turns", [[_ACCEPTED, _RESENT], [_UNCLEAR]], ids=["resent", "unclear"])
+def test_drop_to_guided_carries_no_reason_from_restated_givens(
+    turns: list[tuple[str, JudgeResult]],
+) -> None:
+    script = build.fluid_numeric()
+    state = _open(script)
+    for message, result in turns:
+        state = _send(state, script, message, result).state
+
+    dropped = _act(state, script, "more_help")
+
+    assert dropped.stage == GUIDED
+    assert not any(step.reason_ok for step in dropped.state.steps)
+
+
+def test_a_plan_message_that_also_holds_a_value_gives_no_reason() -> None:
+    script = build.fluid_numeric()
+    message = "by continuity v2 = 4 m/s because mass is kept"
+    said = _value(0, 0, "4", "m/s").model_copy(
+        update={
+            "plan_verdict": "reaches",
+            "plan_quote": "by continuity",
+            "reasons": [StepReason(step=0, quote="mass is kept")],
+        }
+    )
+
+    result = _send(_open(script), script, message, said)
+
+    assert result.state.steps[0].met == [0] and not result.state.steps[0].reason_ok
+    assert result.closed_steps == () and result.asks == (Ask("reason", 0),)
+
+
+def test_reasons_for_both_steps_given_at_the_end_complete_with_nothing_charged() -> None:
+    script = build.fluid_numeric()
+    state = _send(_open(script), script, *_ACCEPTED).state
+    state = _send(state, script, "4 m/s", _value(0, 0, "4", "m/s")).state
+    state = _send(state, script, "194000 Pa", _value(1, 1, "194000", "Pa")).state
+
+    message = "mass is kept and the flow is steady"
+    result = _send(state, script, message, _why(*_GIVENS_WHY))
+
+    assert result.completes and result.state.hints_used == 0
+    assert all(step.misses == 0 for step in result.state.steps)

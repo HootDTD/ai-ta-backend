@@ -223,13 +223,20 @@ def _read_step(
     # An unverified transcription has no number left and says "unclear".
     touched = {item.check for item in own_judge.stated if item.number or item.verdict != "unclear"}
     touched |= {i for i, v in readings.by_step[position].symbolic.items() if v != "unreadable"}
-    for index, check in enumerate(checks):
-        number = readings.by_step[position].numeric.get(index)
-        if not isinstance(check, StoredIdeaCheck) and check.symbol in readings.named_symbols:
-            touched.add(index)
-        elif isinstance(check, StoredNumericCheck) and _in_unit_of(number, check):
-            touched.add(index)
+    touched |= {
+        index
+        for index, check in enumerate(checks)
+        if not isinstance(check, StoredIdeaCheck) and check.symbol in readings.named_symbols
+    }
     worked = bool(credited or touched)
+    # A number in a check's unit may only repeat a given: it can be asked about,
+    # but it does not work the step.
+    numbers = readings.by_step[position].numeric
+    touched |= {
+        index
+        for index, check in enumerate(checks)
+        if isinstance(check, StoredNumericCheck) and _in_unit_of(numbers.get(index), check)
+    }
     # The judge answers for symbolic checks on any message, so only idea checks count.
     touched |= {i.check for i in own_judge.idea if isinstance(checks[i.check], StoredIdeaCheck)}
     return _StepRead(marks, credited, credited | touched, worked)
@@ -410,8 +417,9 @@ def _answer(
         new_plan = Plan(
             stated=plan.stated or said in ("reaches", "fails"), accepted=said == "reaches"
         )
+        # ``state.steps``: a plan turn, unclear included, keeps no reason.
         return Transition(
-            state=same.model_copy(update={"plan": new_plan}),
+            state=state.model_copy(update={"plan": new_plan, "turns": turns}),
             stage=COACHED,
             kind="plan",
             plan=said or "unclear",

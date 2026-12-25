@@ -42,15 +42,17 @@ imports it only inside `read_message` and `decide`.
   given by a verified `reasons` row, only when
   - the step already owes just its reason (`needs_reason`): the message answers
     Hoot's "why"; or
-  - the message works the step (a value or expression for it, as under **Asks**
-    below but without any `idea` item, or a result that counted) and is not a
-    plan turn.
+  - the message works the step and is not a plan turn. Working it means a result
+    that counted, a verified `stated` item, `<symbol> =` or a symbolic expression
+    code read. A number that is only in the unit of a check does not: it may
+    repeat a given.
 
   An idea check that counts gives the reason too. A **plan turn** (the message
   whose `plan_verdict` is taken as `reaches` or `fails`) gives no reason and
   closes no idea check, whatever the judge found in it, so a drop to Guided
-  carries none either. A student who starts working without a plan is not on a
-  plan turn unless the judge reads that message as one.
+  carries none either. A message that ends as `kind=plan`, a plan judged
+  `unclear` included, stores no reason. A student who starts working without a
+  plan is not on a plan turn unless the judge reads that message as one.
 - **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
   words, anything else waits. No miss, and a give-up offers a hint. A credited
   result also starts the attempt. While no step is done, an unaccepted plan may
