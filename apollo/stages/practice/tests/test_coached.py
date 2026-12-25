@@ -578,3 +578,34 @@ def test_a_number_in_no_checks_unit_ties_to_none_of_them(message: str) -> None:
 
     assert not result.miss and all(ask.check is None for ask in result.asks)
     assert "m/s" not in fallback and "Pa" not in fallback
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="A reason the judge attaches to the final step from the plan sentence is kept, "
+    "so a later bare final number completes the problem. Not fixed; awaiting an owner decision.",
+)
+def test_coached_never_completes_on_a_bare_final_number_after_a_reasoned_plan() -> None:
+    """A reason attached to a step by the plan sentence, then only the final number."""
+    script = build.fluid_numeric()
+    plan = "mass is kept so I use continuity, and the flow is steady so I use Bernoulli"
+    judged = _judged().model_copy(
+        update={
+            "plan_verdict": "reaches",
+            "plan_quote": "I use continuity",
+            "reasons": [
+                StepReason(step=0, quote="mass is kept"),
+                StepReason(step=1, quote="the flow is steady"),
+            ],
+        }
+    )
+    planned = _say(_open(script), script, plan, verify_quotes(judged, plan))
+
+    result = _say(
+        planned.state,
+        script,
+        "194000 Pa",
+        _judged(matched=1, right=[(1, "194000", "Pa")]),
+    )
+
+    assert not result.completes
