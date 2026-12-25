@@ -74,9 +74,14 @@ the problems back; ended sessions and failed jobs stay as they are.
 ## Preflight
 
 `fail` (the CLI exits 1): a stage table is missing, the latch is off, the course
-is not on both lists, or the daily cap is below the worst case of one job.
+is not on both lists, the daily cap is below the worst case of one job, or no
+problem of the course has a usable step script (none at all included: the
+Walkthrough would be empty).
 `warn`: a concept with no description or fewer than two usable examples; a
+concept and difficulty whose teachable problems have no usable step script (run
+`apollo_write_step_scripts write` first; a withdrawn one needs `--force`); a
 paused job. `info`: teachable, scripted and model-written counts per concept and
-difficulty; open and deferred jobs. The switches are those of the **CLI's own
+difficulty; open and deferred jobs; whether the course is on
+`APOLLO_REASONING_GRADING_COURSE_IDS`; a pointer to `documents` for answer keys. The switches are those of the **CLI's own
 process**, which may differ from the deployed web and worker processes. With a
 stage table missing, the pool and job findings are left out.

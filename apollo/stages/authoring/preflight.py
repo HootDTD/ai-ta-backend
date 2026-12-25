@@ -1,7 +1,7 @@
 """The operator CLI's read-only queries: preflight findings and the listings.
 
 Nothing here writes. An environment value is never reported, other than the
-daily cap and the two course lists.
+daily cap, the two course lists and whether the course grades on reasoning.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from apollo.stages.authoring.writer import load_brief
 from apollo.stages.scripts import usable_script_problem_ids
 from apollo.stages.selection import _is_model_written
 from config.settings import (
+    apollo_reasoning_grading_for_course,
     apollo_stages_authoring_course_ids,
     apollo_stages_authoring_daily_usd_cap,
     apollo_stages_course_ids,
@@ -42,6 +43,7 @@ _STAGE_TABLES = cast(
     (StageAttempt.__table__, ProblemStepScript.__table__, ProblemAuthoringJob.__table__),
 )
 _WANTED_EXAMPLES = 2
+_WRITE_SCRIPTS = "run python -m scripts.apollo_write_step_scripts write first"
 # Short words only when nothing but letters would extend them: "hw2_sols" but not "solvents".
 _KEY_TITLE = re.compile(
     r"(?i)solution|answer|mark(ing)? scheme|(?<![a-z])(sol|soln|key)s?(?![a-z])"
@@ -122,13 +124,21 @@ async def recent_jobs(
 
 
 async def run_preflight(db: AsyncSession, *, course_id: int) -> list[Finding]:
-    """What stands between the course and authoring, judged by this process's
-    environment. A ``fail`` means no problem would be written."""
+    """What stands between the course and its stages, judged by this process's
+    environment. A ``fail`` means no problem would be written, or no problem of
+    the course has a step script."""
     missing = await (await db.connection()).run_sync(_missing_tables)
     findings = [
         _check("stage_tables", not missing, "missing: " + ", ".join(missing) if missing else "ok"),
         *_settings_findings(course_id),
         *await _concept_findings(db, course_id),
+        _reasoning_finding(course_id),
+        Finding(
+            "answer_keys",
+            "info",
+            "not checked here: run python -m scripts.apollo_stage_problems documents "
+            "and tick each title",
+        ),
     ]
     # The pool counts read scripts and the job counts read the queue.
     if not missing:
@@ -167,6 +177,13 @@ def _settings_findings(course_id: int) -> list[Finding]:
     ]
 
 
+def _reasoning_finding(course_id: int) -> Finding:
+    on = "on" if apollo_reasoning_grading_for_course(course_id) else "not on"
+    return Finding(
+        "reasoning_grading", "info", f"course is {on} APOLLO_REASONING_GRADING_COURSE_IDS"
+    )
+
+
 async def _concept_findings(db: AsyncSession, course_id: int) -> list[Finding]:
     """Concepts the writer has little to go on for."""
     ids: ScalarResult[int] = await db.scalars(
@@ -202,7 +219,7 @@ async def _pool_findings(db: AsyncSession, course_id: int) -> list[Finding]:
         for row in rows
         if _is_model_written(row.solution_source, row.provenance)
     )
-    return [
+    findings = [
         Finding(
             "pool",
             "info",
@@ -211,6 +228,24 @@ async def _pool_findings(db: AsyncSession, course_id: int) -> list[Finding]:
         )
         for key, count in sorted(teachable.items())
     ]
+    named: Result[Any] = await db.execute(
+        select(Concept.id, Concept.display_name).where(Concept.course_id == course_id)
+    )
+    names = {row.id: row.display_name for row in named}
+    findings += [
+        Finding(
+            "step_scripts",
+            "warn",
+            f"concept {concept_id} ({names[concept_id]}) {difficulty}: teachable={count}, "
+            f"no usable step script; {_WRITE_SCRIPTS}",
+        )
+        for (concept_id, difficulty), count in sorted(teachable.items())
+        if not with_script[concept_id, difficulty]
+    ]
+    if not scripted:
+        detail = f"the course has no usable step script; {_WRITE_SCRIPTS}"
+        findings.append(Finding("step_scripts", "fail", detail))
+    return findings
 
 
 async def _job_finding(db: AsyncSession, course_id: int) -> Finding:
