@@ -89,10 +89,10 @@ writes reaches the reply writer or the student.
 
   A right raw value used by the last two rows must not have satisfied another
   check (else free re-ask). Code never reads the raw message to overrule a
-  `same`: "206 kPa" stated as 194 is accepted.
+  `same`: "206 kPa" stated as 194 is accepted. At [coached](coached.md) a check
+  accepted this way is progress, as one code reads is (owner decision, 2026-12-24).
 - A value only the judge could read is stored in `reported` with `value: null`.
-- A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and
-  the judge disagree); it carries no cause.
+- A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and the judge disagree); it carries no cause.
 - Explanation checks: `right` closes, `wrong` costs a try, `partly` asks for the
   missing part (`more`), a missing or `unclear` item asks again (`explanation`).
   A formula code cannot read is accepted only on `right` (`unverified`).

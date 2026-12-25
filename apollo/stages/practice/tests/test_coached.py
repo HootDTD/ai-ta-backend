@@ -962,3 +962,54 @@ def test_reasons_for_both_steps_given_at_the_end_complete_with_nothing_charged()
 
     assert result.completes and result.state.hints_used == 0
     assert all(step.misses == 0 for step in result.state.steps)
+
+
+def _speed_as(
+    state: PracticeState,
+    script: StoredScript,
+    kind: JudgeKind,
+    frame: str,
+    number: str,
+    said: str,
+    *others: StatedValue,
+) -> tuple[list[list[int]], str, bool, list[int]]:
+    """A turn matched to the pressure step, with the speed written ``said`` in ``frame``
+    and agreed by the judge: (checks met, kind, miss, misses), each per step."""
+    speed = StatedValue(
+        check=0, number=number, unit="m/s", quote=f"v2 is {said} m/s", verdict="same"
+    )
+    judged = JudgeResult(kind=kind, matched_step=1, stated=[speed, *others])
+    result = _send(state, script, frame.format(said), judged)
+    steps = result.state.steps
+    return [s.met for s in steps], result.kind, result.miss, [s.misses for s in steps]
+
+
+@pytest.mark.parametrize(("number", "said"), [("3 2/2", "3 and 2/2"), ("8/2", "8/2")])
+def test_a_value_accepted_on_the_judges_word_is_progress_before_a_plan(
+    number: str, said: str
+) -> None:
+    """Owner's decision of 2026-12-24: it counts as a value code could already read
+    does, so the turn is no free plan turn and the other step's wrong value costs a try."""
+    script = build.fluid_numeric()
+    pressure = StatedValue(
+        check=1, number="206", unit="kPa", quote="P2 = 206 kPa", verdict="different"
+    )
+    frame = "v2 is {} m/s, so P2 = 206 kPa"
+
+    plain = _speed_as(_open(script), script, "answer", frame, "4", "4", pressure)
+    agreed = _speed_as(_open(script), script, "answer", frame, number, said, pressure)
+
+    assert agreed == plain == ([[0], []], "feedback", True, [0, 1])
+
+
+def test_a_value_accepted_on_the_judges_word_is_progress_on_a_give_up_turn() -> None:
+    """Owner's decision of 2026-12-24: another step's newly accepted value is progress,
+    so giving up is not charged, as with that value written as a plain number."""
+    script = build.fluid_numeric()
+    state = _planned(script)
+    frame = "v2 is {} m/s but I give up on the pressure"
+
+    plain = _speed_as(state, script, "give_up", frame, "4", "4")
+    agreed = _speed_as(state, script, "give_up", frame, "3 2/2", "3 and 2/2")
+
+    assert agreed == plain == ([[0], []], "ask", False, [0, 0])
