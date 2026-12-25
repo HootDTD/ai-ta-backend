@@ -20,6 +20,7 @@ from apollo.stages.model import GRADED_STAGES, PRACTICE_STAGES, implemented_stag
 from apollo.stages.recommendation import recommend
 from apollo.stages.scripts import load_usable_script
 from apollo.stages.selection import load_stage_pool
+from config.settings import apollo_stages_generated_practice_only
 
 _LOG = logging.getLogger(__name__)
 
@@ -82,16 +83,19 @@ async def build_picker(
         and problem.database_id is not None
         and problem.database_id in history.problems
     }
+    practice_only = apollo_stages_generated_practice_only(course_id)
     empty: dict[str, Any] = {}
     for stage in available:
         reason_code = pool.empty_reason(stage, difficulty)
         if reason_code is None:
             continue
         reason = _EMPTY_REASONS[reason_code]
+        # A top-up writes problems that a practice-only course keeps to stages 1 to 3.
+        writing = queued and (stage in PRACTICE_STAGES or not practice_only)
         empty[str(stage)] = {
             "reason_code": reason_code,
-            "reason": f"{reason} {_BEING_WRITTEN}" if queued else reason,
-            "topup_queued": queued,
+            "reason": f"{reason} {_BEING_WRITTEN}" if writing else reason,
+            "topup_queued": writing,
             "other_difficulties": pool.other_difficulties(stage, difficulty),
         }
     payload: dict[str, Any] = {
@@ -127,6 +131,6 @@ async def build_picker(
         concept_id,
         difficulty,
         list(empty),
-        resumable is not None,
+        "resume" in payload,
     )
     return payload

@@ -10,7 +10,12 @@ import pytest
 
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.practice import tutor, tutor_prompt
-from apollo.stages.practice.engine import Transition, read_message
+from apollo.stages.practice.engine import (
+    IdeaJudgement,
+    JudgeResult,
+    Transition,
+    read_message,
+)
 from apollo.stages.practice.state import PracticeState
 from apollo.stages.practice.tests import _builders, _stages
 from apollo.stages.practice.tests._model import turn_context
@@ -429,3 +434,58 @@ def test_hint_on_a_step_that_owes_a_reason_says_so_and_charges_nothing(typed: bo
     assert asked.state.hints_used == owed.hints_used
     assert asked.state.steps[1].hints == 0 and asked.state.steps[1].misses == 0
     assert "Only the reason is missing" in reply and "no further hint" not in reply
+
+
+@pytest.mark.parametrize("stage", [GUIDED, COACHED])
+def test_a_closed_step_sends_its_values_to_six_figures(stage: int) -> None:
+    """The writer copies what it is sent, so it is not sent thirty digits."""
+    script = _builders.fluid_numeric()
+    speed = (
+        script.steps[0]
+        .checks[0]
+        .model_copy(update={"expected_value": "4.00012345678901234567890123456"})
+    )
+    steps = [script.steps[0].model_copy(update={"checks": [speed]}), *script.steps[1:]]
+    script = script.model_copy(update={"steps": steps})
+    opened = _builders.opened(script, stage=stage)
+    judged = (
+        _stages.why()
+        if stage == GUIDED
+        else _stages.coached_judge(matched=0, right={0: "4.00012"}, reasons=(0,))
+    )
+
+    closing = _stages.say(opened.state, script, stage, "4.00012 m/s", judged)
+
+    assert closing.closed_steps == (0,)
+    payload = _payload(closing, script)
+    closed = payload["step"] if stage == GUIDED else payload["closed_now"][0]
+    assert [result["expected_value"] for result in closed["results"]] == ["4.00012"]
+
+
+def test_coached_writer_is_not_sent_the_missing_part_of_an_idea() -> None:
+    """Rule 6: the missing part is script text about work still open."""
+    script = _builders.fluid()
+    idea = script.steps[1].checks[0]
+    assert isinstance(idea, StoredIdeaCheck)
+    opened = _builders.opened(script, stage=COACHED)
+    planned = _stages.say(opened.state, script, COACHED, "my plan", _stages.plan("reaches"))
+    partly = IdeaJudgement(
+        check=1, verdict="partly", missing_part=idea.accept[0].id, evidence_quote="x"
+    )
+    judged = JudgeResult(kind="answer", matched_step=1, idea=[partly])
+
+    result = _stages.say(planned.state, script, COACHED, "because of the flow", judged)
+
+    assert [(v.outcome, v.part) for v in result.verdicts] == [("partly", idea.accept[0].id)]
+    assert _payload(result, script)["verdicts"] == [{"about": "explanation", "outcome": "partly"}]
+
+
+def test_an_explanation_step_closed_without_a_hint_gets_its_why_back() -> None:
+    script = _builders.fluid()
+    opened = _builders.opened(script, stage=GUIDED)
+    entered = _stages.say(opened.state, script, GUIDED, "4 m/s", _stages.why())
+
+    closed = _stages.say(entered.state, script, GUIDED, "because", _builders.judge(met=(0,)))
+
+    assert closed.closed_steps == (1,) and closed.state.steps[1].hints == 0
+    assert _payload(closed, script)["step"]["why"] == script.steps[1].why

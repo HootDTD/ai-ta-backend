@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
@@ -285,6 +286,28 @@ async def test_practice_only_course_says_why_graded_stages_are_empty(
     }
 
 
+async def test_practice_only_course_promises_nothing_new_to_the_graded_stages(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, topup: AsyncMock
+) -> None:
+    """A top-up writes practice-only problems, so only stages 1 to 3 can gain one."""
+    monkeypatch.setenv(_GENERATED_ONLY, str(TEST_SPACE_ID))
+    topup.return_value = True
+    await env.problem("p01", model_written=True)
+
+    practice_only = (await env.stages())["empty"]
+    nothing_yet = (await env.stages("standard"))["empty"]
+
+    for stage in ("4", "5"):
+        for empty, sentence in (
+            (practice_only[stage], "The problems here are for practice only."),
+            (nothing_yet[stage], "There are no problems to choose from here yet."),
+        ):
+            assert (empty["reason"], empty["topup_queued"]) == (sentence, False)
+    for stage in ("1", "2", "3"):
+        assert nothing_yet[stage]["reason"].endswith(" New ones are being written.")
+        assert nothing_yet[stage]["topup_queued"] is True
+
+
 @pytest.mark.parametrize(
     "case, present",
     [
@@ -323,16 +346,18 @@ async def test_resume_present_only_for_a_live_unfinished_stage_session(
 
 @pytest.mark.parametrize(("stage", "present"), [(1, False), (2, False), (3, False), (5, True)])
 async def test_resume_leaves_out_a_practice_session_with_no_usable_script(
-    env: _Env, stage: int, present: bool
+    env: _Env, stage: int, present: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Every turn of such a session is refused. The problem itself can still be
     started where it is offered: the Exam, while Hoot has not opened it."""
     problem = await env.problem("p09", scripted=False)
     await env.attempt(problem, stage, live=True)
+    caplog.set_level(logging.DEBUG, logger="apollo.stages.picker")
 
     block = await env.stages()
 
     assert ("resume" in block) is present
+    assert f"resume={present}" in caplog.text  # the log says what was sent
     assert block["offered"]["1"] == [] and block["offered"]["5"] == ["p09"]
     started = await init_session_direct(
         db=env.db,
