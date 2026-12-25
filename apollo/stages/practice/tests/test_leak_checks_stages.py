@@ -246,3 +246,72 @@ def test_a_billed_failure_keeps_its_usage() -> None:
         [],
         (USAGE,),
     )
+
+
+def _placement(
+    reply: str,
+    *,
+    hints: int = 0,
+    stage: int = GUIDED,
+    typed: str = "",
+    owes_reason: bool = False,
+    problem: str | None = None,
+) -> list[str]:
+    """The first step of the packaged pipe: A1 = 0.01, v1 = 2, A2 = 0.005."""
+    script = _builders.fluid_numeric()
+    state = _builders.opened(script, stage=stage).state
+    own = state.steps[0].model_copy(update={"hints": hints, "needs_reason": owes_reason})
+    facts = _builders.fluid_facts()
+    if problem is not None:
+        facts = replace(facts, problem_text=problem)
+    context = leak_context(
+        script,
+        state.model_copy(update={"steps": [own, *state.steps[1:]]}),
+        stage=stage,
+        problem=facts,
+        student_text=typed,
+    )
+    return [code for code in check_draft(reply, [], context, stage, ()) if code == "placement"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Set $v_1 = 2$ m/s.",
+        "Here A1 is 0.01 m^2.",
+        "Use 2 m/s for v1.",
+        "Put 0.005 into A_2.",
+        r"Then $\frac{0.01 \times 2}{0.005}$ is what you need.",
+        r"So $0.005\,v_2 = 0.01 \cdot 2$.",
+    ],
+)
+def test_a_guided_draft_pairing_a_given_with_a_term_is_rejected(reply: str) -> None:
+    assert _placement(reply) == ["placement"]
+    assert _placement(reply, hints=1) == []
+    assert _placement(reply, stage=WALKTHROUGH) == []
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Continuity fits. Set it up: which speed goes with which area?",
+        "The water moves at 2.0 m/s where the pipe is wider.",
+        "Write $A_1 v_1 = A_2 v_2$ and solve.",
+        r"Kinetic terms look like $\tfrac12 \rho v^2$.",
+        "Step 2 comes next.",
+    ],
+)
+def test_a_guided_draft_that_places_nothing_passes(reply: str) -> None:
+    assert _placement(reply) == []
+
+
+def test_a_placement_the_student_wrote_may_be_said_back() -> None:
+    assert _placement("Yes, $v_1 = 2$ m/s is right.", typed="v1 = 2") == []
+
+
+def test_a_step_that_owes_only_its_reason_may_have_its_values_placed() -> None:
+    assert _placement("Yes, v1 = 2 m/s.", owes_reason=True) == []
+
+
+def test_a_placement_the_problem_statement_makes_may_be_repeated() -> None:
+    assert _placement("Yes, v1 = 2 m/s.", problem="Water flows with v1 = 2 m/s.") == []

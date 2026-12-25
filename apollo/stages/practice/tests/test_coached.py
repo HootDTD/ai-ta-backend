@@ -469,8 +469,8 @@ def test_coached_view_shows_only_done_steps() -> None:
     view = _view(state)
 
     assert view["steps"] == [
-        {"index": 1, "name": state.step_names[1], "status": "own"},
-        {"index": 2, "name": state.step_names[0], "status": "own"},
+        {"index": 1, "name": state.step_names[1], "status": "own", "misses": 0},
+        {"index": 2, "name": state.step_names[0], "status": "own", "misses": 0},
     ]
     assert view["hints"] == {"used": 0, "limit": 3}
     assert (view["next_hint"], view["can_drop_down"]) == ("step", True)
@@ -1020,3 +1020,63 @@ def test_a_value_accepted_on_the_judges_word_is_progress_on_a_give_up_turn(
     agreed = _speed_as(state, script, "give_up", frame, number, said)
 
     assert agreed == plain == ([[0], []], "ask", False, [0, 0])
+
+
+@pytest.mark.parametrize(
+    ("message", "number"), [("v2 = 9 m/s as it narrows", "9"), ("v2 is 9/1 m/s", "9/1")]
+)
+@pytest.mark.parametrize("plan_verdict", ["unclear", "reaches", "fails"])
+def test_wrong_work_before_a_plan_is_said_and_costs_nothing(
+    message: str, number: str, plan_verdict: PlanVerdict
+) -> None:
+    """Owner decision, 2026-12-24: said to be wrong, still no try charged."""
+    script = build.fluid_numeric()
+    wrong = _judged(matched=0, stated=[(0, number, "m/s")]).model_copy(
+        update={"plan_verdict": plan_verdict}
+    )
+
+    result = _say(_open(script), script, message, wrong)
+
+    assert (result.kind, result.wrong_value, result.miss) == ("plan", True, False)
+    assert [step.misses for step in result.state.steps] == [0, 0]
+    assert result.state.steps[0].reported == {}
+    assert result.state.plan.accepted == (plan_verdict == "reaches")
+
+
+def test_giving_up_with_wrong_work_before_a_plan_is_told_so() -> None:
+    script = build.fluid_numeric()
+    wrong = _judged("give_up", matched=0, stated=[(0, "9", "m/s")])
+
+    result = _say(_open(script), script, "9 m/s? I give up", wrong)
+
+    assert (result.kind, result.wrong_value, result.miss) == ("hint_offer", True, False)
+
+
+@pytest.mark.parametrize(
+    ("kind", "matched", "number"),
+    [
+        ("question", 0, "9"),  # a question is never charged
+        ("answer", None, "9"),  # no step to hold it against
+        ("answer", 0, "4"),  # right by code, the judge disagrees
+        ("answer", 1, "9"),  # not a number of that step
+    ],
+)
+def test_work_that_would_cost_nothing_after_a_plan_is_not_called_wrong(
+    kind: JudgeKind, matched: int | None, number: str
+) -> None:
+    script = build.fluid_numeric()
+    stated = [(0, number, "m/s")] if matched != 1 else []
+
+    result = _say(
+        _open(script), script, f"{number} m/s", _judged(kind, matched=matched, stated=stated)
+    )
+
+    assert not result.wrong_value and not result.miss
+
+
+def test_a_wrong_expression_before_a_plan_is_said_to_be_wrong() -> None:
+    script = build.ibp()
+
+    result = _say(_open(script), script, "x", _judged(matched=1))
+
+    assert (result.kind, result.wrong_value, result.miss) == ("plan", True, False)

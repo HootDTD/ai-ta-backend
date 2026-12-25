@@ -9,7 +9,14 @@ import pytest
 
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.practice import tutor
-from apollo.stages.practice.engine import Ask, AskWhat, Transition, decide, read_message
+from apollo.stages.practice.engine import (
+    Ask,
+    AskWhat,
+    JudgeResult,
+    Transition,
+    decide,
+    read_message,
+)
 from apollo.stages.practice.leak_checks import check_draft
 from apollo.stages.practice.tests import _builders, _stages
 from apollo.stages.practice.tests._model import FakeModel, turn_context, written
@@ -205,6 +212,7 @@ def test_fallback_passes_every_check_at_stages_two_and_three(make: object, stage
             transition.stage,
             writer_text=writer_text,
             hinted_step=transition.hint_step,
+            shown_steps=transition.closed_steps,
         )
 
         assert content
@@ -321,3 +329,138 @@ async def test_fixed_replies_make_no_writer_call(
 
     assert (reply.content, reply.fallback, reply.usage["calls"]) == (expected, False, 0)
     assert fake.calls == []
+
+
+def _wrong_before_plan(script: StoredScript, verdict: str, kind: str = "answer") -> Transition:
+    opened = _builders.opened(script, stage=COACHED)
+    message = "v2 = 9 m/s"
+    judged = JudgeResult.model_validate(
+        {
+            "kind": kind,
+            "matched_step": 0,
+            "plan_verdict": verdict,
+            "stated": [
+                {"check": 0, "number": "9", "unit": "m/s", "quote": message, "verdict": "different"}
+            ],
+        }
+    )
+    return _stages.say(opened.state, script, COACHED, message, judged)
+
+
+def test_the_coached_writer_is_told_a_value_is_wrong_and_given_no_value() -> None:
+    script = _builders.fluid_numeric()
+
+    payload = tutor.build_writer_payload(
+        _wrong_before_plan(script, "unclear"), turn_context(script, message="v2 = 9 m/s")
+    )
+
+    assert payload["wrong_value"] is True and payload["plan"] == "unclear"
+    assert payload["verdicts"] == [] and "4" not in str(payload["history"])
+
+
+@pytest.mark.parametrize("verdict", ["unclear", "fails", "reaches"])
+def test_the_coached_fallback_says_the_value_is_wrong(verdict: str) -> None:
+    script = _builders.fluid_numeric()
+
+    reply = tutor.fallback_reply(
+        _wrong_before_plan(script, verdict), turn_context(script, message="v2 = 9 m/s")
+    )
+
+    assert "not right" in reply and tutor._PLAN_LINES[verdict] in reply
+    assert "4 m/s" not in reply and "not right" not in tutor._PLAN_LINES[verdict]
+
+
+def test_the_code_worded_hint_offer_says_the_value_is_wrong_and_asks_for_the_plan() -> None:
+    script = _builders.fluid_numeric()
+
+    reply = tutor.fallback_reply(
+        _wrong_before_plan(script, "unclear", "give_up"), turn_context(script)
+    )
+
+    assert "not right" in reply and "plan" in reply and "hint button" in reply
+
+
+def _guided_named(script: StoredScript) -> Transition:
+    """The first step, its formula named by the student and no hint spent."""
+    opened = _builders.opened(script, stage=GUIDED)
+    return _stages.say(
+        opened.state, script, GUIDED, "is it continuity?", _builders.judge("question")
+    )
+
+
+def test_the_guided_writer_may_place_values_only_once_a_hint_is_spent() -> None:
+    """Owner decision, 2026-12-24: which given goes into which term costs a hint."""
+    script = _builders.fluid_numeric()
+    named = _guided_named(script)
+    hinted = _stages.act(named.state, script, GUIDED, "hint")
+    turn = turn_context(script, message="is it continuity?")
+
+    before = tutor.build_writer_payload(named, turn)["step"]
+    after = tutor.build_writer_payload(hinted, turn)["step"]
+
+    assert "may_place_values" not in before and after["may_place_values"] is True
+    for step in (before, after):
+        assert not {"inputs", "instruction", "formula"} & set(step)
+
+
+def test_script_text_that_places_a_given_is_held_until_a_hint() -> None:
+    script = _builders.fluid_numeric()
+    steps = list(script.steps)
+    steps[0] = steps[0].model_copy(update={"why": "Put v1 = 2 m/s into it."})
+    script = script.model_copy(update={"steps": steps})
+    opened = _builders.opened(script, stage=GUIDED)
+    hinted = _stages.act(opened.state, script, GUIDED, "hint")
+
+    assert "why" not in tutor.build_writer_payload(opened, turn_context(script))["step"]
+    assert "why" in tutor.build_writer_payload(hinted, turn_context(script))["step"]
+
+
+async def test_guided_draft_placing_a_given_before_a_hint_is_written_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = _builders.fluid_numeric()
+    named = _guided_named(script)
+    fake = _fake(
+        monkeypatch,
+        written("Continuity fits. Set $v_1 = 2$ m/s on the left."),
+        written("Continuity fits. Set it up."),
+        _CLEAN,
+    )
+
+    reply = await tutor.write_reply(named, turn_context(script), deadline=_deadline())
+
+    assert (reply.content, reply.fallback) == ("Continuity fits. Set it up.", False)
+    assert fake.calls[1]["payload"]["violation"] == ["placement"]
+
+
+@pytest.mark.parametrize("hinted", [False, True])
+def test_a_mistake_that_places_a_given_reaches_the_student_only_after_a_hint(
+    hinted: bool,
+) -> None:
+    """Neither the writer nor the code-written fallback places a given for free."""
+    script = _builders.fluid_numeric()
+    mistake = "Using v1 = 2 m/s with A2 = 0.005 m^2, which inverts the ratio."
+    steps = list(script.steps)
+    steps[0] = steps[0].model_copy(update={"usual_mistake": mistake})
+    script = script.model_copy(update={"steps": steps})
+    state = _guided_named(script).state
+    if hinted:
+        state = _stages.act(state, script, GUIDED, "hint").state
+    message = "v2 = 1 m/s"
+    judged = JudgeResult.model_validate(
+        {
+            "kind": "answer",
+            "stated": [
+                {"check": 0, "number": "1", "unit": "m/s", "quote": message, "verdict": "different"}
+            ],
+        }
+    )
+    missed = _stages.say(state, script, GUIDED, message, judged)
+    turn = turn_context(script, message=message)
+
+    payload = tutor.build_writer_payload(missed, turn)["step"]
+    fallback = tutor.fallback_reply(missed, turn)
+
+    assert missed.miss
+    assert (payload.get("usual_mistake") == mistake) is hinted
+    assert (mistake in fallback) is hinted

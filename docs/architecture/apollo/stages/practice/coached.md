@@ -8,7 +8,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/turn-store
   - apollo/stages/script_schema
-last_verified: 2026-12-26
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -54,7 +54,10 @@ imports it only inside `read_message` and `decide`.
   `unclear` included, stores no reason. A student who starts working without a
   plan is not on a plan turn unless the judge reads that message as one.
 - **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
-  words, anything else waits. No miss, and a give-up offers a hint. A credited
+  words, anything else waits. No miss, and a give-up offers a hint. On such a
+  free turn, a value (or expression) of `matched_step` that would cost a try after
+  a plan sets `Transition.wrong_value`: Hoot says it is wrong, gives no value, and
+  no try, state or kind changes (owner decision, 2026-12-24). A credited
   result also starts the attempt, and an unclear plan is then left out of the
   transition so no reply asks for one. While no step is done, an unaccepted plan
   may be restated.

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from apollo.stages.model import WALKTHROUGH
+import pytest
+
+from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.practice.state import PracticeState
 from apollo.stages.practice.tests import _builders as build
 from apollo.stages.practice.view import practice_view
@@ -31,8 +33,8 @@ def test_walkthrough_lists_only_steps_reached() -> None:
     view = _view(state)
 
     assert view["steps"] == [
-        {"index": 1, "name": names[0], "status": "own"},
-        {"index": 2, "name": names[1], "status": "current"},
+        {"index": 1, "name": names[0], "status": "own", "misses": 0},
+        {"index": 2, "name": names[1], "status": "current", "misses": 0},
     ]
     assert (view["awaiting"], view["hints"], view["next_hint"]) == (
         "answer",
@@ -80,4 +82,16 @@ def test_view_has_no_grade_or_number_keys() -> None:
         "pending",
         "in_flight",
     }
-    assert all(set(step) == {"index", "name", "status"} for step in view["steps"])
+    assert all(set(step) == {"index", "name", "status", "misses"} for step in view["steps"])
+
+
+@pytest.mark.parametrize("stage", [WALKTHROUGH, GUIDED, COACHED])
+def test_each_listed_step_says_how_many_tries_it_has_been_charged(stage: int) -> None:
+    script = build.fluid_numeric()
+    state = build.opened(script, stage=stage).state
+    steps = [state.steps[0].model_copy(update={"misses": 2, "outcome": "own"}), state.steps[1]]
+    state = state.model_copy(update={"steps": steps, "done_steps": [0], "current": None})
+
+    listed = _view(state, stage=stage)["steps"]
+
+    assert [step["misses"] for step in listed] == ([2, 0] if stage == GUIDED else [2])

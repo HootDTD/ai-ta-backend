@@ -476,3 +476,15 @@ def test_a_give_up_that_holds_the_owed_reason_closes_the_step_without_a_miss() -
 
     assert result.closed_steps == (0,) and not result.miss
     assert (_step(result).outcome, _step(result).misses) == ("own", 0)
+
+
+def test_a_named_formula_leaves_a_hint_to_ask_for() -> None:
+    """Owner decision, 2026-12-24: placing the values costs a hint, so there is one."""
+    script = build.fluid_numeric()
+    named = _say(_open(script), script, Turn("is it continuity?", judge("question"))).state
+    assert _view(named)["next_hint"] == "nudge"
+
+    hinted = _act(named, script, "hint")
+
+    assert (hinted.hint_given, hinted.state.hints_used) == ("nudge", 1)
+    assert _view(hinted.state)["next_hint"] is None

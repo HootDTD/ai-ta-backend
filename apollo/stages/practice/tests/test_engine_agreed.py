@@ -401,7 +401,7 @@ _STAGING_RATIO: tuple[str, ...] = (
     "CCrar",
     "rrrar",
     "rrrar",
-    "rrrrr",
+    "CCrrr",
     "ddddd",
     "rrrar",
     "rrrar",
@@ -409,7 +409,7 @@ _STAGING_RATIO: tuple[str, ...] = (
     "CCrar",
     "rrrar",
     "rrrar",
-    "rrrrr",
+    "CCrrr",
     "CCrar",
     "CCrar",
     "CCrar",
@@ -418,13 +418,13 @@ _STAGING_RATIO: tuple[str, ...] = (
     "ddddd",
     "ddddd",
     "ddddd",
-    "rrrCr",
     "CCrCr",
-    "rrrCr",
+    "CCrCr",
+    "CCrCr",
     "CCrrr",
     "rrrrr",
-    "rrrCr",
-    "rrrCr",
+    "CCrCr",
+    "CCrCr",
     "rrrar",
     "ddddd",
     "rrrrr",
@@ -448,7 +448,8 @@ _STAGING_SLIPPED: tuple[str, ...] = (
 )
 def test_what_costs_a_try_is_what_cost_one_on_staging(row: tuple[str, str], staging: str) -> None:
     """The expected letters were produced by running ``_cells`` over these rows
-    with ``engine.py`` as on origin/staging at 47889df2."""
+    with ``engine.py`` as on origin/staging at 47889df2. Six rows then changed
+    with the owner's decision that a wrong fraction costs a try (2026-12-24)."""
     script, state = _at_value(_RATIO)
 
     assert _cells(script, state, *row, "") == staging

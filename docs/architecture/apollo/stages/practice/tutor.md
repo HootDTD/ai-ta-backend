@@ -9,7 +9,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/sources-and-leaks
   - apollo/stages/structured-llm
-last_verified: 2026-12-26
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -48,14 +48,21 @@ idea text; all script text for the writer also loses withheld formula names
   `formula_name` once revealed. An open step with an idea check has its `why`
   held back (here and in the code-written reply) until a hint on it is spent or
   it closes, since that text can state the explanation; a numeric-only step's is
-  sent from the start. Never an instruction, input, display or route
+  sent from the start. **Placing values** (owner decision, 2026-12-24): the step
+  carries `may_place_values` only once a hint is spent on it; without it the
+  prompt forbids saying which given goes into which term, script `why` or
+  `usual_mistake` text that does so is withheld (the mistake also from the
+  code-written fallback), and `check_draft` rejects a
+  draft where code can tell (`placement`). Never an instruction, input, display or route
   while the step is open. A step whose result is accepted and that only owes its
   reason carries `owes_reason`; the code-written reply then asks for the why
   (not the relation and inputs), and so does a hint press there, which spends
   nothing. **Guided judge**: Walkthrough's plus `gave_reason`,
   `reason_quote`, `named_formula`, with `why` and the formula among the criteria.
 - **Coached writer**: problem, plan verdict and `plan_failing_quote`, done step
-  names, this turn's verdicts (no `missing_part`), asks and offer; a `hint` gives
+  names, this turn's verdicts (no `missing_part`), asks and offer; `wrong_value`
+  for wrong work before a plan, which the code-worded fallback and `hint_offer`
+  also say (the latter with a request for the plan); a `hint` gives
   the hinted step's name with its nudge or formula name; a step closed this turn
   gives expected values and no worked line. **Coached judge**: every undone step
   with `coached.open_checks`' flat check numbers, the `done_steps` (name and

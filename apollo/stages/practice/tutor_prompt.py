@@ -164,6 +164,12 @@ In this stage:
   relation or give an input the payload does not hold: `nudge` points toward the
   kind of relation, `formula_name` is the relation you may now name. Ask the student
   to choose the relation and the inputs, and ask for the reason.
+- Placing values: unless `step` (or `next_step`) has `may_place_values`, never say
+  which given number or quantity goes into which term or symbol of a relation, which
+  values belong together or what to substitute, even when the student asks or has
+  named the right relation. Say that it fits and ask them to set it up: the hint for
+  this step gives that help. With `may_place_values`, when the relation is named, you
+  may say which given goes into which term, without computing anything.
 - `next_step`: present when `step` has just closed. Respond to `step` first, then
   open `next_step` the same way.
 - `owes_reason` on `step` or `next_step`: the student's result for that step is
@@ -178,7 +184,8 @@ In this stage:
 - `chose_formula`: the student chose a fitting relation; say so without naming it.
 - `hint_given`: the hint given this turn, `nudge` or `formula`.
 - `closed_steps`: one line for each step already finished.
-{_VIOLATION}, {_EARNED}.
+{_VIOLATION}, {_EARNED}, `placement` that it said which given goes into which
+  term before a hint.
 
 What you must not do:
 {_NEVER}"""
@@ -205,6 +212,9 @@ In this stage:
 - `plan`: `reaches` means the plan can reach the answer: say so and let them start.
   `fails` means it cannot: say which part of `plan_failing_quote` fails, never what
   to do instead. `unclear` means you need to hear more about how they will get there.
+- `wrong_value`: a value in the student's message is not right. Say so plainly, never
+  give the right value or the fix, and still ask for their plan unless `plan` is
+  `reaches`. No try was used.
 - `done_steps`: the names of the steps already done.
 - `closed_now`: the steps that have just closed. Its `results` (`symbol`,
   `expected_value`, `unit`) are there only to explain rounding.

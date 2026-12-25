@@ -28,23 +28,16 @@ Pure code: no database, no model call, no SymPy.
 - `engine.refuse(action, *, stage, opened, turns, pending)`: error code or `None`.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
-- `engine.verify_quotes(judge, message) -> JudgeResult`: quotes must be the
-  student's words (case, apostrophes, dashes, spacing and thousands separators
-  levelled). A `stated` item keeps `number` and verdict, and so can cost a try,
-  only with a quoted, plain number that fits the quote's digits (number words
-  have none) and a unit the quote backs outside that number; else `number` is
-  empty and the verdict `unclear`. A `same` item also keeps its number in
-  `claimed` (accept only) and its `quote` when that is quoted and backs the unit
-  (a number in words may hold the unit). Unquoted ideas are `unclear`, unquoted
-  `reasons` rows and `plan_failing_quote` are dropped, and `reaches` needs a
-  verbatim `plan_quote`.
+- `engine.verify_quotes(judge, message) -> JudgeResult`: quotes must be the student's words (case, apostrophes, dashes, spacing and thousands separators levelled). A `stated` item keeps `number` and verdict, and so can cost a try, only with a quoted, plain number that fits the quote's digits (number words have none) and a unit the quote backs outside that number; else `number` is empty and the verdict `unclear`. Such a `different` item with a quoted, backed unit keeps its number in `disputed` (charge only). A `same` item also keeps its number in `claimed` (accept only) and its `quote` when that is quoted and backs the unit (a number in words may hold the unit). Unquoted ideas are `unclear`, unquoted `reasons` rows and `plan_failing_quote` are dropped, and `reaches` needs a verbatim `plan_quote`.
 - `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
   for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
   is decided as the action it re-runs. Stage 3 goes to [coached](coached.md).
   `Ask.check` is `None` for an ask about no particular check (Coached).
-- `engine.next_hint(step)`: `nudge`, `formula` or `None`.
-- `view.practice_view(...)`: names and statuses only, plus `in_flight`.
+- `engine.next_hint(step)`: `nudge`, `formula` or `None`. A step whose formula
+  the student named still has its nudge.
+- `view.practice_view(...)`: names, statuses, each listed step's `misses` (tries
+  charged on it, 0 if not reached) and `in_flight`; no values.
 
 ## Rules (Walkthrough)
 
@@ -74,6 +67,7 @@ writes reaches the reply writer or the student.
   value. Two `stated` items for one check, or one whose number already satisfied
   another check, count as `unclear`. Only an accepted number satisfies a check
   (one asked for more digits does not). With no judge nothing can be charged.
+- **A wrong fraction or number in words** costs a try too (owner decision, 2026-12-24). `_disputed` charges a `different` item on the judge's own number when code reads that number (decimal, a/b, closed form) with its unit as a clear miss. Free re-ask as before when code cannot read it, when the message or the quote reads as right, the message's last number is too short, the number satisfied another check, the quote has digits the number does not restate (`_restates`), a unit the student did not write sits on a right number, or it may be a piece of what was written (`_is_piece`: a mixed number, "3 x 1/2", "1/2 squared"). A turn that costs nothing is decided as if the number had never been read.
 - **What a `same` accepts** (owner decision, 2026-12-24: "1 and a 1/2 should
   work"). When the table above does not accept and the one item says `same`,
   `_agreed` takes the judge at its word unless code can show otherwise. The
@@ -124,18 +118,10 @@ Walkthrough's answer path (`_answer_in_order`), with these differences.
 
 - Numbers go through the same table. A reason newly given counts as an answer, so
   that turn is no re-ask; after two free re-asks the step is `shown` here too.
-- A step closes only when every check is met and its reason is given: the judge's
-  verified `gave_reason`, or a met idea check, on this or an earlier turn. Checks
-  met without one set `needs_reason` and ask `reason`; no miss. The judge is asked
-  until the reason is given.
+- A step closes only when every check is met and its reason is given: the judge's verified `gave_reason`, or a met idea check, on this or an earlier turn. Checks met without one set `needs_reason` and ask `reason`; no miss. The judge is asked until the reason is given.
 - No usual mistake at step entry; it is said on the step's first miss.
-- A first miss that leaves the step open gives the next hint: the nudge, then the
-  formula name. `action: hint` gives the same with no miss; with none left, or
-  when only a reason is owed, the turn is a `hint_offer` for `more_help` and
-  nothing is spent. A typed hint request is a `hint_offer`.
-- The formula name is revealed by the second hint, or when the student's message
-  writes it (`Readings.names_formula`, whole words). The judge's `named_formula`
-  only sets `Transition.chose_formula`.
+- A first miss that leaves the step open gives the next hint: the nudge, then the formula name (no hint on a miss once the formula is named). `action: hint` gives the same with no miss; with none left, or when only a reason is owed, the turn is a `hint_offer` for `more_help` and nothing is spent. A typed hint request is a `hint_offer`.
+- The formula name is revealed by the second hint, or when the student's message writes it (`Readings.names_formula`, whole words). The judge's `named_formula` only sets `Transition.chose_formula`. Hoot may say which values go where only once a hint is spent on the step ([tutor](tutor.md)).
 - Early values covering a step enter it with `needs_reason`, unless its reason
   is already given.
 - The view lists every step (`todo` when not reached). `state.step_names` are
