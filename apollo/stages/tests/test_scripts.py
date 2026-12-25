@@ -13,11 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from apollo.persistence.models import Problem
 from apollo.persistence.stage_models import ProblemStepScript
+from apollo.stages.script_eval import evaluate_script
+from apollo.stages.script_schema import ScriptDraft
 from apollo.stages.scripts import (
     load_usable_script,
     solution_fingerprint,
     usable_script_problem_ids,
 )
+from apollo.stages.tests.test_script_writer import _FACTS, _GOOD
 from database.models import Base
 
 
@@ -187,3 +190,55 @@ async def test_usable_script_problem_ids_ignores_problems_not_asked_about(
     problems = await _seed(db)
     assert await usable_script_problem_ids(db, problems[1:]) == set()
     assert await usable_script_problem_ids(db, []) == set()
+
+
+def _material_script(*, confirmed: bool) -> dict[str, Any]:
+    """The packaged Bernoulli script with one value marked as read from course material."""
+    evaluation = evaluate_script(ScriptDraft.model_validate(_GOOD), _FACTS)
+    assert evaluation.stored is not None
+    script = evaluation.stored.model_dump(mode="json")
+    script["steps"][0]["inputs"][0]["source"].update(kind="material", doc_id=7, note="table 2")
+    script["steps"][0]["inputs"][0]["verified"] = confirmed
+    return script
+
+
+async def _offered(script: dict[str, Any]) -> tuple[bool, bool]:
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        execution_options={"schema_translate_map": {"app": None, "internal": None}},
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(
+            lambda sc: Base.metadata.create_all(
+                sc,
+                tables=[
+                    cast(Table, Problem.__table__),
+                    cast(Table, ProblemStepScript.__table__),
+                ],
+            )
+        )
+    problem = _problem()
+    async with AsyncSession(engine) as db:
+        db.add(
+            ProblemStepScript(
+                problem_id=1,
+                course_id=1,
+                status="usable",
+                script=script,
+                script_sha="sha",
+                solution_fingerprint=solution_fingerprint(problem),
+            )
+        )
+        await db.commit()
+        loaded = await load_usable_script(db, problem) is not None
+        listed = await usable_script_problem_ids(db, [problem]) == {1}
+    await engine.dispose()
+    return loaded, listed
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+async def test_a_course_material_value_is_offered_only_once_a_person_confirmed_it(
+    confirmed: bool,
+) -> None:
+    """Nobody and nothing has checked a value read from course material."""
+    assert await _offered(_material_script(confirmed=confirmed)) == (confirmed, confirmed)

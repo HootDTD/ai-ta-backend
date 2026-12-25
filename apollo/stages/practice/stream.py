@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 
+from apollo.agent.structured_llm import StructuredLLMError
 from apollo.handlers.chat_stream import (
     _BACKGROUND_TURNS,
     _GENERIC_ERROR_BODY,
@@ -31,6 +32,21 @@ from apollo.stages.guards import StageContext
 from apollo.stages.practice import engine, turn
 
 _LOG = logging.getLogger(__name__)
+
+
+def _log_failed_turn(attempt_id: int | None, exc: Exception) -> None:
+    # A failed call's detail and provider exception can repeat the student's
+    # message, so a traceback that would print them is left out.
+    cause: BaseException | None = exc
+    while cause is not None and not isinstance(cause, StructuredLLMError):
+        cause = cause.__cause__ or cause.__context__
+    _LOG.warning(
+        "apollo_practice_stream_turn_failed attempt_id=%s error=%s kind=%s",
+        attempt_id,
+        type(exc).__name__,
+        cause.kind if cause else "none",
+        exc_info=cause is None,
+    )
 
 
 async def stream_turn(
@@ -58,11 +74,7 @@ async def stream_turn(
                     emit=lambda event, data: queue.put_nowait((event, data)),
                 )
         except Exception as exc:  # noqa: BLE001 - surfaced as an in-band error event
-            _LOG.warning(
-                "apollo_practice_stream_turn_failed attempt_id=%s",
-                context.attempt_id,
-                exc_info=True,
-            )
+            _log_failed_turn(context.attempt_id, exc)
             queue.put_nowait((EVENT_ERROR, exc))
         finally:
             queue.put_nowait((None, None))

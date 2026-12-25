@@ -84,6 +84,10 @@ stub: false
 - The stream's turn runs on a detached task with its own session, so a dropped
   connection finishes server-side. One `reply` after the commit, one terminal
   frame.
+- A failed stream turn logs `apollo_practice_stream_turn_failed attempt_id,
+  error (class), kind`. The traceback is dropped when a `StructuredLLMError` is
+  in the chain: its detail and the provider's text can repeat the student's
+  message. The JSON route answers 503 and logs no such text.
 - One 45 s deadline covers both model calls.
 
 ## Env flags

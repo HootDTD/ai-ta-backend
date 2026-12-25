@@ -27,7 +27,11 @@ from apollo.persistence.stage_models import (
 from apollo.schemas.problem import Difficulty
 from apollo.stages.authoring import spend
 from apollo.stages.authoring.writer import load_brief
-from apollo.stages.scripts import usable_script_problem_ids
+from apollo.stages.scripts import (
+    solution_fingerprint,
+    unconfirmed_inputs,
+    usable_script_problem_ids,
+)
 from apollo.stages.selection import _is_model_written
 from config.settings import (
     apollo_stages_authoring_course_ids,
@@ -42,6 +46,7 @@ _STAGE_TABLES = cast(
     (StageAttempt.__table__, ProblemStepScript.__table__, ProblemAuthoringJob.__table__),
 )
 _WANTED_EXAMPLES = 2
+_WRITE_SCRIPTS = "run python -m scripts.apollo_write_step_scripts write first"
 # Short words only when nothing but letters would extend them: "hw2_sols" but not "solvents".
 _KEY_TITLE = re.compile(
     r"(?i)solution|answer|mark(ing)? scheme|(?<![a-z])(sol|soln|key)s?(?![a-z])"
@@ -122,13 +127,20 @@ async def recent_jobs(
 
 
 async def run_preflight(db: AsyncSession, *, course_id: int) -> list[Finding]:
-    """What stands between the course and authoring, judged by this process's
-    environment. A ``fail`` means no problem would be written."""
+    """What stands between the course and its stages, judged by this process's
+    environment. A ``fail`` means no problem would be written, or no problem of
+    the course has a step script."""
     missing = await (await db.connection()).run_sync(_missing_tables)
     findings = [
         _check("stage_tables", not missing, "missing: " + ", ".join(missing) if missing else "ok"),
         *_settings_findings(course_id),
         *await _concept_findings(db, course_id),
+        Finding(
+            "answer_keys",
+            "info",
+            "not checked here: run python -m scripts.apollo_stage_problems documents "
+            "and tick each title",
+        ),
     ]
     # The pool counts read scripts and the job counts read the queue.
     if not missing:
@@ -202,7 +214,7 @@ async def _pool_findings(db: AsyncSession, course_id: int) -> list[Finding]:
         for row in rows
         if _is_model_written(row.solution_source, row.provenance)
     )
-    return [
+    findings = [
         Finding(
             "pool",
             "info",
@@ -211,6 +223,51 @@ async def _pool_findings(db: AsyncSession, course_id: int) -> list[Finding]:
         )
         for key, count in sorted(teachable.items())
     ]
+    named: Result[Any] = await db.execute(
+        select(Concept.id, Concept.display_name).where(Concept.course_id == course_id)
+    )
+    names = {row.id: row.display_name for row in named}
+    findings += [
+        Finding(
+            "step_scripts",
+            "warn",
+            f"concept {concept_id} ({names[concept_id]}) {difficulty}: teachable={count}, "
+            f"no usable step script; {_WRITE_SCRIPTS}",
+        )
+        for (concept_id, difficulty), count in sorted(teachable.items())
+        if not with_script[concept_id, difficulty]
+    ]
+    findings += await _material_findings(db, rows)
+    if not scripted:
+        detail = f"the course has no usable step script; {_WRITE_SCRIPTS}"
+        findings.append(Finding("step_scripts", "fail", detail))
+    return findings
+
+
+async def _material_findings(db: AsyncSession, problems: Sequence[Any]) -> list[Finding]:
+    """Scripts held back only until a person confirms a course-material value."""
+    by_id = {problem.id: problem for problem in problems}
+    result: Result[Any] = await db.execute(
+        select(
+            ProblemStepScript.problem_id,
+            ProblemStepScript.solution_fingerprint,
+            ProblemStepScript.script,
+        )
+        .where(ProblemStepScript.problem_id.in_(by_id), ProblemStepScript.status == "usable")
+        .order_by(ProblemStepScript.problem_id)
+    )
+    findings = []
+    for problem_id, stored, script in result:
+        waiting = unconfirmed_inputs(script)
+        if waiting and stored == solution_fingerprint(by_id[problem_id]):
+            named = ", ".join(f"step {number} {item['symbol']}" for number, item in waiting)
+            detail = (
+                f"problem {problem_id} {by_id[problem_id].problem_code}: {named} read from course "
+                "material and not confirmed, so the script is not offered; run "
+                "python -m scripts.apollo_write_step_scripts confirm-material"
+            )
+            findings.append(Finding("material_inputs", "warn", detail))
+    return findings
 
 
 async def _job_finding(db: AsyncSession, course_id: int) -> Finding:

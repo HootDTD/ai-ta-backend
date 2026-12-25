@@ -13,10 +13,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from indexing.connector_document import AITAConnectorDocument
 from indexing.document_chunker import items_to_chunk_texts
-from indexing.text_sanitization import sanitize_jsonable, strip_nul
+from indexing.text_sanitization import sanitize_jsonable, storable_text, strip_nul
 
 pytestmark = pytest.mark.unit
 
@@ -155,3 +157,12 @@ def test_chunk_texts_fall_back_to_raw_text_after_stripping():
     [(text, _)] = items_to_chunk_texts([item])
 
     assert text == "OCR text"
+
+
+@given(st.text(st.characters(codec=None)))
+@example("\x00\ud800a\udfff")
+def test_storable_text_is_what_postgres_can_hold_and_keeps_all_of_it(text: str) -> None:
+    """Only a NUL or an unpaired surrogate is ever removed from a stored message."""
+    kept = [c for c in text if c != "\x00" and not "\ud800" <= c <= "\udfff"]
+
+    assert storable_text(text) == "".join(kept)

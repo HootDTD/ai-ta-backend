@@ -28,7 +28,8 @@ stub: false
   member only. `accept_exam_message(db, *, session_id, message)` commits one
   student row and answers `{received: true, message: {id, turn_index,
   content}}`. No model call, no Apollo row; only blank and length are read. NUL
-  and unpaired surrogates, which Postgres cannot store, are dropped first.
+  and unpaired surrogates, which Postgres cannot store, are dropped first
+  (`indexing.text_sanitization.storable_text`, shared with Teach Apollo chat).
 - `async snapshot.build(db, *, session, attempt, stage_row, messages) -> dict`:
   the Exam's session-snapshot keys, `{exam: {state}}` plus a top-level
   `report` once graded; `stages/snapshot` calls it. Read-only.

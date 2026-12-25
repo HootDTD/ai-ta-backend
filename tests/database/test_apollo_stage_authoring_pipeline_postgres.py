@@ -139,7 +139,7 @@ def _replies(check: str) -> Sequence[Any]:
     return (
         _reply(fixture_draft("conceptual")),
         _cold(),
-        _reply({"same_conclusion": True, "valid_reasoning": True}),
+        _reply({"same_conclusion": True, "valid_reasoning": True, "disagreeing_idea_checks": []}),
         _reply({"leaked": True, "confidence": 0.9, "quoted_span": "diverges"}),
     )
 

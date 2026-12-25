@@ -212,7 +212,7 @@ async def test_a_refusal_to_go_on_stops_the_calls_and_every_made_call_is_reporte
     client = _Client(
         _reply(fixture_draft("conceptual")),
         _solved(),
-        _reply({"same_conclusion": True, "valid_reasoning": True}),
+        _reply({"same_conclusion": True, "valid_reasoning": True, "disagreeing_idea_checks": []}),
     )
 
     with pytest.raises(Stop):

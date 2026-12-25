@@ -8,7 +8,7 @@ related:
   - indexing/chunking-embedding
   - indexing/indexing-service
   - database/models
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -25,7 +25,9 @@ pipeline as, paired with the NUL-stripping helper it validates through.
   `Course`/`app.courses`), `material_kind`, `should_summarize`, `page_count`,
   `week` (`None` = permanent material), `metadata`.
 - `VALID_MATERIAL_KINDS = {textbook, slides, homework, exams, notes, other}`.
-- `text_sanitization.strip_nul(text) -> str` and
+- `text_sanitization.strip_nul(text) -> str`,
+  `storable_text(text) -> str` (also drops unpaired surrogates; student chat
+  and exam messages) and
   `sanitize_jsonable(value) -> value` (recurses dicts/lists, never mutates input).
 
 ## Data flow

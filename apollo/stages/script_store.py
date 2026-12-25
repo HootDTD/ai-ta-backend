@@ -7,6 +7,7 @@ Owner sessions only: ``app_runtime`` has SELECT on the table and nothing else
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 from dataclasses import dataclass
 from decimal import Decimal
@@ -24,7 +25,11 @@ from apollo.stages.script_writer import (
     gather_excerpts,
     write_script,
 )
-from apollo.stages.scripts import load_usable_script, solution_fingerprint
+from apollo.stages.scripts import (
+    load_usable_script,
+    solution_fingerprint,
+    unconfirmed_inputs,
+)
 from database.models import Course
 
 logger = logging.getLogger(__name__)
@@ -112,6 +117,32 @@ async def mark_unusable(db: AsyncSession, *, problem_id: int, course_id: int, re
     row.status = "unusable"
     row.unusable_reason = reason
     return True
+
+
+async def confirm_material(
+    db: AsyncSession, *, problem_id: int, course_id: int, sha: str | None
+) -> tuple[str, list[tuple[int, dict[str, Any]]]]:
+    """The script's sha and the course-material values waiting for a person.
+
+    They are recorded as confirmed only when ``sha`` is that of the script as it
+    is now, so nobody confirms a value they were not shown. The caller commits.
+    """
+    # Any: the legacy Column typing rejects plain assignments.
+    row: Any = await db.get(ProblemStepScript, problem_id)
+    if row is None or row.course_id != course_id or row.status != "usable":
+        return "", []
+    problem = await db.get_one(Problem, problem_id)
+    if row.solution_fingerprint != solution_fingerprint(problem):
+        return "", []
+    document = copy.deepcopy(row.script)
+    waiting = unconfirmed_inputs(document)
+    shown = str(row.script_sha)
+    if waiting and sha == shown:
+        for _, item in waiting:
+            item["verified"] = True
+        row.script = document
+        row.script_sha = document_sha(document)
+    return shown, waiting
 
 
 async def count_teachable_problems(db: AsyncSession, course_id: int) -> int:
@@ -268,4 +299,8 @@ async def _write_one(
             written=written,
         )
         await db.commit()
-    return report(written.status, written.reason, costs, written)
+    reason = written.reason
+    if written.stored and (waiting := unconfirmed_inputs(written.stored.model_dump(mode="json"))):
+        named = ", ".join(f"step {number} {item['symbol']}" for number, item in waiting)
+        reason = f"not offered until confirm-material: {named}"
+    return report(written.status, reason, costs, written)
