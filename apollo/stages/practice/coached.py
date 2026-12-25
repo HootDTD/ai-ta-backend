@@ -346,7 +346,7 @@ def _asks(read: _StepRead, charge: _Charge) -> tuple[Ask, ...]:
     ]
     asks = [ask for ask in open_asks if ask.check in read.touched]
     asks += [Ask("confirm", index) for index in charge.unbacked]
-    if not asks and open_asks and not read.credited:  # ask, naming nothing
+    if not asks and open_asks and not read.touched:  # ask, naming nothing
         kinds = {ask.what for ask in open_asks}
         if kinds in ({"explanation"}, {"plain_form"}):
             asks = [Ask(kinds.pop(), None)]

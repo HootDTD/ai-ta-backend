@@ -756,3 +756,12 @@ def test_a_transcribed_value_ties_the_message_to_its_check() -> None:
     result = _say(_planned(script), script, "i got 4", _stating("4", "4", "i got 4"))
 
     assert [ask.check for ask in result.asks] == [0]
+
+
+def test_a_charged_value_is_not_then_asked_for() -> None:
+    script = build.fluid_combined()
+    wrong = _judged(matched=0, stated=[(0, "7", "")])
+
+    result = _say(_planned(script), script, "7", wrong)
+
+    assert result.miss and result.asks == ()

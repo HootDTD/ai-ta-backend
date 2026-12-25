@@ -77,7 +77,7 @@ imports it only inside `read_message` and `decide`.
   check is not a touch: the judge answers for every one, on any message. When a
   matched step would be asked about and nothing was touched, one ask with
   `check=None` (`value`, `confirm`, `explanation` or `plain_form`) names no
-  quantity and no unit.
+  quantity and no unit. A message that touched any check gets no such ask.
 - **Completion.** Every step closed, or the final answer's step closes. Then the
   steps left close as `hint`, or as `own` with `own_route`.
 - **Hints.** Three for the attempt. Each goes to the first undone step that does
