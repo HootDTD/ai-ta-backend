@@ -32,9 +32,7 @@ pytestmark = pytest.mark.unit
 @pytest.fixture(autouse=True)
 def _no_lookup_database(monkeypatch):
     """The bridge opens its own session for sources; there is no database here."""
-    monkeypatch.setattr(
-        "apollo.stages.practice.citations._lookup_session", lambda: nullcontext(MagicMock())
-    )
+    monkeypatch.setattr("database.session.read_only_session", lambda: nullcontext(MagicMock()))
 
 
 def _snippet(*, snippet_id: str, document_id: int, marker: str) -> BundleSnippet:

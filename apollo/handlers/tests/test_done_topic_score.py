@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import nullcontext
 from copy import deepcopy
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -150,6 +151,13 @@ async def _run(
             patch("apollo.handlers.done.generate_diagnostic", return_value=diagnostic_result)
         )
     if remediation_retrieve is not None:
+        patches += [
+            patch("apollo.overseer.remediation.read_only_session", new=nullcontext),
+            patch(
+                "apollo.overseer.remediation._excluded_document_ids",
+                new=AsyncMock(return_value=set()),
+            ),
+        ]
         patches.append(
             patch(
                 "apollo.overseer.remediation.retrieve_for_question",

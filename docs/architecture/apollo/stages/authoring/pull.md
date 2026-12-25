@@ -9,7 +9,7 @@ related:
   - apollo/stages/authoring/queue
   - apollo/stages/_index
   - platform/ops-seed-scripts
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -74,15 +74,17 @@ the problems back; ended sessions and failed jobs stay as they are.
 ## Preflight
 
 `fail` (the CLI exits 1): a stage table is missing, the latch is off, the course
-is not on both lists, the daily cap is below the worst case of one job, or no
+is not on the stages list, the daily cap is below the worst case of one job, or no
 problem of the course has a usable step script (none at all included: the
 Walkthrough would be empty).
 `warn`: a concept with no description or fewer than two usable examples; a
 concept and difficulty whose teachable problems have no usable step script (run
 `apollo_write_step_scripts write` first; a withdrawn one needs `--force`); a
-paused job; a script held back because a course-material value is not confirmed
+paused job; a job no worker has taken for over an hour, with that age
+(`_OVERDUE`; deferred jobs and live leases do not count); a script held back because a course-material value is not confirmed
 (`apollo/stages/scripts`). `info`: teachable, scripted and model-written counts per concept and
-difficulty; open and deferred jobs; a pointer to `documents` for answer keys.
+difficulty; open and deferred jobs; a course not on the authoring list; a pointer
+to `documents` for answer keys.
 The reasoning-grading list is not reported: only the Done path may read it. The switches are those of the **CLI's own
 process**, which may differ from the deployed web and worker processes. With a
 stage table missing, the pool and job findings are left out.

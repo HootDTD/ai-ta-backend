@@ -1,7 +1,7 @@
 """A step's formula names, matched as whole words.
 
-Pure. ``script_eval`` has the same match but loads SymPy, which the turn path
-may not.
+Pure: the turn path imports it, and so does the authoring check in
+``script_eval``, which loads SymPy and so cannot be imported by the turn path.
 """
 
 from __future__ import annotations

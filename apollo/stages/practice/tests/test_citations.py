@@ -98,7 +98,7 @@ def retrieved(monkeypatch: pytest.MonkeyPatch) -> list[BundleSnippet]:
     async def excluded(db: object, **kwargs: Any) -> set[int]:
         return {_SOLUTION_DOCUMENT}
 
-    monkeypatch.setattr(citations, "get_async_session", _lookup.open_lookup_session)
+    monkeypatch.setattr(citations, "read_only_session", _lookup.open_lookup_session)
     monkeypatch.setattr(citations, "retrieve_for_question", retrieve)
     monkeypatch.setattr(citations, "_excluded_document_ids", excluded)
     return found

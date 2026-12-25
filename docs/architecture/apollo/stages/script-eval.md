@@ -10,7 +10,7 @@ related:
   - apollo/stages/sympy_eval
   - apollo/stages/script_checks
   - apollo/stages/rounding
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -53,6 +53,8 @@ stub: false
 - `I E N S O Q` are allowed when the givens, target or equations use them.
 - `formula.display` joins the step's numeric expressions; a symbolic
   expression is the answer, so it is never displayed there.
+- Step texts are searched for the formula's names with
+  `practice/formula_names.mentions`, the turn path's own match.
 - `leak_check` is `weak` when the value equals an input, an earlier result of
   the step, a literal or a number in the problem text.
 

@@ -645,3 +645,25 @@ def test_a_value_too_large_to_round_is_a_failure_not_a_crash() -> None:
     _check(draft, 2).update(expression="floor(exp(1000))", claimed_value="1")
 
     assert any("floor" in text for _, text in _failures(_run(draft, facts)))
+
+
+@pytest.mark.parametrize(
+    "why, named",
+    [
+        ("Use Bernoulli’s equation here.", True),
+        ("Use Bernoulli‘s equation here.", True),
+        ("Use BERNOULLI'S   equation here.", True),
+        ("Use Bernoulli's equations here.", False),
+    ],
+)
+def test_a_formula_name_is_found_however_the_step_text_punctuates_it(why: str, named: bool) -> None:
+    draft, facts = _load("fluid_bernoulli_01")
+    draft["steps"][1]["formula"]["aliases"] = []
+    draft["steps"][1]["why"] = why
+
+    evaluation = _run(draft, facts)
+
+    if named:
+        _one_failure(evaluation, "format", "why names the formula")
+    else:
+        assert evaluation.usable

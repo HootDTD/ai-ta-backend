@@ -25,7 +25,6 @@ import asyncio
 import os
 import re
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
@@ -187,7 +186,9 @@ def _filter_leaked_snippets(
     return [sn for sn in snippets if _document_id_of(sn) not in excluded_document_ids]
 
 
-async def _excluded_document_ids(db: AsyncSession, *, course_id: int, problem: Problem) -> set[int]:
+async def _excluded_document_ids(
+    db: AsyncSession, *, course_id: int, problem: Problem | None = None
+) -> set[int]:
     """Resolve the set of document ids the hint lane must never ground on.
 
     Two sources, both keyed off `ProvisioningRun` — the authoritative
@@ -200,6 +201,9 @@ async def _excluded_document_ids(db: AsyncSession, *, course_id: int, problem: P
     2. The current problem's own paired solution doc, resolved via its
        source `problem_document_id` — belt-and-suspenders (brief: "AND the
        current problem's paired solution doc by id").
+
+    A caller on a session without row security passes no ``problem``: the row is
+    read without a course filter, and its paired doc is already in the first set.
     """
     from sqlalchemy import select
 
@@ -333,8 +337,8 @@ async def answer_reference_question(
         solve_with_bundle,
     )
     from ai.prompts.apollo_aside import apollo_aside_prompt
-    from apollo.stages.practice.citations import _lookup_session
     from config.contracts import ParsedTask, ResearchBundle, ResearchMetadata
+    from database.session import read_only_session
     from retrieval.context_packer import _summarize_snippets
     from retrieval.pipeline import retrieve_for_question
 
@@ -370,18 +374,14 @@ async def answer_reference_question(
 
     # Not ``db``: a student's session cannot read uploads or provisioning runs,
     # which hides released weekly material and empties the solution exclusion.
-    async with _lookup_session() as lookup:
+    async with read_only_session() as lookup:
         snippets, diagnostics = await retrieve_for_question(
             query=question,
             keywords=keywords,
             search_space_id=course_id,
             db_session=lookup,
         )
-        # No problem id: with one it reads the problem row without a course filter,
-        # and the paired solution it then adds is already in the course-wide set.
-        excluded_ids = await _excluded_document_ids(
-            lookup, course_id=course_id, problem=cast(Any, SimpleNamespace(database_id=None))
-        )
+        excluded_ids = await _excluded_document_ids(lookup, course_id=course_id)
     snippets = _filter_leaked_snippets(snippets, excluded_ids)
 
     if not snippets:

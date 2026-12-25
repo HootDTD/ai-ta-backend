@@ -23,7 +23,7 @@ related:
   - apollo/persistence/progress-repo
   - apollo/schemas/problem
   - apollo/stages/exam/routes
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 

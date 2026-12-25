@@ -98,7 +98,7 @@ A turn runs as `app_runtime` with the student's claims, which cannot read
 `app.provisioning_runs` or `app.uploads` (both teacher-only): the solution
 exclusion would be empty and no weekly notes or slides visible. The exclusion,
 the lookup and the reload therefore run on a read-only owner session
-(`_lookup_session`). That session bypasses row security, so the attempt's
+(`database/session.read_only_session`). That session bypasses row security, so the attempt's
 `course_id` on every query is the only wall between courses. `db` only reads the
 problem row.
 
