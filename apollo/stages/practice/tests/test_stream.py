@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -162,18 +163,20 @@ def test_a_failed_model_call_never_logs_what_it_quoted(
     assert f"error=TutorUnavailableError kind={kind}" in caplog.text
 
 
-def test_a_failure_without_a_model_call_keeps_its_traceback(
+def test_a_failure_without_a_model_call_says_where_it_happened(
     env: _Env, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     seeded = env.seed()
 
     async def commit_fails(*args: Any, **kwargs: Any) -> turn_store.FinishedTurn:
-        raise RuntimeError("commit failed")
+        raise RuntimeError(_QUOTED)
 
     monkeypatch.setattr(turn_store, "finish_turn", commit_fails)
 
-    env.turn(seeded.session_id, "open", 0, stream=True)
+    with caplog.at_level(logging.DEBUG):
+        env.turn(seeded.session_id, "open", 0, stream=True)
 
     (record,) = [r for r in caplog.records if r.name == stream.__name__]
-    assert record.exc_info and record.exc_info[0] is RuntimeError
     assert "error=RuntimeError kind=none" in record.getMessage()
+    assert re.search(r"test_stream\.py:\d+ commit_fails", record.getMessage())
+    assert "zebra-marker" not in caplog.text

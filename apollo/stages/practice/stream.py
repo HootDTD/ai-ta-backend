@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.handlers.chat_stream import (
     _BACKGROUND_TURNS,
     _GENERIC_ERROR_BODY,
@@ -35,15 +35,11 @@ _LOG = logging.getLogger(__name__)
 
 
 def _log_failed_turn(attempt_id: int | None, exc: Exception) -> None:
-    # A failed call's detail and provider exception can repeat the student's
-    # message, so a traceback that would print them is left out.
-    error, kind = error_label(exc)
     _LOG.warning(
-        "apollo_practice_stream_turn_failed attempt_id=%s error=%s kind=%s",
+        "apollo_practice_stream_turn_failed attempt_id=%s error=%s kind=%s at=%s",
         attempt_id,
-        error,
-        kind,
-        exc_info=kind == "none",
+        *error_label(exc),
+        error_frames(exc),
     )
 
 

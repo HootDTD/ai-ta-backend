@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.hoot_bridge.reference_answer import (
     _document_id_of,
     _excluded_document_ids,
@@ -137,12 +138,13 @@ async def find_step_sources(
             chunk_ids=[int(snippet.id) for snippet in kept],
             markers=[snippet.citation_marker for snippet in kept],
         )
-    except Exception:
+    except Exception as exc:
         _LOG.warning(
-            "apollo_practice_sources_failed stage=lookup attempt=%s step=%s",
+            "apollo_practice_sources_failed stage=lookup attempt=%s step=%s error=%s kind=%s at=%s",
             context.attempt_id,
             step_index,
-            exc_info=True,
+            *error_label(exc),
+            error_frames(exc),
         )
         return StepSources()
     _LOG.info(

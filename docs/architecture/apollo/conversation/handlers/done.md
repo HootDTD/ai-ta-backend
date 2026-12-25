@@ -23,7 +23,7 @@ related:
   - apollo/persistence/progress-repo
   - apollo/schemas/problem
   - apollo/stages/exam/routes
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -74,7 +74,7 @@ The payload, report and artifacts carry no stage marker.
 - **The transcript adjudicator is THE only grading lane.** A `CoverageGradingError` propagates to the retryable 503 handler — never a fallback to an empty-graph or legacy grade. A degraded KG never yields a false F (grading reads the transcript).
 - **`_compute_topic_score_safe` is soft-fail**: any exception → `topic_score=None`, `topics` absent (not null), and the served rubric falls back to the axis blend. Since 2026-08-23 that branch also builds a NEW dict (`{**rubric, "overall": _with_band(rubric["overall"])}`) rather than aliasing `rubric` — a soft-failed grade must not be the one case a student is served a bandless overall. Only `overall` differs: every axis block is the same object, and the RAW `rubric` handed to `write_artifacts` and persisted as `diagnostic_report["rubric"]` is bit-for-bit untouched. `_with_band` is additive by construction (it spreads the incoming dict) and returns an overall with no usable score UNCHANGED.
 - **Structured feedback is additive and topic-only:** successful topic JSON serves as `student_response["feedback"]`; parse/LLM failure or no topic score leaves that key absent. `diagnostic_narrative` stays the string back-compat surface either way (flattened on success, legacy on soft-fail).
-- **Remediation cannot affect grading:** one `try/except` encloses the whole copy-on-success pass; failure leaves feedback byte-identical (no `review` keys) and score/letter/narrative/XP/persistence unchanged. A non-null Interaction-1 bundle skips fresh retrieval.
+- **Remediation cannot affect grading:** one `try/except` encloses the whole copy-on-success pass; failure leaves feedback byte-identical (no `review` keys) and score/letter/narrative/XP/persistence unchanged, and logs class, kind and frames only. A non-null Interaction-1 bundle skips fresh retrieval.
 - **Artifact write + artifact-derived mastery are own-failure-domain telemetry** — each owns its commit and swallows exceptions; neither voids the served grade. `_project_mastery` is skipped when `APOLLO_GRAPH_SIM_LAYER3_ENABLED` is on.
 - **Course grounding never adds a failure mode** (`overseer/grounding`): `_course_evidence_safe` is soft-fail by construction (flag off / disallowed concept / corrupt bundle / ANY exception → `None`, byte-identical prompts); `grading_provenance["grounding"]` is the replay-diff hook.
 - **The Hoot-assist cap owns its failure domain** (`overseer/aside-penalty`): the aside fetch and `apply_aside_caps` are wrapped so ANY exception logs and leaves `coverage` UNCAPPED. Additive `grading_provenance["aside_penalty"] = {enabled, cap: 0.5, assisted_node_ids}` when the gate fired; off → absent.

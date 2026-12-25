@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 from apollo.agent._llm import cheap_chat
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.subjects import ConceptDefinition
 
 _LOG = logging.getLogger(__name__)
@@ -154,7 +154,11 @@ def classify_intent(
         )
         parsed = json.loads(raw)
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("intent classifier soft-fail: error=%s kind=%s", *error_label(exc))
+        _LOG.warning(
+            "intent classifier soft-fail: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return IntentVerdict(intent="teaching", confidence=0.0, reason=None)
 
     return IntentVerdict(

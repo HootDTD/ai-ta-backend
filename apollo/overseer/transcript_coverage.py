@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, TypedDict
 
 from apollo.agent._llm import bounded_client
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.errors import CoverageGradingError
 from apollo.ontology import KGGraph
 from apollo.overseer.coverage_contract import (
@@ -858,9 +858,9 @@ def _to_coverage_verdict(
             result["basis"][node_id] = verdict.basis
         else:
             _LOG.warning(
-                "transcript_coverage_basis_off_enum node_id=%s basis=%r action=dropped",
+                "transcript_coverage_basis_off_enum node_id=%s value_type=%s action=dropped",
                 node_id,
-                verdict.basis,
+                type(verdict.basis).__name__,
             )
     if include_hoot_assisted:
         # Per-node assist flags, keyed exactly like ``procedure_scores`` so the
@@ -978,7 +978,11 @@ async def _adjudicate_verdicts(
             break
         except Exception as exc:  # noqa: BLE001 — provider errors (429/timeout/5xx)
             provider_error = repr(exc)
-            _LOG.warning("transcript_coverage_call_failed error=%s kind=%s", *error_label(exc))
+            _LOG.warning(
+                "transcript_coverage_call_failed error=%s kind=%s at=%s",
+                *error_label(exc),
+                error_frames(exc),
+            )
             if credit_enum and _is_schema_rejection(exc):
                 # Deterministic, not transient: this provider will reject the
                 # enum on every call, so drop it here, latch it off for the
@@ -1024,7 +1028,7 @@ async def _adjudicate_verdicts(
         _LOG.info(
             "transcript_coverage_credit node_id=%s basis=%s credit=%s span_ok=%s",
             verdict.node_id,
-            verdict.basis,
+            verdict.basis if verdict.basis in BASIS_VALUES else "off_enum",
             verdict.credit,
             validate_span(verdict.evidence_span, student_messages),
         )

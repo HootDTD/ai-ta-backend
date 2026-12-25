@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import re
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
@@ -238,3 +240,21 @@ def test_source_note_dropped_when_document_not_retrieved() -> None:
     assert citations.source_note(_input("material", None), []) == citations.WITHHELD_NOTE
     for kind in ("given", "constant", "step"):
         assert citations.source_note(_input(kind, None), []) == note
+
+
+def test_a_failed_lookup_logs_the_class_and_place_only(
+    retrieved: list[BundleSnippet],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def lookup_fails(**kwargs: Any) -> None:
+        raise RuntimeError("zebra-marker I think it is about 4")
+
+    monkeypatch.setattr(citations, "retrieve_for_question", lookup_fails)
+    caplog.set_level(logging.DEBUG)
+
+    assert _find(_Db()) == StepSources()
+
+    assert "zebra-marker" not in caplog.text
+    assert "error=RuntimeError kind=none" in caplog.text
+    assert re.search(r"test_citations\.py:\d+ lookup_fails", caplog.text)

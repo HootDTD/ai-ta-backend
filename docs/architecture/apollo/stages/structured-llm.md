@@ -7,7 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/conversation/agent/llm-client
   - platform/config-model-pins
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -21,6 +21,8 @@ stub: false
 - `error_label(exc) -> (class name, kind)`, what a log line says of a failure
   anywhere on a model-call path; `kind` is `none` without a `StructuredLLMError`
   in the chain.
+- `error_frames(exc) -> str`, where it happened: `file:line function` of each
+  frame, causes included; no message, source line or local value.
 - `StructuredResult(data, raw, usage)`.
 - `LLMUsage(model, effort, tokens_in, tokens_in_cached, tokens_out,
   tokens_reasoning, cost_usd, latency_ms, finish_reason)`.
