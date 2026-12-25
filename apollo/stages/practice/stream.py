@@ -34,7 +34,7 @@ from apollo.stages.practice import engine, turn
 _LOG = logging.getLogger(__name__)
 
 
-def _log_failed_turn(attempt_id: int, exc: Exception) -> None:
+def _log_failed_turn(attempt_id: int | None, exc: Exception) -> None:
     # A failed call's detail and provider exception can repeat the student's
     # message, so a traceback that would print them is left out.
     cause: BaseException | None = exc
