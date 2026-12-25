@@ -142,7 +142,7 @@ def test_fallback_passes_every_leak_check(make: object) -> None:
         )
 
         assert content
-        assert check_draft(content, [], leaks, 1, (), False) == []
+        assert check_draft(content, [], leaks, 1, ()) == []
 
 
 def test_fallback_after_a_second_miss_shows_the_worked_line() -> None:

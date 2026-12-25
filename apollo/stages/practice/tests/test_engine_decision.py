@@ -7,7 +7,7 @@ from typing import get_args
 
 import pytest
 
-from apollo.stages.model import WALKTHROUGH
+from apollo.stages.model import GUIDED, WALKTHROUGH
 from apollo.stages.numeric_verdict import NumericVerdict, Outcome
 from apollo.stages.practice.engine import (
     Ask,
@@ -288,3 +288,30 @@ def test_an_explanation_whose_quote_fails_is_a_free_re_ask(verdict: str) -> None
 
     assert not result.miss and not result.closed_steps
     assert result.asks == (Ask("explanation", 0),)
+
+
+@pytest.mark.parametrize("stage", [WALKTHROUGH, GUIDED])
+def test_a_later_result_transcribed_for_the_open_check_is_no_miss(stage: int) -> None:
+    """The judge may offer a later step's result as this step's value. Code has
+    already credited the number there, so it cannot cost a try here."""
+    script = _builders.macro()
+    at_size = _builders.answer(
+        _builders.opened(script, stage=stage).state,
+        script,
+        _builders.Turn("real figures", _builders.judge(met=(0,))),
+        stage=stage,
+    ).state
+    assert at_size.current == 1
+    growth = "375.555166987235530687183074"
+    offered = StatedValue(
+        check=0, number=growth, unit="%", quote=f"{growth} %", verdict="different"
+    )
+    judged = _builders.judge().model_copy(update={"stated": [offered]})
+
+    result = _builders.answer(
+        at_size, script, _builders.Turn(f"I also have growth = {growth} %.", judged), stage=stage
+    )
+
+    assert not result.miss and result.state.steps[1].misses == 0
+    assert "growth" in result.state.early
+    assert [cell.cell for cell in result.cells] == ["reask"]

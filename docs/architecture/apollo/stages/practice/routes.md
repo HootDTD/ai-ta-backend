@@ -15,7 +15,7 @@ related:
   - apollo/stages/guards
   - apollo/stages/errors
   - apollo/conversation/handlers/chat-stream
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -57,27 +57,42 @@ stub: false
    opened one is `step_script_changed`.
 5. [`accept_turn`](turn-store.md), then `received`. `retry` runs as an `answer`
    of the pending row's text.
-6. History, `read_message`, the judge if `needs_judge`, `decide`, then one info
-   line per numeric check (`apollo_practice_numeric`: student message id, code's
-   reading, the judge's verdict, the cell; no text and no value).
-7. Unless declined, the sources of the step the reply teaches (the one in play
-   after the transition, or the closed one when none is left), looked up once and
-   kept in the state.
-8. `write_reply`, then `finish_turn` with `step` (1-based) and `action` on the
-   reply row.
+6. History, then for an `answer` only `read_message` and the judge if
+   `needs_judge`; `hint` and `more_help` store no student row and go straight to
+   `decide`. Then one info line per numeric check (`apollo_practice_numeric`:
+   student message id, code's reading, the judge's verdict, the cell; no text and
+   no value).
+7. Unless declined, the sources of the step the reply is about. Walkthrough and
+   Guided: the one in play after the transition, or the closed one when none is
+   left, looked up once and kept in the state. Coached: looked up only for the
+   step a hint names; otherwise what is stored for the matched step is re-read,
+   or there are none. The sources functions get the context with the
+   transition's stage.
+8. `write_reply` (some turns are worded by code, with no call), then
+   `finish_turn` with `transition.stage`, and `step` (1-based) and `action` on
+   the reply row. A turn that completes the problem, `more_help` included, pays
+   and returns the recap.
 9. After the commit: `reply`, the top-up request (listed course, completion
    only), the recap's readiness, `complete`.
 
 ## Invariants & gotchas
 
-- No transaction is open at either model call.
+- No transaction is open at any model call.
 - Any failure or cancellation between accept and finish calls `release_turn`
   under `asyncio.shield`.
 - After the commit nothing raises: `practice` is built from what was stored, the
   top-up and the recap read are each caught. A failed readiness read sends
   `next.ready: true`; the picker then says if it is not.
 - History is the attempt's rows from the reply that entered the step in play,
-  without the turn's own message.
+  without the turn's own message; in Coached, and on the turn that drops out of
+  it, the last `tutor.COACHED_HISTORY` rows. `TurnContext.attempt_text` is every
+  student message of the attempt.
+- A Coached reply row has `step: null` unless the step is done or has had a hint:
+  the snapshot sends it to the browser.
+- The stage comes from the claim, then from the transition. `context.stage` was
+  read before the claim and is the old one on a drop.
+- A failed `hint` or `more_help` spends nothing: state and stage are stored only
+  by `finish_turn`.
 - `stream.py` is the only practice file that imports `handlers/chat_stream`
   (frames, error rendering, task set, session opener in `routes.py`), which loads
   SymPy. `turn.py` must not import either; `test_import_boundary.py` checks it.
@@ -88,7 +103,7 @@ stub: false
   error (class), kind`. The traceback is dropped when a `StructuredLLMError` is
   in the chain: its detail and the provider's text can repeat the student's
   message. The JSON route answers 503 and logs no such text.
-- One 45 s deadline covers both model calls.
+- One 45 s deadline covers all of a turn's model calls.
 
 ## Env flags
 

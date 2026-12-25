@@ -16,6 +16,7 @@ from apollo.stages.script_schema import StoredScript
 STATE_VERSION: Literal[1] = 1
 TURN_LIMIT = 60
 MISS_LIMIT = 2
+HINT_LIMIT = 3  # Coached, for the whole attempt
 # Free re-asks in a row on one step; the next one shows the step instead.
 MAX_REASKS = 2
 
@@ -55,6 +56,8 @@ class StepState(_Model):
     reason_ok: bool = False
     retried: bool = False
     mistake_said: bool = False
+    needs_reason: bool = False  # every check met, the reason still owed
+    own_route: bool = False
     outcome: Outcome | None = None
     reported: dict[str, ReportedValue] = Field(default_factory=dict)  # by check symbol
     met: list[int] = Field(default_factory=list)  # check indexes already satisfied

@@ -1,36 +1,52 @@
 ---
 doc: apollo/stages/practice/sources-and-leaks
-description: The code checks that stop Hoot's text giving away an open step's value, and a step's course sources with their filters and citation chips.
+description: The checks that stop Hoot's text giving away an open step's value, formula or the next step (code, and one small model check), a step's course sources with their filters and citation chips, and the formula-name match.
 owns:
   - apollo/stages/practice/leak_checks.py
   - apollo/stages/practice/citations.py
+  - apollo/stages/practice/formula_names.py
+  - apollo/stages/practice/draft_check.py
 related:
   - apollo/stages/practice/_index
   - apollo/stages/practice/engine
   - apollo/stages/rounding
+  - apollo/stages/structured-llm
   - apollo/conversation/hoot-bridge-reference-answer
   - rag-pipeline/_index
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
 # apollo/stages/practice/sources-and-leaks
 
-No model call.
+The one model call is `draft_check`; everything else here is code.
 
 ## Interface
+
+### Formula names (`formula_names.py`)
+
+- `formula_names(step)`: the formula name and its non-blank aliases.
+- `mentions(text, phrase)`: whole words, any case, any spacing, straight and
+  curly apostrophes alike.
+- `safe_step_names(script)`: the step names, with `Step N` for one that mentions
+  another step's formula. The authoring check holds a name only to its own.
 
 ### Leak checks (`leak_checks.py`)
 
 - `leak_context(script, state, *, stage, problem, student_text="",
-  writer_text="", withhold_answer=False) -> LeakContext`, from the state **after**
-  the turn's transition. Walkthrough also reveals the current step's inputs.
-- `check_draft(reply, citations, context, stage, offered_ids, gives_next_step)`
+  writer_text="", withhold_answer=False, hinted_step=None) -> LeakContext`, from
+  the state **after** the turn's transition. Walkthrough also reveals the current
+  step's inputs.
+- `check_draft(reply, citations, context, stage, offered_ids)`
   returns codes: `number` (reply or a chip excerpt), `symbolic`, `token_run`
   (8 tokens of a withheld worked line or idea text), `citation` (an `[Sn]` not
-  offered).
+  offered), `formula` (a withheld name in the reply or a chip's excerpt, label,
+  file or section).
 - `scrub_script_text(text, context)`: the text, or `None` when it states an open
-  number. Use it on every script field before sending it.
+  number. For the judge, which must read formula names and idea text.
+- `scrub_for_student(text, context)`: also `None` when it names a withheld
+  formula. For script text that goes to the writer or the student. The authoring
+  check holds a step's texts only to its own formula, so another's can appear.
 - `states_open_value`: number or expression; the source filter.
 
 Numbers are judged one at a time with `rounding.accept` and `is_too_coarse`, with
@@ -45,6 +61,25 @@ not otherwise visible. Text over `MAX_TEXT_CHARS` counts as a leak.
 Not seen: spelled-out numbers, digits given one by one, unevaluated arithmetic,
 values derived from the student's own, too-coarse roundings, an expression
 outside a math span or an `=` clause.
+
+### Formulas and the next step (Guided and Coached only)
+
+- Withheld names: every name and alias of a step still to do whose
+  `formula_revealed` is false. Exempt: a name shared with a revealed step still
+  to do, and a name in the problem text or `student_text`. Closing a step does
+  not free its name for a later one.
+- `student_text` is the caller's choice: in Guided the student's messages of the
+  current step, in Coached every message of the attempt, so there a name written
+  anywhere in the attempt is exempt.
+- The name match is whole words only. No word lists or alias patches.
+- `draft_check.check_withheld(reply, context, *, ask) -> (violations, usage)`:
+  one structured call (`ask(purpose, system, payload, schema)`) returning
+  `gives_formula` and `gives_next_step`, for what words the name match cannot
+  see. Purpose `leak_judge`, given up after `TIMEOUT_S` (6 s). It is not called
+  when no formula is withheld and no step is unearned (Walkthrough always).
+  Steps are unearned in Coached on a turn without a hint. Violations are
+  `formula` and `next_step`; a failed or slow call lets the draft through and
+  logs one line without text.
 
 ### Sources (`citations.py`)
 
@@ -72,11 +107,9 @@ the problem's own source document; no value or expression of an open step or of
 the final answer; rapidfuzz partial ratio with the problem text at most
 `PROBLEM_OVERLAP_THRESHOLD`. Logs carry counts, never snippet text.
 
-## Plug points for Guided and Coached
-
-`_formula_violations` (check 2) and `_next_step_violations` (check 3) return
-nothing at stage 1 and raise `NotImplementedError` at stages 2 and 3. Theirs too:
-dropping snippets that name a withheld formula in `_survivors`.
+At stages 2 and 3 `reload_step_sources` also drops a snippet whose title,
+section or text holds a withheld name. Lookup does not, so the chunk id is kept
+and the source returns once the formula is revealed.
 
 ## Env flags
 

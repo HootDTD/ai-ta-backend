@@ -1,0 +1,270 @@
+"""Rules 5, 6 and 9 at Guided and Coached: what reaches the student."""
+
+from __future__ import annotations
+
+import time
+from typing import Any, get_args
+
+import pytest
+
+from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
+from apollo.stages.practice import tutor
+from apollo.stages.practice.engine import Ask, AskWhat, Transition, decide, read_message
+from apollo.stages.practice.leak_checks import check_draft
+from apollo.stages.practice.tests import _builders, _stages
+from apollo.stages.practice.tests._model import FakeModel, turn_context, written
+from apollo.stages.practice.tests.test_tutor_payload import _SCRIPTS
+from apollo.stages.script_schema import StoredScript
+
+_CLEAN = {"gives_formula": False, "gives_next_step": False}
+
+
+def _deadline() -> float:
+    return time.monotonic() + 45.0
+
+
+def _fake(monkeypatch: pytest.MonkeyPatch, *answers: object) -> FakeModel:
+    fake = FakeModel(list(answers))  # type: ignore[arg-type]
+    monkeypatch.setattr(tutor, "call_structured", fake)
+    return fake
+
+
+@pytest.mark.parametrize("stage", [GUIDED, COACHED])
+@pytest.mark.parametrize(
+    ("number", "verdict", "closed"), [("194", "same", True), ("206", "different", False)]
+)
+async def test_stated_value_closes_a_step_in_guided_and_coached(
+    monkeypatch: pytest.MonkeyPatch, stage: int, number: str, verdict: str, closed: bool
+) -> None:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=stage)
+    if stage == GUIDED:
+        state = _stages.say(
+            opened.state, script, stage, "4 m/s since mass is kept", _stages.why()
+        ).state
+    else:
+        state = _stages.say(
+            opened.state,
+            script,
+            stage,
+            "v2 = 4 m/s",
+            _stages.coached_judge(matched=0, right={0: "4"}, reasons=(0,)),
+        ).state
+    quote = f"{number} in kPa" if closed else f"{number} kPa"
+    message = f"P2 is {quote} because Bernoulli trades speed for pressure"
+    stated = [
+        {
+            "check": 0,
+            "number": number,
+            "unit": "kPa",
+            "quote": quote,
+            "verdict": verdict,
+        }
+    ]
+    said: dict[str, Any] = {"kind": "answer", "stated": stated}
+    if stage == GUIDED:
+        said |= {"gave_reason": True, "reason_quote": "because Bernoulli", "named_formula": True}
+    else:
+        said |= {
+            "matched_step": 1,
+            "verifiable": True,
+            "reasons": [{"step": 1, "quote": "because Bernoulli"}],
+        }
+    fake = _fake(monkeypatch, said)
+    turn = turn_context(script, message=message, attempt_text=message)
+    readings = read_message(state, script, message)
+
+    judged, _ = await tutor.judge_message(turn, state, stage, readings, deadline=_deadline())
+    result = decide(state, script, stage, "answer", readings, judged)
+
+    assert (1 in result.closed_steps, result.miss) == (closed, not closed)
+    assert fake.calls[0]["system"] == tutor._JUDGE_SYSTEMS[stage]
+
+
+async def test_guided_reply_naming_the_formula_early_is_replaced(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=GUIDED)
+    early = written(f"Use {script.steps[0].formula.name} here.")
+    fake = _fake(monkeypatch, early, written("Which idea links the two ends?"), _CLEAN)
+
+    reply = await tutor.write_reply(opened, turn_context(script), deadline=_deadline())
+
+    assert (reply.content, reply.fallback) == ("Which idea links the two ends?", False)
+    assert fake.calls[1]["payload"]["violation"] == ["formula"]
+    assert [call["purpose"] for call in fake.calls] == [
+        "tutor_writer",
+        "tutor_writer",
+        "leak_judge",
+    ]
+    assert fake.calls[0]["system"] == tutor._WRITER_SYSTEMS[GUIDED]
+    assert reply.usage["calls"] == 3
+
+
+@pytest.mark.parametrize("gives_twice", [False, True])
+async def test_coached_reply_giving_the_next_step_is_replaced(
+    monkeypatch: pytest.MonkeyPatch, gives_twice: bool
+) -> None:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=COACHED)
+    planned = _stages.say(opened.state, script, COACHED, "my plan", _stages.plan("reaches"))
+    gives = {**_CLEAN, "gives_next_step": True}
+    second = gives if gives_twice else _CLEAN
+    fake = _fake(monkeypatch, written("Now find the speed."), gives, written("Go on."), second)
+
+    reply = await tutor.write_reply(
+        planned,
+        turn_context(script, message="my plan", attempt_text="my plan"),
+        deadline=_deadline(),
+    )
+
+    assert fake.calls[2]["payload"]["violation"] == ["next_step"]
+    assert reply.fallback is gives_twice
+    assert (reply.content == "Go on.") is not gives_twice
+    assert "Now find the speed." not in reply.content
+
+
+async def test_a_method_named_in_the_plan_may_be_repeated_many_turns_later(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = _builders.fluid_numeric()
+    name = script.steps[0].formula.name
+    opened = _builders.opened(script, stage=COACHED)
+    planned = _stages.say(opened.state, script, COACHED, "my plan", _stages.plan("reaches"))
+    later = [{"role": "student", "text": f"line {n}"} for n in range(20)]
+    turn = turn_context(
+        script, message="so?", history=later, attempt_text=f"I will use {name}\n" + "line\n" * 20
+    )
+    fake = _fake(monkeypatch, written(f"Your {name} plan still works."), _CLEAN)
+
+    reply = await tutor.write_reply(planned, turn, deadline=_deadline())
+
+    assert not reply.fallback and name in reply.content
+    assert fake.calls[0]["payload"]["history"] == later[-8:]
+
+
+@pytest.mark.parametrize("stage", [WALKTHROUGH, GUIDED, COACHED])
+async def test_only_the_walkthrough_writer_is_asked_about_the_next_step(
+    monkeypatch: pytest.MonkeyPatch, stage: int
+) -> None:
+    """At Guided and Coached the model check judges that, so the writer's word is not asked for."""
+    script = _builders.fluid_numeric()
+    fake = _fake(monkeypatch, written("Go on."), _CLEAN)
+
+    await tutor.write_reply(
+        _builders.opened(script, stage=stage)
+        if stage != COACHED
+        else _stages.say(
+            _builders.opened(script, stage=stage).state,
+            script,
+            stage,
+            "my plan",
+            _stages.plan("reaches"),
+        ),
+        turn_context(script, message="my plan", attempt_text="my plan"),
+        deadline=_deadline(),
+    )
+
+    writer = fake.calls[0]
+    asked = stage == WALKTHROUGH
+    assert ("gives_next_step" in writer["schema"]["properties"]) is asked
+    assert ("gives_next_step" in writer["system"]) is asked
+
+
+def _fallback_turns(script: StoredScript, stage: int) -> list[Transition]:
+    made = _stages.turns(script, stage)
+    state = _builders.opened(script, stage=stage).state
+    step = 0 if stage == COACHED else None
+    for what in get_args(AskWhat):
+        at = None if what == "which_step" else step
+        made.append(Transition(state=state, stage=stage, kind="ask", asks=(Ask(what, 0),), step=at))
+    made.append(Transition(state=state, stage=stage, kind="question"))
+    made.append(Transition(state=state, stage=stage, kind="feedback"))
+    return made
+
+
+@pytest.mark.parametrize("make", _SCRIPTS)
+@pytest.mark.parametrize("stage", [GUIDED, COACHED])
+def test_fallback_passes_every_check_at_stages_two_and_three(make: object, stage: int) -> None:
+    script: StoredScript = make()  # type: ignore[operator]
+    message = "I give up"
+
+    for transition in _fallback_turns(script, stage):
+        turn = turn_context(script, message=message, attempt_text=message)
+        content = tutor.fallback_reply(transition, turn)
+        # Only what the writer may be sent exempts copied wording.
+        writer_text = (
+            tutor._writer_text(tutor.build_writer_payload(transition, turn))
+            if transition.stage == WALKTHROUGH
+            else ""
+        )
+        leaks = tutor._leak_context(
+            turn,
+            transition.state,
+            transition.stage,
+            writer_text=writer_text,
+            hinted_step=transition.hint_step,
+        )
+
+        assert content
+        assert check_draft(content, [], leaks, transition.stage, ()) == []
+        if transition.stage != WALKTHROUGH:
+            for position, step in enumerate(script.steps):
+                if position not in transition.state.done_steps:
+                    assert step.instruction not in content
+
+
+def test_fallback_of_a_drop_into_walkthrough_gives_the_instruction_and_formula() -> None:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=GUIDED)
+    dropped = _stages.act(opened.state, script, GUIDED, "more_help")
+
+    content = tutor.fallback_reply(dropped, turn_context(script))
+
+    assert script.steps[0].instruction in content
+    assert f"Use: {script.steps[0].formula.name}" in content
+
+
+def _hint_offer(stage: int, offer: str) -> Transition:
+    state = _builders.opened(_builders.fluid_numeric(), stage=stage).state
+    return Transition(state=state, stage=stage, kind="hint_offer", offer=offer)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("transition", "expected"),
+    [
+        (
+            _builders.opened(_builders.fluid_numeric(), stage=COACHED),
+            "How will you approach this problem? Tell me your plan before you start.",
+        ),
+        (
+            Transition(
+                state=_builders.opened(_builders.fluid_numeric(), stage=COACHED).state,
+                stage=COACHED,
+                kind="unverifiable",
+            ),
+            "I can't check this step on your route; I'll check your final answer",
+        ),
+        (_hint_offer(GUIDED, "hint"), "Use the hint button when you want a hint."),
+        (
+            _hint_offer(GUIDED, "more_help"),
+            'I have no further hint to give here. "I need more help" moves you down to Walkthrough.',
+        ),
+        (
+            _hint_offer(COACHED, "more_help"),
+            'I have no further hint to give here. "I need more help" moves you down to Guided.',
+        ),
+    ],
+)
+async def test_fixed_replies_make_no_writer_call(
+    monkeypatch: pytest.MonkeyPatch, transition: Transition, expected: str
+) -> None:
+    fake = _fake(monkeypatch)
+
+    reply = await tutor.write_reply(
+        transition, turn_context(_builders.fluid_numeric()), deadline=_deadline()
+    )
+
+    assert (reply.content, reply.fallback, reply.usage["calls"]) == (expected, False, 0)
+    assert fake.calls == []
