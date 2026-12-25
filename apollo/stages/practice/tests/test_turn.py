@@ -305,8 +305,8 @@ async def _set_script(db: AsyncSession, values: dict[str, Any]) -> None:
 async def test_script_changed_and_script_missing_codes(
     turn_db: AsyncSession, model: TurnModel, broken: dict[str, Any]
 ) -> None:
-    """Contracts 6.4: no script to start on is unavailable; a lost or rewritten
-    script under an opened attempt is changed."""
+    """Contracts 6.4: with no usable script a turn is unavailable, opened or not;
+    a rewritten script under an opened attempt is changed."""
     seeded = await _seeded(turn_db)
     usable = _as_written(await turn_db.get_one(Problem, seeded.problem_id))
     await _set_script(turn_db, broken)
@@ -315,9 +315,12 @@ async def test_script_changed_and_script_missing_codes(
 
     await _set_script(turn_db, usable)
     opened = await _run(turn_db, seeded, "open", 0)
-    for values in (broken, {**usable, "script_sha": "rewritten"}):
+    for values, error in (
+        (broken, StepScriptUnavailableError),
+        ({**usable, "script_sha": "rewritten"}, StepScriptChangedError),
+    ):
         await _set_script(turn_db, values)
-        with pytest.raises(StepScriptChangedError):
+        with pytest.raises(error):
             await _run(turn_db, seeded, "answer", opened["practice"]["rev"], "4 m/s")
 
     assert [role for role, _ in await _rows(turn_db)] == ["apollo"]

@@ -6,11 +6,13 @@ import asyncio
 import logging
 import time
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
 from apollo.agent.structured_llm import StructuredLLMError
 from apollo.stages.errors import TutorUnavailableError
+from apollo.stages.model import GUIDED, WALKTHROUGH
 from apollo.stages.practice import tutor
 from apollo.stages.practice.citations import SourceBundle
 from apollo.stages.practice.engine import Ask, Transition, read_message
@@ -153,8 +155,44 @@ def test_fallback_after_a_second_miss_shows_the_worked_line() -> None:
 
     content = tutor.fallback_reply(closing, turn_context(script, message="v2 = 11 m/s"))
 
-    assert speed.worked_line in content
+    assert f"${speed.worked_line}$" in content
     assert script.steps[1].instruction in content
+
+
+@pytest.mark.parametrize("stage", [WALKTHROUGH, GUIDED])
+@pytest.mark.parametrize("make", [_builders.fluid, _builders.ibp, _builders.macro])
+def test_fallback_wraps_every_shown_worked_line_as_maths(make: Any, stage: int) -> None:
+    """A stored worked line is bare LaTeX; the student UI renders only delimited maths."""
+    script: StoredScript = make()
+    transition = _builders.opened(script, stage=stage)
+    shown = 0
+    for _ in range(3 * len(script.steps)):
+        if transition.completes:
+            break
+        give_up = Turn("I give up", _builders.judge("give_up"))
+        transition = _builders.answer(transition.state, script, give_up, stage=stage)
+        if not transition.closed_steps:
+            continue
+        content = tutor.fallback_reply(transition, turn_context(script, message="I give up"))
+        for check in script.steps[transition.closed_steps[0]].checks:
+            if not isinstance(check, StoredIdeaCheck):
+                assert f"\n\n${check.worked_line}$" in content
+                shown += 1
+    assert transition.completes and shown
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (r"v = 4", r"$v = 4$"),
+        (r"C = \$5", r"$C = \$5$"),
+        (r"$v = 4$", r"$v = 4$"),
+        (r"$$v = 4$$", r"$$v = 4$$"),
+    ],
+)
+def test_only_an_undelimited_worked_line_is_wrapped(line: str, expected: str) -> None:
+    """An amount's escaped dollar sign is not a delimiter."""
+    assert tutor._as_maths(line) == expected
 
 
 def test_fallback_to_a_first_miss_never_states_what_is_expected() -> None:

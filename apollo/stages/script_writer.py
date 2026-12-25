@@ -106,6 +106,8 @@ Text
 names in `formula.aliases`.
 - `name`, `instruction`, `why`, `usual_mistake` and `hints.nudge` must not contain \
 `formula.name` or an alias. A step's `name` holds no number.
+- In an explanation step (one with an `idea` check), `name` and `why` do not state what the \
+student is asked to explain.
 - Limits: 1 to 12 steps; per step 1 to 8 checks, at most 16 inputs, 1 to 6 accept parts with \
 different ids and at most 8 aliases; at most 12 constants and 4 bound variables. Characters: \
 route 600; instruction and expected_text 800; why, usual_mistake, nudge, accept text and \

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -354,13 +355,16 @@ def _guided_step(
     clean: Callable[[str], str | None],
 ) -> dict[str, Any]:
     """An open step at Guided: no instruction, input or display, and the formula's
-    name only once revealed."""
+    name only once revealed. The why of a step to be explained can state the
+    explanation, so it waits for a hint or for the step to close."""
     step, own = turn.script.steps[position], state.steps[position]
+    asks_why = any(isinstance(check, StoredIdeaCheck) for check in step.checks)
+    held = asks_why and not own.hints and position not in state.done_steps
     return _present(
         {
             "number": position + 1,
             "name": clean(state.step_names[position]),
-            "why": clean(step.why),
+            "why": None if held else clean(step.why),
             "nudge": clean(step.hints.nudge) if own.nudged else None,
             "formula_name": clean(step.formula.name) if own.formula_revealed else None,
             "usual_mistake": clean(step.usual_mistake) if say_mistake == position else None,
@@ -1063,9 +1067,9 @@ def _walkthrough_fallback(transition: Transition, turn: TurnContext) -> str:
         lines.append(_OUTCOME_LINES[outcome])
         if outcome == "shown":
             lines += [
-                clean(
-                    check.expected_text if isinstance(check, StoredIdeaCheck) else check.worked_line
-                )
+                clean(check.expected_text)
+                if isinstance(check, StoredIdeaCheck)
+                else _as_maths(clean(check.worked_line))
                 for check in script.steps[position].checks
             ]
     elif transition.kind == "question":
@@ -1091,6 +1095,14 @@ def _walkthrough_fallback(transition: Transition, turn: TurnContext) -> str:
     if transition.completes:
         lines.append("That was the last step. Your recap is ready.")
     return "\n\n".join(line for line in lines if line)
+
+
+def _as_maths(line: str | None) -> str | None:
+    """A stored worked line is bare LaTeX, which the UI shows as code. An escaped
+    dollar sign in it is an amount, not a delimiter."""
+    if line is None or re.search(r"(?<!\\)\$", line):
+        return line
+    return f"${line}$"
 
 
 def _miss_lines(transition: Transition) -> list[str]:
@@ -1128,7 +1140,7 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
         lines.append(_OUTCOME_LINES[outcome])
         if outcome == "shown":
             shown = _revealed(state, script, position, clean)
-            lines += [result.get("worked_line") for result in shown.get("results", [])]
+            lines += [_as_maths(result.get("worked_line")) for result in shown.get("results", [])]
             lines += shown.get("expected_text", [])
     elif transition.kind == "question":
         lines.append("I can't answer that just now.")

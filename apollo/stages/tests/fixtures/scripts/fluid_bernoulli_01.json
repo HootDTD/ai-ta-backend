@@ -96,7 +96,7 @@
           ]
         },
         "inputs": [],
-        "why": "Dropping the height terms leaves one equation with one unknown.",
+        "why": "This leaves one equation with one unknown.",
         "usual_mistake": "Keeping the rho g h terms and then having no heights to put in them.",
         "hints": {
           "nudge": "Compare the heights of the two sections."

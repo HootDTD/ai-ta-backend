@@ -52,9 +52,9 @@ stub: false
 2. A stage outside `practice.SERVED_STAGES` is `stage_not_available`.
 3. `open` on an opened attempt returns the stored opening: no claim, no model
    call.
-4. Load the usable script (skipped once finished): none on an unopened attempt is
-   `step_script_unavailable`; missing, invalid or with another `script_sha` on an
-   opened one is `step_script_changed`.
+4. Load the usable script (skipped once finished): none (missing, unusable,
+   stale or invalid) is `step_script_unavailable`, opened or not; a usable one
+   with another `script_sha` than an opened attempt's is `step_script_changed`.
 5. [`accept_turn`](turn-store.md), then `received`. `retry` runs as an `answer`
    of the pending row's text.
 6. History, then for an `answer` only `read_message` and the judge if

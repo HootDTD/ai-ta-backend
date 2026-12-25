@@ -10,11 +10,15 @@ import logging
 from dataclasses import asdict
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.persistence.models import Problem, TutoringSession
 from apollo.stages import topup_hook
-from apollo.stages.model import GRADED_STAGES, implemented_stages
+from apollo.stages.history import ResumableSession
+from apollo.stages.model import GRADED_STAGES, PRACTICE_STAGES, implemented_stages
 from apollo.stages.recommendation import recommend
+from apollo.stages.scripts import load_usable_script
 from apollo.stages.selection import load_stage_pool
 
 _LOG = logging.getLogger(__name__)
@@ -40,6 +44,19 @@ async def _topup_queued(
             "apollo_stage_topup_failed course_id=%s concept_id=%s", course_id, concept_id
         )
         return False
+
+
+async def _can_resume(db: AsyncSession, resumable: ResumableSession) -> bool:
+    """Every turn of a practice session with no usable script left is refused."""
+    if resumable.stage not in PRACTICE_STAGES:
+        return True
+    # Not from the pool: the session may be in another concept.
+    problem = await db.scalar(
+        select(Problem)
+        .join(TutoringSession, TutoringSession.current_problem_id == Problem.id)
+        .where(TutoringSession.id == resumable.session_id)
+    )
+    return problem is not None and await load_usable_script(db, problem) is not None
 
 
 async def build_picker(
@@ -96,7 +113,7 @@ async def build_picker(
         "empty": empty,
     }
     resumable = history.resumable
-    if resumable is not None:
+    if resumable is not None and await _can_resume(db, resumable):
         payload["resume"] = {
             "session_id": resumable.session_id,
             "stage": resumable.stage,

@@ -85,8 +85,10 @@ The helper returns citation-only `{doc_id, label, page, upload_id, source_url, s
 ## Invariants & gotchas
 
 - **Soft-fail:** an LLM exception yields the fixed unavailable narrative; a
-  JSON parse/validation failure preserves the same completion's raw text as the
-  legacy narrative. Both return null feedback, never raise, and log class and kind only.
+  JSON parse/validation failure keeps a plain-prose completion as the legacy
+  narrative. A completion starting with `{` or `[` is never shown raw: an object
+  with string `headline` and `next_step` gives those two (sanitized, recap and
+  consistency gate applied), anything else the unavailable narrative. Both return null feedback, never raise, and log class and kind only.
 - **Quotes are code-gated:** a quote survives only when it exactly equals the
   gated `evidence_span` for its canonical topic and is already sanitizer-clean;
   otherwise it becomes null.
@@ -161,7 +163,5 @@ The helper returns citation-only `{doc_id, label, page, upload_id, source_url, s
 - `INTERACTION3` — remediation citations, default OFF.
 - `INTERACTION_CONCEPTS` — optional normalized concept-slug allowlist; unset or
   empty preserves unrestricted flag-on behavior.
-
-## Related
 
 `MAIN_MODEL` is pinned in `platform/config-model-pins`.

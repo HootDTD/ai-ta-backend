@@ -9,7 +9,7 @@ related:
   - apollo/stages/recommendation
   - apollo/stages/topup
   - apollo/conversation/handlers/browse
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -42,7 +42,8 @@ stub: false
 - `finished` and `recommended` span difficulties, pulled problems included.
   `offered`, `done`, `started`, `grades` and `empty` follow the request's
   difficulty; `done` and `started` cover only today's pool.
-- `resume` is course-wide: any concept.
+- `resume` is course-wide: any concept. A practice (1 to 3) session whose
+  problem has no usable script is left out, since every turn of it is refused.
 - A failed top-up request is logged and reads as not queued. Only a queued one
   adds "New ones are being written." to `reason`.
 - Never carries solution, given or target values, provenance or script content.
