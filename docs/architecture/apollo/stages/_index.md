@@ -10,8 +10,8 @@ stub: false
 # apollo / stages
 
 Stages a student can pick for a problem: 1 Walkthrough, 2 Guided, 3 Coached,
-4 Teach Apollo (the existing flow), 5 Exam. Stages 4 and 5 are served; stages 1
-to 3 are not yet: the practice router and snapshot builder are stubs. In place
+4 Teach Apollo (the existing flow), 5 Exam. Stages 1, 4 and 5 are served; Guided
+and Coached are not yet. In place
 around them: the step scripts, stage errors and route guards, session start at a
 stage, history, selection, the recommendation, the picker block, the stage
 snapshot, the top-up with the

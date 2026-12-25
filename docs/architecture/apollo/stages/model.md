@@ -21,7 +21,7 @@ stub: false
 - `SCRIPT_STATUSES`, `DIFFICULTIES`, `JOB_KINDS`, `JOB_STATES`. `DIFFICULTIES`
   is derived from `apollo.schemas.problem.Difficulty`.
 - `implemented_stages()` → stage 4 plus `practice.SERVED_STAGES` plus
-  `exam.SERVED_STAGES`, sorted. Today: practice `()`, exam `(5,)`.
+  `exam.SERVED_STAGES`, sorted. Today: practice `(1,)`, exam `(5,)`.
 
 ## Data flow
 

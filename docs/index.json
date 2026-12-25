@@ -2,7 +2,7 @@
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
   "generated_at": "2026-12-24",
-  "repo": "ai-ta-backend-stages-E",
+  "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
     ".claude/hooks/guard_docs_placement.py": "platform/ci-workflows",
@@ -229,8 +229,19 @@
     "apollo/stages/numparse.py": "apollo/stages/numparse",
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
+    "apollo/stages/practice/citations.py": "apollo/stages/practice/sources-and-leaks",
+    "apollo/stages/practice/engine.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/finish.py": "apollo/stages/practice/turn-store",
+    "apollo/stages/practice/leak_checks.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/state.py": "apollo/stages/practice/engine",
+    "apollo/stages/practice/stream.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/turn.py": "apollo/stages/practice/routes",
+    "apollo/stages/practice/turn_store.py": "apollo/stages/practice/turn-store",
+    "apollo/stages/practice/tutor.py": "apollo/stages/practice/tutor",
+    "apollo/stages/practice/tutor_prompt.py": "apollo/stages/practice/tutor",
+    "apollo/stages/practice/view.py": "apollo/stages/practice/engine",
     "apollo/stages/recommendation.py": "apollo/stages/recommendation",
     "apollo/stages/replay.py": "apollo/stages/guards",
     "apollo/stages/residual.py": "apollo/stages/script_checks",
@@ -1638,13 +1649,52 @@
         "apollo/stages/practice/__init__.py"
       ]
     },
+    "apollo/stages/practice/engine": {
+      "path": "docs/architecture/apollo/stages/practice/engine.md",
+      "kind": "leaf",
+      "description": "The stored practice state, the code that decides what one Walkthrough turn does, and the practice view sent to the client.",
+      "owns": [
+        "apollo/stages/practice/state.py",
+        "apollo/stages/practice/engine.py",
+        "apollo/stages/practice/view.py"
+      ]
+    },
     "apollo/stages/practice/routes": {
       "path": "docs/architecture/apollo/stages/practice/routes.md",
       "kind": "leaf",
-      "description": "The practice stages (1 Walkthrough, 2 Guided, 3 Coached), its router and what it adds to the session snapshot, stubs today.",
+      "description": "The practice turn API (JSON and SSE), the order one turn runs in, and what a practice session adds to the session snapshot.",
       "owns": [
         "apollo/stages/practice/routes.py",
+        "apollo/stages/practice/turn.py",
+        "apollo/stages/practice/stream.py",
         "apollo/stages/practice/snapshot.py"
+      ]
+    },
+    "apollo/stages/practice/sources-and-leaks": {
+      "path": "docs/architecture/apollo/stages/practice/sources-and-leaks.md",
+      "kind": "leaf",
+      "description": "The code checks that stop Hoot's text giving away an open step's value, and a step's course sources with their filters and citation chips.",
+      "owns": [
+        "apollo/stages/practice/leak_checks.py",
+        "apollo/stages/practice/citations.py"
+      ]
+    },
+    "apollo/stages/practice/turn-store": {
+      "path": "docs/architecture/apollo/stages/practice/turn-store.md",
+      "kind": "leaf",
+      "description": "The database transactions of one practice turn (claim, finish, release) and what completing a problem writes - recap, XP and session phase.",
+      "owns": [
+        "apollo/stages/practice/turn_store.py",
+        "apollo/stages/practice/finish.py"
+      ]
+    },
+    "apollo/stages/practice/tutor": {
+      "path": "docs/architecture/apollo/stages/practice/tutor.md",
+      "kind": "leaf",
+      "description": "Hoot's two model calls in a practice turn (judge and writer), what each is sent, the draft checks, the regeneration and the code-written fallback.",
+      "owns": [
+        "apollo/stages/practice/tutor.py",
+        "apollo/stages/practice/tutor_prompt.py"
       ]
     },
     "apollo/stages/recommendation": {
@@ -2719,7 +2769,11 @@
     "apollo/stages/practice/_index": {
       "path": "docs/architecture/apollo/stages/practice/_index.md",
       "children": [
-        "apollo/stages/practice/routes"
+        "apollo/stages/practice/engine",
+        "apollo/stages/practice/routes",
+        "apollo/stages/practice/sources-and-leaks",
+        "apollo/stages/practice/turn-store",
+        "apollo/stages/practice/tutor"
       ]
     },
     "campaign/_index": {

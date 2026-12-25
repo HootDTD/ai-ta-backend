@@ -1,0 +1,113 @@
+---
+doc: apollo/stages/practice/engine
+description: The stored practice state, the code that decides what one Walkthrough turn does, and the practice view sent to the client.
+owns:
+  - apollo/stages/practice/state.py
+  - apollo/stages/practice/engine.py
+  - apollo/stages/practice/view.py
+related:
+  - apollo/stages/practice/_index
+  - apollo/stages/rounding
+  - apollo/stages/script_schema
+  - apollo/persistence/stage-models
+last_verified: 2026-12-24
+stub: false
+---
+
+# apollo/stages/practice/engine
+
+Pure code: no database, no model call, no SymPy.
+
+## Interface
+
+- `state`: `PracticeState` and its parts (the `app.stage_attempts.practice_state`
+  shape), `new_state`, `load_state` (empty object gives `None`), `dump_state`,
+  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2,
+  `MAX_REASKS` 2. Indexes are 0-based here and
+  1-based on the wire.
+- `engine.refuse(action, *, stage, opened, turns, pending)`: error code or
+  `None`.
+- `engine.read_message(state, script, message) -> Readings`.
+- `engine.needs_judge(state, script, stage, readings)`.
+- `engine.verify_quotes(judge, message) -> JudgeResult`: a verdict stands only
+  on the student's own words, compared with case, apostrophes, dashes, spacing
+  and thousands separators levelled. A failed quote makes the item `unclear`
+  and, for `stated`, empties its `number`. A `stated` quote need hold no digits
+  (number words); when it has digits the number must be one of them, whole, and
+  a non-empty unit must be backed by text in the quote.
+- `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
+- `engine.decide(state, script, stage, action, readings, judge) -> Transition`
+  for `open` and `answer`. A `retry` is decided as the action it re-runs.
+- `view.practice_view(...)`: names and statuses only, plus `in_flight`.
+
+## Rules (Walkthrough)
+
+The judge reads and compares, code holds the charge (owner decision,
+2026-12-24). The judge sees the saved value and unit of each open numeric check
+and returns the transcription plus `same`, `different` or `unclear`. Nothing it
+writes reaches the reply writer or the student.
+
+- It runs on every typed answer, except when the whole message is one number
+  with an optional unit that code reads as right and no explanation or formula
+  check is open. That number is accepted with no call.
+  `Transition.cells[*].said`, which the pilot's log line prints, is `None`
+  whenever code took a right value without the judge's verdict.
+- Code reads `judge_numeric` of the verified `number unit` when there is one,
+  else of the raw message, then `numeric_cell`:
+
+  | code reads | judge says | result |
+  |---|---|---|
+  | correct, correct_rounded, unit_missing | same | accept |
+  | unit_unknown, ambiguous, no_number, nothing | same | accept |
+  | wrong, wrong_unit | different | charge the try |
+  | too_coarse | any | ask for more digits, free |
+  | anything else | any | free re-ask |
+
+  One exception: a value accepted only through the student's own earlier slip
+  (`carried`) stands over `different`, because the judge compares with the saved
+  value. Two `stated` items for one check, or one whose number already satisfied
+  another check, count as `unclear`. With no judge nothing can be charged.
+- A value only the judge could read is stored in `reported` with `value: null`.
+- A re-ask verdict is `no_number`, a half-read outcome, or `ask_again` (code and
+  the judge disagree); it carries no cause.
+- Explanation checks: `right` closes, `wrong` costs a try, `partly` asks for the
+  missing part (`more`), a missing or `unclear` item asks again (`explanation`).
+  A formula code cannot read is accepted only on `right` (`unverified`).
+- Two free re-asks in a row on one step for messages classed as `answer`; the
+  third closes the step as `shown` with `misses` unchanged. Progress or a charged
+  miss clears the count; other kinds of message leave it.
+- A number that answers another check is credited to it and is no miss on the
+  check being read; the message's other numbers are then tried for that check,
+  for acceptance only.
+- A result of a later step is kept in `early` and satisfies its check when the
+  step is reached; a step covered that way closes as `own` in the same turn. It
+  is read by code alone, as the number judged for a current check or after
+  `<symbol> =`.
+- A fully read wrong value that was charged is stored in `reported` (not a wrong
+  unit), so a carried slip is accepted later. An early value's `turn_index` is
+  the attempt's turn number.
+- At most one miss a turn. The second closes the step as `shown`. An unmet idea
+  is no miss when the message made other progress or something in it was not
+  settled. A closed step is never reopened.
+- An off-topic or question turn changes only `turns`, unless a value in it was
+  accepted. A typed hint request is a question.
+- The usual mistake is named at step entry, once.
+- One info line per decision: stage, step, kind, miss, closed steps. `cells` on
+  the transition is logged by `turn` per numeric check. No student text and no
+  value.
+
+## Plug points for Guided and Coached
+
+`_needs_judge_guided`, `_needs_judge_coached`, `_decide_guided` and
+`_decide_coached` raise `NotImplementedError`. Also theirs: the stage branch of
+`refuse`, and `view`'s `steps`, `hints` and `awaiting`, which are Walkthrough's
+for every stage today.
+
+## Tests
+
+`practice/tests/_builders.py` stores scripts for packaged problems through the
+authoring evaluator and plays messages through the engine.
+
+## Env flags
+
+None.

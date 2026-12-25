@@ -9,7 +9,7 @@ related:
   - platform/workspaces
   - knowledge/teacher-weekly
   - database/models
-last_verified: 2026-12-19
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -44,6 +44,9 @@ row for it exists with `Upload.week <= Course.current_week` (a correlated
 - **Week gating here is authoritative.** Textbooks store `week=NULL`, so they
   stay visible every week once ready; weekly notes/slides appear only when their
   `Upload.week` has been reached.
+- The current-week subquery is correlated to the outer `Document`
+  (`.correlate(Document)`), so its `FROM` is `app.courses` alone. SQLAlchemy does
+  not infer this two levels down.
 - Uses the post-#194 ORM `Course`/`Document`/`Upload` (not `aita_*`/`TeacherUpload`).
 
 ## Related

@@ -8,7 +8,9 @@ Two public functions:
     suitable for the Done response's `xp_earned` / `level_before` /
     `level_after` / `level_up` fields.
 
-Both functions commit. Callers should not wrap them in a nested
+`load_progress` commits. `apply_xp` commits unless called with
+`commit=False`, which leaves the award in the caller's transaction (practice
+completion). Callers of the committing forms should not wrap them in a nested
 transaction — handle_done commits separately after updating the
 problem attempt + session phase.
 
@@ -93,6 +95,7 @@ async def apply_xp(
     user_id: str,
     course_id: int,
     xp_delta: int,
+    commit: bool = True,
 ) -> dict[str, Any]:
     if xp_delta < 0:
         raise ValueError(f"xp_delta must be non-negative; got {xp_delta}")
@@ -140,7 +143,8 @@ async def apply_xp(
         .execution_options(synchronize_session=False)
     )
 
-    await db.commit()
+    if commit:
+        await db.commit()
 
     return {
         "xp_before": xp_before,

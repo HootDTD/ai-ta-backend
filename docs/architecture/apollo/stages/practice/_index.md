@@ -15,11 +15,16 @@ stub: false
 
 **Parent router:** [`stages/_index`](../_index.md).
 
-The package `__init__.py` holds only `SERVED_STAGES`, empty until stage 1 to 3 is
-served; `implemented_stages()` reads it at call time.
+The package `__init__.py` holds only `SERVED_STAGES`: `(1,)`, Walkthrough. Guided
+and Coached are not served yet. `implemented_stages()` and the turn read it at
+call time.
 
 ## Leaf docs
 
 | Doc | One-liner | Owns |
 |---|---|---|
-| [routes](routes.md) | Router, snapshot additions (stubs) | `routes.py`, `snapshot.py` |
+| [routes](routes.md) | Turn API (JSON and SSE), the order of a turn, session-snapshot additions | `routes.py`, `turn.py`, `stream.py`, `snapshot.py` |
+| [engine](engine.md) | Stored state, what a turn decides, the practice view | `state.py`, `engine.py`, `view.py` |
+| [turn-store](turn-store.md) | A turn's transactions; completion, recap and XP | `turn_store.py`, `finish.py` |
+| [sources-and-leaks](sources-and-leaks.md) | Leak checks on Hoot's text; a step's sources and chips | `leak_checks.py`, `citations.py` |
+| [tutor](tutor.md) | Hoot's judge and writer calls, their payloads, the code-written fallback | `tutor.py`, `tutor_prompt.py` |
