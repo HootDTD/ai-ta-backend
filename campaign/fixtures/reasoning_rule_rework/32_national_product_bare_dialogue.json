@@ -1,0 +1,63 @@
+{
+  "case_version": 1,
+  "name": "national_product_bare_dialogue",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "Where would you like to begin?"
+    },
+    {
+      "role": "student",
+      "content": "522 billion"
+    },
+    {
+      "role": "apollo",
+      "content": "Can you walk me through how you got it?"
+    },
+    {
+      "role": "student",
+      "content": "Honestly I just calculated it, it's right."
+    }
+  ],
+  "question_opportunities": [
+    {
+      "reference_node_id": "gnp",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "nnp",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "depreciation",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "compute_gnp",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "subtract_depreciation",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "522 billion"
+        }
+      ]
+    }
+  ]
+}

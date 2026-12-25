@@ -6,6 +6,7 @@ owns:
   - apollo/overseer/coverage_contract.py
   - apollo/overseer/__init__.py
 related:
+  - apollo/overseer/reasoning-guard
   - apollo/overseer/topic-score
   - apollo/overseer/rubric
   - apollo/overseer/coverage
@@ -14,7 +15,7 @@ related:
   - apollo/overseer/jev-node-judge
   - apollo/ontology/graph
   - apollo/conversation/handlers/done
-last_verified: 2026-12-24
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -106,10 +107,10 @@ frames in the same order.
   `transcript_coverage_credit_enum_downgraded`, latches the enum off for the PROCESS (a restart
   re-arms it, when a provider fix lands), and earns an EXTRA attempt so it never spends the retry
   a transient fault is entitled to. `_snap_credit` anchors either way. A failed call logs class, kind and frames only.
-- **`reasoning_rule` (per-course "grade on reasoning") is the one optional block with no data
-  block.** Appended LAST, it overrides the credit guidance and calibration examples above it: a wrong
-  number costs an explained item nothing, a bare result earns 0. `REASONING_RULE_VERSION` hashes its
-  wording, which a test pins to the replayed bytes (a change needs a new replay); prompt only (no clamp); user message, schema and coverage dict are unchanged.
+- **`reasoning_rule` (per-course "grade on reasoning")** appends one prompt block LAST (it overrides
+  the credit guidance above it) and turns on the two code guards of
+  [reasoning-guard](reasoning-guard.md): no quoted reasoning, no credit; worked-out numbers hidden.
+  `REASONING_RULE_VERSION` hashes both wordings (test-pinned). Schema and coverage keys unchanged.
 - **The other four optional frames are purely additive, and each RULE appears only with its DATA
   BLOCK.** `course_evidence=None` / `hoot_asides=()` / `tally_context=None` /
   `wrongness_candidates=None` each reproduce the prompts, the JSON schema AND the coverage dict

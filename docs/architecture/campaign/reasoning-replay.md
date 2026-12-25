@@ -65,6 +65,10 @@ query for stored transcripts). A twin differs from its `wrong_number` case in
 the numbers only. The wording is tuned on `tune` only; `held_out` runs on the
 frozen wording; the splits share no problem.
 
+`campaign/fixtures/reasoning_rule_rework/` is the second set (all `held_out`):
+wrong-number twins, bare results and two wrong methods, run by adding it as a
+second `--cases`. The report's "never run" check covers the first set only.
+
 ## Pass criteria
 
 Fixed before the first live run and not changed afterwards. A verdict is `pass`,
@@ -93,7 +97,9 @@ max, errors, omitted ideas, every credit), totals (dollars, calls, models, rule
 version, system prompt sha256s). Every median is `median_low`: a value the grader
 really gave. `load_rows` refuses a file given twice, on rows of two rule versions
 (without `--rule-version`), and a case whose `user_sha`, or off `system_sha`,
-differs between rows.
+differs between rows of one arm (the arms differ: with the rule on, numbers are
+hidden and the first request of a sample is the
+[reasoning gate](../apollo/overseer/reasoning-guard.md), whose shas the row holds).
 
 ## Data flow
 

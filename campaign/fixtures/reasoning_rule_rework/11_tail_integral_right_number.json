@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "tail_integral_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/improper_integrals/problems/problem_04.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "The top limit is infinite so I can't just plug it in; I write it as the limit as t goes to infinity of the integral from 0 to t of e^(-2x). An antiderivative is -(1/2)e^(-2x) because differentiating it brings down the factor that cancels the half. Evaluating gives 1/2 - (1/2)e^(-2t). As t grows e^(-2t) goes to 0, so the limit is finite: it converges to 0.5."
+    }
+  ]
+}

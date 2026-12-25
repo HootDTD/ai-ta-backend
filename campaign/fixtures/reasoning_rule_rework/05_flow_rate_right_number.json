@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "flow_rate_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_04.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Volume flow rate is how much volume passes a cross section each second, which is the area times the speed, Q = A v, since in one second the water fills a length v of pipe. So Q = 0.015 * 4.0 = 0.06 m^3/s."
+    }
+  ]
+}

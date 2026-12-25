@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "national_product_bare_unit",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "NNP is 522 billion dollars."
+    }
+  ]
+}

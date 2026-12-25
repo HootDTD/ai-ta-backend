@@ -69,13 +69,15 @@ def load_rows(paths: Sequence[Path], rule_version: str | None = None) -> list[Ro
             f"on rows of several rule versions ({', '.join(versions)}); pass --rule-version"
         )
     off_rows = [r for r in rows if r["arm"] == "off"]
+    # Per arm: with the rule on the grader is shown the dialogue with its worked-out
+    # numbers hidden, so the two arms' user messages differ.
     for key, among, what in (
         ("user_sha", rows, "the case text"),
         ("system_sha", off_rows, "the off prompt"),
     ):
-        seen: dict[str, str] = {}
+        seen: dict[tuple[str, str], str] = {}
         for row in among:
-            if seen.setdefault(row["case"], row[key]) != row[key]:
+            if seen.setdefault((row["case"], row["arm"]), row[key]) != row[key]:
                 raise ValueError(f"case {row['case']!r}: {what} changed between these rows")
     return rows
 

@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "growth_bare_filler",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/nominal_vs_real_gdp/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "375.5 percent growth. That is what I got after thinking about it."
+    }
+  ]
+}

@@ -3,7 +3,7 @@ doc: apollo/overseer/_index
 description: Router for Apollo's grading, scoring, narrative, XP, and selection brains — home of the grading-path invariants.
 owns: []
 related: []
-last_verified: 2026-12-05
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -16,6 +16,7 @@ The graders, the score→letter→narrative chain, XP, and problem selection. Th
 | Doc | One-liner | Owns |
 |---|---|---|
 | [transcript-coverage](transcript-coverage.md) | LIVE grader of record: one-call transcript adjudication + span gate | `apollo/overseer/transcript_coverage.py`, `apollo/overseer/coverage_contract.py`, `apollo/overseer/__init__.py` |
+| [reasoning-guard](reasoning-guard.md) | "Grade on reasoning" code guards: quoted-reasoning gate + hidden worked-out numbers | `apollo/overseer/reasoning_guard.py` |
 | [jev-node-judge](jev-node-judge.md) | EXPERIMENTAL per-turn node judge on TypeSafe Jev (global flag or per-course allowlist; no fallback) | `apollo/overseer/jev_node_judge.py`, `apollo/overseer/jev_client.py` |
 | [topic-score](topic-score.md) | LIVE grade of record: coverage-weighted topic score + the one serializer | `apollo/overseer/topic_score.py`, `apollo/overseer/topic_score_serialize.py` |
 | [rubric](rubric.md) | Axis-weighted grade + `score_to_letter` + misconception value objects | `apollo/overseer/rubric.py`, `apollo/overseer/misconception.py` |
@@ -37,8 +38,7 @@ The graders, the score→letter→narrative chain, XP, and problem selection. Th
   with the topic score/letter; XP and served `topics` derive from it. The axis
   `rubric` blend survives only as legacy `scores.composite` /
   `GradingRun.composite_score` (scorecard band + mastery EWMA), never as the served grade.
-- **Misconceptions retired.** Every topic carries an empty `misconceptions`
-  tuple; the detector is gone, the shape kept for UI back-compat.
+- **Misconceptions retired.** Every topic carries an empty `misconceptions` tuple; the detector is gone, the shape kept for UI back-compat.
 - **Flow:** transcript coverage → rubric + topic score → diagnostic/topic
   narrative → consistency gate (P2.1: prose never praises an uncredited topic;
   every zeroed topic that COUNTED names its gap) → remediation → XP.

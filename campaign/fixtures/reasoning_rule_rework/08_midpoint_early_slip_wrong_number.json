@@ -1,0 +1,15 @@
+{
+  "case_version": 1,
+  "name": "midpoint_early_slip_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/numerical_integration/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "First the slice width: Delta x = (b - a)/n since the interval is cut into n equal parts, so (2 - 0)/4 = 0.4. Midpoint means I sample the curve in the middle of each slice, at 0.2, 0.6, 1.2, 1.6. f(x) = x^2 so I square each one: 0.04, 0.36, 1.44, 2.56. Each slice is a rectangle of that height, so M = Delta x times the sum of the heights = 0.4 * 4.4 = 1.76."
+    }
+  ],
+  "twin": "midpoint_early_slip_right_number"
+}

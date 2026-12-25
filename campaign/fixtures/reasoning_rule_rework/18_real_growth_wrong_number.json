@@ -1,0 +1,15 @@
+{
+  "case_version": 1,
+  "name": "real_growth_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/nominal_vs_real_gdp/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Both numbers are already real GDP, so inflation is taken out and the change is a change in how much gets produced. The absolute change is later minus earlier, 13598.5 - 2859.5 = 10739. Percentage growth compares that with where you started, so I divide by the earlier value and multiply by 100: 10739/2859.5 * 100 = 357.5 percent."
+    }
+  ],
+  "twin": "real_growth_right_number"
+}

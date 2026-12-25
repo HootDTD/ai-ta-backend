@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "midpoint_bare_filler",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/numerical_integration/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "I did all the steps on paper and ended up with 2.625."
+    }
+  ]
+}

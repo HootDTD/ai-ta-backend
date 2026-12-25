@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "tail_bare_verdict",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/improper_integrals/problems/problem_04.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "It converges to 0.5, that one makes sense to me."
+    }
+  ]
+}

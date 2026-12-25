@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "fractions_bare_expression",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/partial_fractions/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Final answer (4/3) ln|x - 1| - (1/3) ln|x + 2| + C, checked twice."
+    }
+  ]
+}

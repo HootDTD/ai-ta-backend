@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "continuity_wrong_method",
+  "kind": "written",
+  "pattern": "wrong_method",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "The water is incompressible. Since a smaller pipe holds less water, the speed has to drop with the area, so v1/A1 = v2/A2 and v2 = 3.0 * 0.008/0.02 = 1.2 m/s."
+    }
+  ],
+  "wrong_ideas": [
+    "continuity",
+    "plan_solve_continuity_for_v2"
+  ]
+}

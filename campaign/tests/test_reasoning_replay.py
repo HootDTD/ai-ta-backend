@@ -47,6 +47,20 @@ def _no_network() -> Iterator[None]:
         yield
 
 
+_REAL_GATE = transcript_coverage._states_reasoning
+
+
+@pytest.fixture(autouse=True)
+def _gate_says_yes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One request per sample: the harness's accounting, not the rule-on gate, is
+    under test here."""
+
+    async def states(*_args: Any, **_kwargs: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(transcript_coverage, "_states_reasoning", states)
+
+
 def _case_payload(name: str = "c1", **overrides: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "case_version": 1,
@@ -170,6 +184,22 @@ async def test_off_arm_sends_todays_prompt_and_on_arm_adds_only_the_rule(tmp_pat
     assert "rule_version" not in off_row
     assert on_row["rule_version"] == REASONING_RULE_VERSION
     assert off_row["model"] == off_request["model"]
+
+
+async def test_the_rule_on_gate_is_metered_with_its_sample(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(transcript_coverage, "_states_reasoning", _REAL_GATE)
+    [case] = _load(tmp_path, _case_payload())
+
+    def respond(request: dict[str, Any]) -> str:
+        if request["response_format"]["json_schema"]["name"] == "apollo_reasoning_quotes":
+            return json.dumps({"quotes": [_QUOTE]})
+        return json.dumps(_verdicts(dict.fromkeys(_GRADED, 0.85)))
+
+    row = await _sample(case, _Provider(respond), reasoning_rule=True)
+
+    assert (row["calls"], row["tokens_in"], row["tokens_out"]) == (2, 2000, 400)
 
 
 async def test_the_real_adjudicator_runs_and_only_the_client_is_replaced(tmp_path: Path) -> None:
