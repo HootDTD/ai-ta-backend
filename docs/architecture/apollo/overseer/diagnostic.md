@@ -79,7 +79,7 @@ axis prompt is the frozen soft-fail fallback, so grounding never changes the sha
 With `INTERACTION3` enabled and the problem concept allowed by
 `INTERACTION_CONCEPTS`, `done.py` passes successful structured feedback to
 `remediation.py`. A non-null session grounding bundle is reused exclusively;
-only a null bundle triggers fresh per-topic retrieval (`top_k=3`, 800 tokens) on a course-filtered `read_only_session` ([session](../../database/session.md)), without the course's registered solution documents.
+only a null bundle triggers fresh per-topic retrieval (`top_k=3`, 800 tokens) on a course-filtered `read_only_session` ([session](../../database/session.md)). Neither source may point at a registered solution document.
 The helper returns citation-only `{doc_id, label, page, upload_id, source_url, section, chunk_ids}` pointers — `upload_id` (int `app.uploads.id` from chunk metadata `teacher_upload_id`, None on pre-storage paths or junk values) lets the UI link the chip to the stored source PDF via `GET /materials/file-url`. A web-textbook section has no page and no stored PDF (`page` and `upload_id` are None, the label is `[Label, §8.2]`): its pointer instead carries `source_url` (absolute http(s) only), `section` (the printed number) and `chunk_ids` (the cited passages, at most 3; further passages of one section fold into the same pointer, also after the three-pointer cap is full, where a malformed snippet is skipped, not raised), and `doc_id` is then always the real document id — what the UI's section view (`GET /materials/section`) is keyed on. All three are None/`[]` for every other source, and also for a web snippet with no document id, which degrades to the plain pointer.
 
 ## Invariants & gotchas

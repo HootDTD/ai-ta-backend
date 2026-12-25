@@ -38,14 +38,16 @@ _FEEDBACK = {
 }
 
 
-async def _reviewed(practice: practice_rls._Practice) -> list[str]:
+async def _reviewed(
+    practice: practice_rls._Practice, grounding_bundle: dict[str, Any] | None = None
+) -> list[str]:
     """The labels of the pointers served for one weak topic."""
     async with practice_rls._turn_session(practice.student):
         decorated = await remediation.add_remediation_reviews(
             search_space_id=practice.context.course_id,
             topic_score=TopicScoreResult(10, "F", 0.1, 0.0, (_TOPIC,)),
             feedback=_FEEDBACK,
-            grounding_bundle=None,
+            grounding_bundle=grounding_bundle,
         )
     if decorated is None:
         return []
@@ -60,6 +62,22 @@ async def test_a_registered_solution_document_is_never_a_pointer() -> None:
     await practice_rls._register_solution(course_id, solution)
 
     assert await _reviewed(practice) == ["[Course text, p. 2]"]
+
+
+async def test_a_registered_solution_document_in_the_stored_bundle_is_never_a_pointer() -> None:
+    practice = await practice_rls._practice()
+    course_id = practice.context.course_id
+    text_id, _ = await practice_rls._textbook(course_id, "Course text")
+    solution, _ = await practice_rls._textbook(course_id, "Homework key")
+    await practice_rls._register_solution(course_id, solution)
+    snippets = [
+        {"id": str(number), "citation_marker": marker, "metadata": {"document_id": document}}
+        for number, (document, marker) in enumerate(
+            [(text_id, "[Course text, p. 2]"), (solution, "[Homework key, p. 2]")]
+        )
+    ]
+
+    assert await _reviewed(practice, {"snippets": snippets}) == ["[Course text, p. 2]"]
 
 
 async def test_released_weekly_notes_are_found_and_an_unreleased_week_is_not() -> None:
