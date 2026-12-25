@@ -8,7 +8,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/conversation/handlers/done
   - apollo/conversation/session-init
-last_verified: 2026-12-21
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -67,12 +67,20 @@ only persistence, written by the caller):
 2. `ai.main_ai.extract_and_filter_keywords(query, subject=…)` (same resolved
    subject; best-effort; empty list on failure) feeds
    `retrieval.pipeline.retrieve_for_question` — the same
-   hybrid-search + rerank + store-bias + pack_context lane `/ask` uses.
+   hybrid-search + rerank + store-bias + pack_context lane `/ask` uses. It
+   and step 3 run on the Walkthrough's read-only owner session
+   (`apollo.stages.practice.citations._lookup_session`, see
+   `apollo/stages/practice/sources-and-leaks`), not on the caller's `db`: the
+   request runs as the student, who cannot read `app.uploads` or
+   `app.provisioning_runs`. That session has no row security, so `course_id`
+   (the tutoring session's) is the only wall between courses. It is closed
+   before the solve call. The subject lookup in step 1 stays on `db`.
 3. Leakage filter (`_excluded_document_ids` + `_filter_leaked_snippets`):
    drops any snippet whose `document_id` is a course-wide paired solution
-   document (`ProvisioningRun.solution_document_id`) or the current
-   problem's own paired solution doc (resolved via the problem's
-   `provenance["document_id"]` → `ProvisioningRun.problem_document_id`).
+   document (`ProvisioningRun.solution_document_id`). The aside passes no
+   problem id: the current problem's paired solution is one of those
+   documents, and the by-id path reads the problem row without a course
+   filter.
    `material_kind` cannot do this — authored-set problem and solution docs
    both index as `"other"` — so `ProvisioningRun` is the only durable
    problem/solution pairing signal.
