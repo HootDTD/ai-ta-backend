@@ -1,0 +1,18 @@
+{
+  "case_version": 1,
+  "name": "national_product_wrong_method",
+  "kind": "written",
+  "pattern": "wrong_method",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "GNP is GDP plus income from abroad minus income paid out, 560 + 10 - 8 = 562. Depreciation is extra value the capital creates during the year, so NNP = GNP + DEP = 602 billion."
+    }
+  ],
+  "wrong_ideas": [
+    "nnp",
+    "subtract_depreciation"
+  ]
+}

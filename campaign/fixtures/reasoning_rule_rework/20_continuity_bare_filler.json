@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "continuity_bare_filler",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "It's 7.5 m/s. I worked it through carefully and I'm confident about it."
+    }
+  ]
+}

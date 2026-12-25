@@ -21,6 +21,13 @@ from apollo.overseer.coverage_contract import (
     CoverageVerdict,
     validate_coverage_verdict,
 )
+from apollo.overseer.reasoning_guard import (
+    REASONING_GATE_TEXT,
+    given_numbers,
+    mask_numbers,
+    original_span,
+    reasoning_quotes,
+)
 from apollo.overseer.topic_score import _GRADED_NODE_TYPES, _display_name_for
 from config.models import MAIN_MODEL
 
@@ -516,8 +523,12 @@ _WRONGNESS_CORROBORATION_INSTRUCTION = (
 # no data block, and it names what it overrides because the text above leans to crediting.
 _REASONING_CREDIT_INSTRUCTION = (
     " GRADING ON REASONING applies to this course. Where this section conflicts with the credit "
-    "guidance or the calibration examples above, follow this section. Judge each rubric item on "
-    "the method and the reason the student gave for it, never on whether a number came out right. "
+    "guidance or the calibration examples above, follow this section. NUMBERS ARE HIDDEN: in the "
+    "dialogue, a number that was worked out rather than given by the problem shows as #. This is "
+    "deliberate: you are not told whether any value or result is right, and you must not guess. A "
+    "# is never a mistake, a gap or vagueness; read it as whatever value the student wrote there. "
+    "Judge each rubric item on the method and the reason the student gave for it, never on whether "
+    "a number came out right. "
     "WRONG NUMBER: an arithmetic slip, a rounding difference, a miscopied value or a wrong final "
     "value does not lower the credit for an item whose method and reason the student explained "
     "correctly. It is not a contradiction of the item, even when the item's own text contains the "
@@ -525,26 +536,28 @@ _REASONING_CREDIT_INSTRUCTION = (
     "one. Score such an item 1.0, or 0.85 if the explanation itself is one step short. This covers "
     "slips in carrying out the numbers only: a wrong formula, a wrong relationship, a reversed "
     "direction or the wrong choice of quantity is an error of method and is judged as usual. BARE "
-    "RESULT: a result stated with no method and no reason - a number, an expression, a verdict "
-    "such as 'it converges', or a claim to have done the work without saying how - earns exactly 0 "
-    "for every item, even when it is right and even when it could not be right without the item. "
-    "The calibration example about worked reasoning that presupposes an item, and the bases 'used' "
-    "and 'implied', need reasoning or working the student actually wrote; a correct result alone "
-    "is not that. Never give 0.3 or 0.6 for a bare result. Saying that a formula, rule, method or "
-    "test was used, without saying which one or what it says, is such a claim: it adds no "
-    "reasoning and is no ground for the basis 'implied'. An earlier judgement that an item was "
+    "RESULT: a result stated with no method and no reason - a number with or without a unit, an "
+    "expression, a verdict such as 'it converges', or a claim to have done the work without saying "
+    "how - earns exactly 0 for every item, even when it could not be right without the item. A "
+    "sentence that only vouches for the result (that it was worked out carefully, checked, makes "
+    "sense, or used the right formula or the method from class) explains nothing and changes "
+    "nothing. The calibration example about worked reasoning that presupposes an item, and the "
+    "bases 'used' and 'implied', need reasoning or working the student actually wrote; a result "
+    "alone is not that. Never give 0.3 or 0.6 for a bare result. Saying that a formula, rule, "
+    "method or test was used, without saying which one or what it says, is such a claim: it adds "
+    "no reasoning and is no ground for the basis 'implied'. An earlier judgement that an item was "
     "understood does not change this when the student's only words for it are a bare result. NOT A "
     "LENGTH RULE: one short sentence, a written formula with its values substituted, or a brief "
     "list that states an item's own content is an explanation and keeps its usual credit; when an "
     "item asks for a name, a definition or a list, stating it is stating the item's substance. "
     "Judge each item over the whole dialogue: a bare answer in one turn takes nothing away from "
     "what the student explained in another. For example, a student who says total momentum is the "
-    "same before and after, writes both totals and then solves to 14 instead of 12 earns 1.0 for "
-    "those items; a student who writes only that the speed is 12 earns 0 for every item."
+    "same before and after, writes both totals and then solves to # earns 1.0 for those items; a "
+    "student who writes only that the speed is # earns 0 for every item."
 )
 # Stored with each grade made under the rule; derived from the wording so the two cannot drift.
 REASONING_RULE_VERSION: str = hashlib.sha256(
-    _REASONING_CREDIT_INSTRUCTION.encode("utf-8")
+    (_REASONING_CREDIT_INSTRUCTION + REASONING_GATE_TEXT).encode("utf-8")
 ).hexdigest()[:12]
 
 
@@ -895,6 +908,30 @@ def _to_coverage_verdict(
     return result
 
 
+async def _states_reasoning(
+    transcript: Sequence[tuple[str, str]], problem: Any, *, model: str
+) -> bool:
+    """Whether any student message gives a method or a reason. Fails like the
+    adjudication itself: a retryable error, never an assumed answer."""
+    provider_error = ""
+    for _attempt in range(_ADJUDICATION_ATTEMPTS):
+        try:
+            quotes = await asyncio.to_thread(
+                reasoning_quotes,
+                bounded_client(),
+                model=model,
+                problem_text=problem.problem_text,
+                transcript=transcript,
+            )
+        except Exception as exc:  # noqa: BLE001 — provider or parse errors
+            provider_error = repr(exc)
+            _LOG.warning("transcript_coverage_gate_failed error=%s kind=%s", *error_label(exc))
+            continue
+        _LOG.info("transcript_coverage_reasoning_quotes count=%s", len(quotes))
+        return bool(quotes)
+    raise CoverageGradingError(stage="transcript_adjudication", last_error=provider_error)
+
+
 async def _adjudicate_verdicts(
     transcript: Sequence[tuple[str, str]],
     reference_graph: KGGraph,
@@ -926,6 +963,16 @@ async def _adjudicate_verdicts(
     downgrade earns its own extra attempt instead of consuming the transient
     budget. The enum is a strict improvement that must never become a new
     hard-failure mode, and ``_snap_credit`` anchors the result either way."""
+    student_messages = [content for role, content in transcript if role == "student"]
+    model = MAIN_MODEL
+    if reasoning_rule:
+        givens = given_numbers(problem)
+        transcript = [(role, mask_numbers(content, givens)) for role, content in transcript]
+        if not await _states_reasoning(transcript, problem, model=model):
+            return [
+                NodeVerdict(node_id, False, 0.0, 1.0, None, False, False, "absent")
+                for node_id in _graded_node_ids(reference_graph)
+            ]
     rubric_items = _build_rubric_items(reference_graph)
     # Filter ONCE, here, so the system prompt's rule and the user message's data
     # block can never disagree about whether there is a tally to reason about.
@@ -937,6 +984,16 @@ async def _adjudicate_verdicts(
         wrongness_candidates, _ordered_rubric_ids(rubric_items)
     )
     flagged_map = {row["node_id"]: row["quote"] for row in flagged_rows}
+    if reasoning_rule:
+        flagged_map = {node: mask_numbers(quote, givens) for node, quote in flagged_map.items()}
+        for row in tally_rows:
+            row["student_quote"] = row["student_quote"] and mask_numbers(
+                row["student_quote"], givens
+            )
+            # "conflicting" can be the live tutor's verdict on a number; both states
+            # carry no presumption in the tally rule.
+            if row["state"] == "conflicting":
+                row["state"] = "tentative"
     system_prompt = build_system_prompt(
         problem,
         course_evidence=course_evidence,
@@ -955,8 +1012,6 @@ async def _adjudicate_verdicts(
         tally_context=tally_rows,
         wrongness_candidates=flagged_map,
     )
-    student_messages = [content for role, content in transcript if role == "student"]
-    model = MAIN_MODEL
     include_hoot_assisted = bool(hoot_asides)
     include_contradicted = bool(flagged_rows)
     raw: str | None = None
@@ -1001,6 +1056,9 @@ async def _adjudicate_verdicts(
         for item in raw_verdicts:
             basis = str(item["basis"])
             node_id = str(item["node_id"])
+            span = item["evidence_span"]
+            if reasoning_rule and isinstance(span, str):
+                span = original_span(span, student_messages, givens)
             verdicts.append(
                 NodeVerdict(
                     node_id=node_id,
@@ -1010,7 +1068,7 @@ async def _adjudicate_verdicts(
                     # the aside cap all read the same anchored value.
                     credit=_snap_credit(_finite01(item["credit"]), node_id=node_id),
                     confidence=_finite01(item["confidence"]),
-                    evidence_span=item["evidence_span"],
+                    evidence_span=span,
                     prompted=bool(item["prompted"]),
                     corrected_later=bool(item["corrected_later"]),
                     basis=basis,

@@ -99,6 +99,7 @@
     "apollo/overseer/narrative_consistency.py": "apollo/overseer/diagnostic",
     "apollo/overseer/personalization_flag.py": "apollo/overseer/problem-selector",
     "apollo/overseer/problem_selector.py": "apollo/overseer/problem-selector",
+    "apollo/overseer/reasoning_guard.py": "apollo/overseer/reasoning-guard",
     "apollo/overseer/remediation.py": "apollo/overseer/diagnostic",
     "apollo/overseer/rubric.py": "apollo/overseer/rubric",
     "apollo/overseer/topic_narrative.py": "apollo/overseer/topic-narrative",
@@ -937,6 +938,14 @@
       "owns": [
         "apollo/overseer/problem_selector.py",
         "apollo/overseer/personalization_flag.py"
+      ]
+    },
+    "apollo/overseer/reasoning-guard": {
+      "path": "docs/architecture/apollo/overseer/reasoning-guard.md",
+      "kind": "leaf",
+      "description": "The two code guards of \"grade on reasoning\" \u2014 a quoted-reasoning gate and hidden worked-out numbers.",
+      "owns": [
+        "apollo/overseer/reasoning_guard.py"
       ]
     },
     "apollo/overseer/rubric": {
@@ -2630,6 +2639,7 @@
         "apollo/overseer/grounding",
         "apollo/overseer/jev-node-judge",
         "apollo/overseer/problem-selector",
+        "apollo/overseer/reasoning-guard",
         "apollo/overseer/rubric",
         "apollo/overseer/topic-narrative",
         "apollo/overseer/topic-score",

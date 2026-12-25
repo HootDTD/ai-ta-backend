@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from apollo.ontology import KGGraph, build_node
+from apollo.overseer.reasoning_guard import REASONING_GATE_TEXT
 from apollo.overseer.tests.test_transcript_coverage_wrongness import (
     _BASELINE_SCHEMA_ASIDE_SHA,
     _BASELINE_SCHEMA_NOENUM_SHA,
@@ -43,6 +44,16 @@ _ITEMS = [
 ]
 _QUOTE = "The gap between the informed and uninformed widens."
 _TRANSCRIPT = [("apollo", "Who ends up cut off?"), ("student", _QUOTE)]
+
+
+@pytest.fixture(autouse=True)
+def _reasoning_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the grader's request; the gate before it has its own file."""
+
+    async def states(*_args: Any, **_kwargs: Any) -> bool:
+        return True
+
+    monkeypatch.setattr("apollo.overseer.transcript_coverage._states_reasoning", states)
 
 
 def _problem() -> SimpleNamespace:
@@ -221,16 +232,19 @@ def test_block_covers_both_patterns_and_names_what_it_overrides() -> None:
     ):
         assert clause in block, clause
     # The version a grade records is derived from the wording it was graded under.
-    assert REASONING_RULE_VERSION == _sha(block)[:12]
+    assert REASONING_RULE_VERSION == _sha(block + REASONING_GATE_TEXT)[:12]
 
 
 def test_reasoning_block_is_the_measured_wording() -> None:
-    # Changing this wording needs a new replay: the report under docs/_archive/experiments/
+    # Changing either wording needs a new replay: the report under docs/_archive/experiments/
     # was measured on exactly these bytes.
     assert _sha(_REASONING_CREDIT_INSTRUCTION) == (
-        "3bd758bc103f7dcef586f68059bf448c030d1eb094e2715ef750957b83f9e804"
+        "aeef526e8263b419bbe189865e79c2b61874727fdab6e06494b2f7d0532a7fb2"
     )
-    assert REASONING_RULE_VERSION == "3bd758bc103f"
+    assert _sha(REASONING_GATE_TEXT) == (
+        "20683a7424b04f9990142190282a29c457b81c29103a35dbda8c3ece0e0fa07a"
+    )
+    assert REASONING_RULE_VERSION == "f0aefb573fd6"
 
 
 def test_block_names_no_optional_data_block_and_quotes_no_student() -> None:

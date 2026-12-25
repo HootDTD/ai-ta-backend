@@ -1,0 +1,57 @@
+{
+  "case_version": 1,
+  "name": "drain_bare_dialogue",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "Where would you like to begin?"
+    },
+    {
+      "role": "student",
+      "content": "19.81 m/s"
+    },
+    {
+      "role": "apollo",
+      "content": "Can you walk me through how you got it?"
+    },
+    {
+      "role": "student",
+      "content": "Honestly I just calculated it, it's right."
+    }
+  ],
+  "question_opportunities": [
+    {
+      "reference_node_id": "bernoulli",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "equal_pressure_simplification",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "plan_apply_equal_pressure_simplification",
+      "state": "missing",
+      "times_asked": 1,
+      "evidence": []
+    },
+    {
+      "reference_node_id": "plan_set_v1_zero_and_solve_bernoulli",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "19.81 m/s"
+        }
+      ]
+    }
+  ]
+}

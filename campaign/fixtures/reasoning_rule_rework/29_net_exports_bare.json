@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "net_exports_bare",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "-20 billion, so a trade deficit."
+    }
+  ]
+}
