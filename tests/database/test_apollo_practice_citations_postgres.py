@@ -10,6 +10,7 @@ from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import apollo.persistence.stage_models  # noqa: F401 - registers the tables before create_all
+import database.session
 import retrieval.hybrid_search as hybrid_search
 from apollo.stages.guards import StageContext, load_stage_context
 from apollo.stages.practice import citations
@@ -75,7 +76,7 @@ async def test_unreleased_week_never_cited(
     pg_committing_sessions: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     maker, slug_prefix = pg_committing_sessions
-    monkeypatch.setattr(citations, "get_async_session", maker)
+    monkeypatch.setattr(database.session, "get_async_session", maker)
     async with maker() as db_session:
         context = await _practice(db_session, f"{slug_prefix}-week")
         chunk_id = await _weekly_notes(db_session, context.course_id, "Week two", 2)
@@ -119,7 +120,7 @@ async def test_session_is_usable_after_a_retrieval_timeout(
     async def stuck(**kwargs: Any) -> None:
         await kwargs["db_session"].execute(text("SELECT pg_sleep(30)"))
 
-    monkeypatch.setattr(citations, "get_async_session", maker)
+    monkeypatch.setattr(database.session, "get_async_session", maker)
     monkeypatch.setattr(citations, "retrieve_for_question", stuck)
     monkeypatch.setattr(citations, "_LOOKUP_TIMEOUT_S", 0.5)
 

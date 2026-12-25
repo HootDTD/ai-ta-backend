@@ -8,7 +8,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/conversation/handlers/done
   - apollo/conversation/session-init
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -68,9 +68,9 @@ only persistence, written by the caller):
    subject; best-effort; empty list on failure) feeds
    `retrieval.pipeline.retrieve_for_question` — the same
    hybrid-search + rerank + store-bias + pack_context lane `/ask` uses. It
-   and step 3 run on the Walkthrough's read-only owner session
-   (`apollo.stages.practice.citations._lookup_session`, see
-   `apollo/stages/practice/sources-and-leaks`), not on the caller's `db`: the
+   and step 3 run on a read-only owner session
+   (`database.session.read_only_session`, see
+   `database/session`), not on the caller's `db`: the
    request runs as the student, who cannot read `app.uploads` or
    `app.provisioning_runs`. That session has no row security, so `course_id`
    (the tutoring session's) is the only wall between courses. It is closed

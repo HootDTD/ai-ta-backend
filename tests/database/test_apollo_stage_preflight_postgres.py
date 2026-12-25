@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.persistence.stage_models import ProblemAuthoringJob
 from apollo.stages.authoring import spend
 from apollo.stages.tests import factories
 from config.settings import APOLLO_STAGES_ENV_NAMES
@@ -124,3 +127,94 @@ async def test_a_script_waiting_on_a_course_material_value_is_named(
     (warned,) = _about(lines, "material_inputs")
     assert warned.startswith(f"warn material_inputs: problem {problem.id} ")
     assert "step 1 rho" in warned and "confirm-material" in warned
+
+
+async def test_a_course_with_no_authoring_is_told_so_and_still_passes(
+    db_session: AsyncSession,
+    course_id: int,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    concept = await _concept(db_session, course_id, "Hand written")
+    problem = await factories.make_problem(db_session, concept)
+    await factories.make_usable_script(db_session, problem)
+    monkeypatch.delenv(APOLLO_STAGES_ENV_NAMES[2])
+
+    status, lines = await _said(db_session, course_id, capsys)
+
+    (authoring,) = _about(lines, "authoring_listed")
+    assert authoring.startswith("info ") and "no new problems are written" in authoring
+    assert status == 0
+
+
+async def _job(db: AsyncSession, course_id: int, values: dict[str, Any]) -> None:
+    """A queued job; a ``timedelta`` value is that long before now."""
+    now = datetime.now(UTC)
+    values = {
+        key: now - value if isinstance(value, timedelta) else value for key, value in values.items()
+    }
+    concept = await _concept(db, course_id, "Queue")
+    db.add(
+        ProblemAuthoringJob(
+            course_id=course_id,
+            concept_id=concept.id,
+            difficulty="intro",
+            kind="problem",
+            **values,
+        )
+    )
+    await db.flush()
+
+
+@pytest.mark.parametrize(
+    "values, minutes",
+    [
+        ({"created_at": timedelta(days=3)}, 3 * 24 * 60),
+        ({"created_at": timedelta(days=3), "next_attempt_at": timedelta(hours=2)}, 120),
+        ({"state": "processing", "lease_expires_at": timedelta(hours=2)}, 120),
+    ],
+)
+async def test_an_old_job_nobody_is_working_is_a_warning_with_its_age(
+    db_session: AsyncSession,
+    course_id: int,
+    capsys: pytest.CaptureFixture[str],
+    values: dict[str, Any],
+    minutes: int,
+) -> None:
+    await _job(db_session, course_id, values)
+
+    _, lines = await _said(db_session, course_id, capsys)
+
+    (jobs,) = _about(lines, "jobs")
+    assert jobs.startswith("warn jobs: open=1 ")
+    said = re.search(r"waited (\d+) minutes", jobs)
+    assert said and minutes <= int(said[1]) <= minutes + 5
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"created_at": timedelta(minutes=50)},
+        {"created_at": timedelta(days=1), "next_attempt_at": timedelta(minutes=-60)},
+        {"created_at": timedelta(days=1), "next_attempt_at": timedelta(minutes=2)},
+        {
+            "created_at": timedelta(days=1),
+            "state": "processing",
+            "lease_expires_at": timedelta(minutes=-10),
+        },
+    ],
+    ids=["new", "deferred", "just_due", "being_worked"],
+)
+async def test_a_job_that_is_not_overdue_is_no_warning(
+    db_session: AsyncSession,
+    course_id: int,
+    capsys: pytest.CaptureFixture[str],
+    values: dict[str, Any],
+) -> None:
+    await _job(db_session, course_id, values)
+
+    _, lines = await _said(db_session, course_id, capsys)
+
+    (jobs,) = _about(lines, "jobs")
+    assert jobs.startswith("info jobs: open=1 ")
+    assert "waited" not in jobs

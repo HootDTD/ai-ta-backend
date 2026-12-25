@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -19,7 +21,6 @@ from apollo.handlers import chat
 from apollo.hoot_bridge.reference_answer import ReferenceAsideResult, answer_reference_question
 from apollo.knowledge_graph.store import KGStore
 from apollo.persistence.models import TutoringMessage, TutoringSession
-from apollo.stages.practice import citations
 from database.models import Document, DocumentChunk
 from tests.database import test_apollo_practice_citations_rls_postgres as practice_rls
 
@@ -163,7 +164,9 @@ async def test_a_lookup_session_that_cannot_open_gets_the_usual_apology(
 ) -> None:
     practice = await practice_rls._practice()
     monkeypatch.setattr(
-        citations, "get_async_session", MagicMock(side_effect=ConnectionError("pool exhausted"))
+        database.session,
+        "read_only_session",
+        MagicMock(side_effect=ConnectionError("pool exhausted")),
     )
 
     async with practice_rls._turn_session(practice.student) as db:
@@ -210,3 +213,31 @@ async def test_the_guard_still_declines_before_any_lookup(
     guard.assert_called_once()
     lookup.assert_not_awaited()
     writer.assert_not_called()
+
+
+async def test_the_lookup_session_is_closed_before_the_writer_runs(
+    monkeypatch: pytest.MonkeyPatch, writer: MagicMock
+) -> None:
+    practice = await practice_rls._practice()
+    await practice_rls._textbook(practice.context.course_id, "Course text")
+    events: list[str] = []
+    real = database.session.read_only_session
+
+    @asynccontextmanager
+    async def tracked() -> AsyncIterator[AsyncSession]:
+        async with real() as db:
+            yield db
+        events.append("closed")
+
+    solve = writer.side_effect
+
+    def solves(*args: Any, **kwargs: Any) -> SimpleNamespace:
+        events.append("writer")
+        return solve(*args, **kwargs)
+
+    writer.side_effect = solves
+    monkeypatch.setattr(database.session, "read_only_session", tracked)
+
+    await _aside(practice)
+
+    assert events == ["closed", "writer"]
