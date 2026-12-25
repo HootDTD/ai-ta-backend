@@ -1548,7 +1548,6 @@ async def _grade_claimed_attempt(
     ):
         try:
             remediated_feedback = await add_remediation_reviews(
-                db=db,
                 search_space_id=sess.search_space_id,
                 # Same graded-only view the feedback keys were generated from —
                 # a review pointer for an `unprobed` topic would point at

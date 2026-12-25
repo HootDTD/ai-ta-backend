@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast, get_args
 
 from sqlalchemy import Result, ScalarResult, Table, inspect, select
@@ -46,6 +46,8 @@ _STAGE_TABLES = cast(
     (StageAttempt.__table__, ProblemStepScript.__table__, ProblemAuthoringJob.__table__),
 )
 _WANTED_EXAMPLES = 2
+# A job waiting longer than this means no worker is taking the queue.
+_OVERDUE = timedelta(hours=1)
 _WRITE_SCRIPTS = "run python -m scripts.apollo_write_step_scripts write first"
 # Short words only when nothing but letters would extend them: "hw2_sols" but not "solvents".
 _KEY_TITLE = re.compile(
@@ -172,8 +174,13 @@ def _settings_findings(course_id: int) -> list[Finding]:
     return [
         _check("latch", ready, f"APOLLO_STAGES_TABLES_READY is {'on' if ready else 'off'}"),
         _check("course_listed", course_id in listed, f"stages courses: {sorted(listed)}"),
-        _check(
-            "authoring_listed", course_id in authoring, f"authoring courses: {sorted(authoring)}"
+        Finding("authoring_listed", "ok", f"authoring courses: {sorted(authoring)}")
+        if course_id in authoring
+        else Finding(
+            "authoring_listed",
+            "info",
+            f"not on the list, so no new problems are written; authoring courses: "
+            f"{sorted(authoring)}",
         ),
         _check("daily_cap", cap >= job, f"cap {cap} USD; one job can cost {job} USD"),
     ]
@@ -276,6 +283,8 @@ async def _job_finding(db: AsyncSession, course_id: int) -> Finding:
             ProblemAuthoringJob.state,
             ProblemAuthoringJob.last_error,
             ProblemAuthoringJob.next_attempt_at,
+            ProblemAuthoringJob.created_at,
+            ProblemAuthoringJob.lease_expires_at,
         ).where(
             ProblemAuthoringJob.course_id == course_id,
             ProblemAuthoringJob.state.in_(("queued", "processing")),
@@ -283,17 +292,29 @@ async def _job_finding(db: AsyncSession, course_id: int) -> Finding:
     )
     open_jobs = result.all()
     now = datetime.now(UTC)
-    waiting = [
-        error
-        for state, error, due in open_jobs
-        if state == "queued" and due is not None and _aware(due) > now
-    ]
+    waiting = []
+    # Since when each job has had no worker: a queued one since it fell due, a
+    # processing one since its lease ran out.
+    unworked = []
+    for state, error, due, created, leased_until in open_jobs:
+        if state == "processing":
+            since = leased_until
+        elif due is not None and _aware(due) > now:
+            waiting.append(error)
+            continue
+        else:
+            since = due or created
+        if since is not None:
+            unworked.append(_aware(since))
     paused = waiting.count("concept_paused")
-    return Finding(
-        "jobs",
-        "warn" if paused else "info",
-        f"open={len(open_jobs)} deferred={len(waiting) - paused} paused={paused}",
-    )
+    detail = f"open={len(open_jobs)} deferred={len(waiting) - paused} paused={paused}"
+    age = now - min(unworked, default=now)
+    if age > _OVERDUE:
+        detail += (
+            f"; the oldest has waited {int(age.total_seconds() // 60)} minutes, "
+            "so the queue is not being worked"
+        )
+    return Finding("jobs", "warn" if paused or age > _OVERDUE else "info", detail)
 
 
 def _aware(moment: datetime) -> datetime:

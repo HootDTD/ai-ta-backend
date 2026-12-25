@@ -94,10 +94,15 @@ async def _run(
     return _Done(out=out, db=db, attempt=attempt, mocks=mocks)
 
 
+@pytest.mark.parametrize("tables_ready", [False, True])
 async def test_done_without_stage_passes_todays_exact_arguments(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tables_ready: bool
 ) -> None:
+    """Rule 2: the stage tables setting changes only the repeat lookup."""
     monkeypatch.delenv("APOLLO_STAGES_TABLES_READY", raising=False)
+    if tables_ready:
+        monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
+    repeat_lookup: dict[str, Any] = {"exclude_exam": True} if tables_ready else {}
 
     done = await _run()
 
@@ -135,7 +140,14 @@ async def test_done_without_stage_passes_todays_exact_arguments(
         )
     ]
     assert done.mocks["has_prior_graded_attempt"].await_args_list == [
-        call(db=done.db, user_id=_USER_ID, course_id=7, problem_id=42, exclude_attempt_id=99)
+        call(
+            db=done.db,
+            user_id=_USER_ID,
+            course_id=7,
+            problem_id=42,
+            exclude_attempt_id=99,
+            **repeat_lookup,
+        )
     ]
     assert done.mocks["compute_xp_earned"].call_args_list == [
         call(overall_score=80, difficulty="intro", is_reattempt=False)

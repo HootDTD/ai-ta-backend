@@ -12,7 +12,7 @@ related:
   - apollo/overseer/aside-penalty
   - apollo/overseer/rubric
   - apollo/conversation/handlers/done
-last_verified: 2026-12-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -29,7 +29,7 @@ the grade. It never decides the grade — the [rubric](rubric.md) /
   -> (narrative, feedback_or_none)` — imported by `handlers/done.py`. Topic
   feedback is `{headline, topic_feedback: [{canonical_key, note, quote,
   hoot_assisted}], recap, next_step}`. `exam` (forwarded only when True) selects [topic-narrative](topic-narrative.md)'s Exam opening and the gate's Exam sentences (`_EXAM_WORDING`: "your explanation", never Apollo or teaching); the axis prompt has no Exam wording.
-- `add_remediation_reviews(*, db, search_space_id, topic_score, feedback,
+- `add_remediation_reviews(*, search_space_id, topic_score, feedback,
   grounding_bundle) -> decorated_feedback_or_none` — copy-on-success citation
   decoration for at most three graded topics, weakest first: status `partial`/`missing` or credit <= 0.6 (Jev marks a 0.6 node `covered`).
 - `narrative_consistency.enforce_narrative_consistency(feedback, *, topics, exam=False)
@@ -79,7 +79,7 @@ axis prompt is the frozen soft-fail fallback, so grounding never changes the sha
 With `INTERACTION3` enabled and the problem concept allowed by
 `INTERACTION_CONCEPTS`, `done.py` passes successful structured feedback to
 `remediation.py`. A non-null session grounding bundle is reused exclusively;
-only a null bundle triggers fresh per-topic retrieval (`top_k=3`, 800 tokens).
+only a null bundle triggers fresh per-topic retrieval (`top_k=3`, 800 tokens) on a course-filtered `read_only_session` ([session](../../database/session.md)), without the course's registered solution documents.
 The helper returns citation-only `{doc_id, label, page, upload_id, source_url, section, chunk_ids}` pointers — `upload_id` (int `app.uploads.id` from chunk metadata `teacher_upload_id`, None on pre-storage paths or junk values) lets the UI link the chip to the stored source PDF via `GET /materials/file-url`. A web-textbook section has no page and no stored PDF (`page` and `upload_id` are None, the label is `[Label, §8.2]`): its pointer instead carries `source_url` (absolute http(s) only), `section` (the printed number) and `chunk_ids` (the cited passages, at most 3; further passages of one section fold into the same pointer, also after the three-pointer cap is full, where a malformed snippet is skipped, not raised), and `doc_id` is then always the real document id — what the UI's section view (`GET /materials/section`) is keyed on. All three are None/`[]` for every other source, and also for a web snippet with no document id, which degrades to the plain pointer.
 
 ## Invariants & gotchas

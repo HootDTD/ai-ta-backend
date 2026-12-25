@@ -7,8 +7,10 @@ from copy import deepcopy
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from apollo.hoot_bridge.reference_answer import (
+    _excluded_document_ids,
+    _filter_leaked_snippets,
+)
 from apollo.overseer.topic_score import (
     REFERENCE_TEXT_CREDIT_THRESHOLD,
     TopicCredit,
@@ -17,6 +19,7 @@ from apollo.overseer.topic_score import (
 from citations.formatter import DOC_TYPE_LABELS, clean_locator, safe_source_url
 from config.contracts import BundleSnippet
 from config.settings import get_citation_label
+from database.session import read_only_session
 from retrieval import retrieve_for_question
 
 MAX_WEAK_TOPICS = 3
@@ -207,7 +210,6 @@ def _feedback_items_by_key(feedback: dict[str, Any]) -> dict[str, dict[str, Any]
 
 async def add_remediation_reviews(
     *,
-    db: AsyncSession,
     search_space_id: int,
     topic_score: TopicScoreResult,
     feedback: dict[str, Any],
@@ -237,7 +239,8 @@ async def add_remediation_reviews(
         for topic in weak_topics:
             reviews[topic.canonical_key] = deepcopy(pointers)
     else:
-        async with db.begin_nested():
+        async with read_only_session() as lookup:
+            excluded = await _excluded_document_ids(lookup, course_id=search_space_id)
             for topic in weak_topics:
                 item = feedback_by_key.get(topic.canonical_key)
                 if item is None:
@@ -249,12 +252,12 @@ async def add_remediation_reviews(
                     query=f"{label}. {item['note']}",
                     keywords=[label],
                     search_space_id=search_space_id,
-                    db_session=db,
+                    db_session=lookup,
                     top_k=POINTERS_PER_TOPIC,
                     token_budget=REMEDIATION_TOKEN_BUDGET,
                     citation_label=get_citation_label(),
                 )
-                pointers = _citation_pointers(snippets)
+                pointers = _citation_pointers(_filter_leaked_snippets(snippets, excluded))
                 if not pointers:
                     return None
                 reviews[topic.canonical_key] = pointers
