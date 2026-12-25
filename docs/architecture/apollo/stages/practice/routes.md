@@ -15,7 +15,7 @@ related:
   - apollo/stages/guards
   - apollo/stages/errors
   - apollo/conversation/handlers/chat-stream
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 

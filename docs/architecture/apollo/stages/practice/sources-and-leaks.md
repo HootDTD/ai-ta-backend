@@ -13,7 +13,7 @@ related:
   - apollo/stages/structured-llm
   - apollo/conversation/hoot-bridge-reference-answer
   - rag-pipeline/_index
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
