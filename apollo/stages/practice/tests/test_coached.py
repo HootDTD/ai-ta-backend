@@ -16,6 +16,7 @@ from apollo.stages.practice.engine import (
     IdeaJudgement,
     JudgeKind,
     JudgeResult,
+    PlanVerdict,
     Said,
     StatedValue,
     StepReason,
@@ -798,7 +799,9 @@ def _send(
     return decide(state, script, COACHED, "answer", readings, verify_quotes(result, message))
 
 
-def _why(*reasons: tuple[int, str], plan: Said | None = None, quote: str = "") -> JudgeResult:
+def _why(
+    *reasons: tuple[int, str], plan: PlanVerdict | None = None, quote: str = ""
+) -> JudgeResult:
     return JudgeResult(
         kind="answer",
         plan_verdict=plan,
