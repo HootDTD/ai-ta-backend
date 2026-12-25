@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 import pytest
@@ -567,6 +568,31 @@ def test_coached_asks_only_about_the_check_the_message_tied_to() -> None:
 
     assert result.asks == (Ask("more", 2),)
     assert [v.check for v in result.verdicts] == [2]
+
+
+@pytest.mark.parametrize("quoted", [False, True])
+@pytest.mark.parametrize("matched", [0, 1, 2, 3])
+def test_an_idea_item_on_a_symbolic_check_touches_nothing(matched: int, quoted: bool) -> None:
+    """Rule 6: the judge answers for every symbolic check, on any message."""
+    script = build.ibp()
+    message = "i started on the problem"
+    items = [
+        IdeaJudgement(check=k, verdict="wrong", evidence_quote=message if quoted else "")
+        for k in range(4)
+    ]
+    judged = verify_quotes(_judged(matched=matched).model_copy(update={"idea": items}), message)
+
+    result = _say(_planned(script), script, message, judged)
+    payload = tutor.build_writer_payload(result, turn_context(script, message=message))
+    fallback = tutor.fallback_reply(result, turn_context(script, message=message))
+
+    said = [item.get("about") for item in (*payload["asks"], *payload["verdicts"])]
+    assert set(said) <= {None, "explanation"}
+    assert not re.search(r"(?<![A-Za-z])[vF](?![A-Za-z])", fallback)
+    if matched in (1, 3):  # its symbolic step: still asked for plain form, about nothing
+        assert result.asks == (Ask("plain_form", None),)
+        assert payload["asks"] == [{"ask_for": "plain_form"}]
+        assert fallback == "Write your expression in plain form, for example x^2 + 3*x."
 
 
 @pytest.mark.parametrize("message", ["i got 2 sections", "it weighs 5 kg"])

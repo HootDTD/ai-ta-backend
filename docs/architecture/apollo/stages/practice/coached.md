@@ -61,10 +61,12 @@ imports it only inside `read_message` and `decide`.
   something on a step counted, Hoot does not ask for its other parts: that would
   say what to do next.
 - **Asks and verdicts** name only checks the message touched: a verified `stated`
-  value, an `idea` item, `<symbol> =`, a symbolic expression code read, or a
-  number in a unit of the check's kind. When a matched step would be asked about
-  and nothing was touched, one ask with `check=None` (`value`, `confirm` or
-  `explanation`) names no quantity and no unit.
+  value, an `idea` item on an idea check, `<symbol> =`, a symbolic expression code
+  read, or a number in a unit of the check's kind. An `idea` item on a symbolic
+  check is not a touch: the judge answers for every one, on any message. When a
+  matched step would be asked about and nothing was touched, one ask with
+  `check=None` (`value`, `confirm`, `explanation` or `plain_form`) names no
+  quantity and no unit.
 - **Completion.** Every step closed, or the final answer's step closes. Then the
   steps left close as `hint`, or as `own` with `own_route`.
 - **Hints.** Three for the attempt. Each goes to the first undone step that does

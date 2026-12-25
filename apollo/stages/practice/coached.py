@@ -196,13 +196,14 @@ def _read_step(
 ) -> _StepRead:
     own_judge = _for_step(judge, open_checks(state, script), position)
     in_play = state.model_copy(update={"current": position})
+    checks = script.steps[position].checks
     marks = _mark_step(in_play, script, readings.by_step[position], own_judge)
     # A check the judge named, by a transcription or by an idea it accepted.
     named = {item.check for item in own_judge.stated}
     named |= {item.check for item in own_judge.idea if item.verdict == "right"}
 
     def tied(index: int) -> bool:
-        check = script.steps[position].checks[index]
+        check = checks[index]
         if isinstance(check, StoredIdeaCheck) or index in named:
             return True
         if judge.matched_step == position or check.symbol in readings.named_symbols:
@@ -213,9 +214,10 @@ def _read_step(
     credited = frozenset(i for i in marks.met if tied(i))
     # An unverified transcription has no number left and says "unclear".
     touched = {item.check for item in own_judge.stated if item.number or item.verdict != "unclear"}
-    touched |= {item.check for item in own_judge.idea}
+    # The judge answers for symbolic checks on any message, so only idea checks count.
+    touched |= {i.check for i in own_judge.idea if isinstance(checks[i.check], StoredIdeaCheck)}
     touched |= {i for i, v in readings.by_step[position].symbolic.items() if v != "unreadable"}
-    for index, check in enumerate(script.steps[position].checks):
+    for index, check in enumerate(checks):
         number = readings.by_step[position].numeric.get(index)
         if not isinstance(check, StoredIdeaCheck) and check.symbol in readings.named_symbols:
             touched.add(index)
@@ -339,8 +341,8 @@ def _asks(read: _StepRead, charge: _Charge) -> tuple[Ask, ...]:
     asks += [Ask("confirm", index) for index in charge.unbacked]
     if not asks and open_asks and not read.credited:  # ask, naming nothing
         kinds = {ask.what for ask in open_asks}
-        if kinds == {"explanation"}:
-            asks = [Ask("explanation", None)]
+        if kinds in ({"explanation"}, {"plain_form"}):
+            asks = [Ask(kinds.pop(), None)]
         else:
             asks = [Ask("confirm" if "confirm" in kinds else "value", None)]
     return tuple(asks)
