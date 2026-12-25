@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from apollo.stages.exprread import read_constant
 from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.numeric_verdict import (
     NumericVerdict,
@@ -44,6 +46,7 @@ from apollo.stages.script_schema import (
     StoredSymbolicCheck,
     evaluation_inputs,
 )
+from apollo.stages.units import NO_DIMS, parse_unit
 
 _LOG = logging.getLogger(__name__)
 
@@ -116,13 +119,16 @@ class IdeaJudgement(_JudgeModel):
 class StatedValue(_JudgeModel):
     """What the student wrote for a numeric check, as the judge transcribed it, and
     how the judge says it compares with the saved value. ``number`` is "" once the
-    quote has failed, and code then reads the raw message."""
+    quote has failed, and code then reads the raw message. After ``verify_quotes``
+    a "same" item also keeps its number in ``claimed``, which can only accept, and
+    its ``quote`` is "" when it does not point at the student's words."""
 
     check: int
     number: str
     unit: str = ""
     quote: str
     verdict: Said = "unclear"
+    claimed: str | None = None
 
 
 class StepReason(_JudgeModel):
@@ -419,6 +425,16 @@ def _judged_numbers(
         assert isinstance(check, StoredNumericCheck)
         items = [item for item in judge.stated if item.check == index] if judge else []
         text = _written(raw) if raw else ""
+        read = partial(
+            judge_numeric,
+            check=check,
+            inputs=evaluation_inputs(step, index),
+            reported=values,
+            later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
+        )
+        # A number that satisfied another check is not this check's answer.
+        taken = used | {_written(v) for i, v in raw_accepted.items() if i != index}
+        taken |= {_written(v) for v in readings.early.values()}
         if raw and raw.is_accepted and (readings.bare or judge is None):
             judged[index] = _Judged(raw, "same", text, heard=False)
         elif len(items) != 1:
@@ -427,23 +443,72 @@ def _judged_numbers(
             judged[index] = _Judged(raw, items[0].verdict, text)
         else:
             text = f"{items[0].number} {items[0].unit}".strip()
-            verdict = judge_numeric(
-                text,
-                check,
-                inputs=evaluation_inputs(step, index),
-                reported=values,
-                later=[o.check for o in unmet if o.check.symbol not in answered | {check.symbol}],
-            )
-            others = {_written(v) for i, v in raw_accepted.items() if i != index}
-            others |= {_written(v) for v in readings.early.values()}
-            # A number that satisfied another check is not this check's answer.
-            taken = _written(verdict) in used | others
-            judged[index] = _Judged(verdict, "unclear" if taken else items[0].verdict, text)
+            verdict = read(text)
+            heard_as: Said = "unclear" if _written(verdict) in taken else items[0].verdict
+            judged[index] = _Judged(verdict, heard_as, text)
         reading, said = judged[index].reading, judged[index].said
         if reading and numeric_cell(reading, said) == "accept":
             answered.add(check.symbol)
             used.add(_written(reading))
+        elif len(items) == 1 and (agreed := _agreed(items[0], raw, check, read, taken)):
+            judged[index] = agreed
+            # Not added to ``answered``: a later check that states this value would
+            # then read as wrong, and be charged, instead of as this one's.
+            if agreed.reading and numeric_cell(agreed.reading, "same") == "accept":
+                used.add(_written(agreed.reading))
     return judged
+
+
+def _agreed(
+    item: StatedValue,
+    raw: NumericVerdict | None,
+    check: StoredNumericCheck,
+    read: Callable[[str], NumericVerdict],
+    taken: set[str],
+) -> _Judged | None:
+    """The judge's "same" taken at its word, unless code can show it is not so.
+
+    ``None`` leaves the check as the verified transcription has it, so nothing
+    here can cost a try.
+    """
+    number = item.claimed
+    if number is None:
+        return None
+    unit = item.unit.strip()
+    text = number if number.endswith(unit) else f"{number} {unit}"
+    right = raw if raw and raw.is_accepted else None
+    reading = right
+    if _reads(number):
+        own = read(text)
+        if numeric_cell(own, "same") == "reask" or _written(own) in taken:
+            return None
+        if item.quote:
+            reading = own
+    elif _measures_something_else(unit, check):
+        return None
+    if not item.quote and right is None:
+        return None
+    if reading and _written(reading) in taken:
+        return None
+    return _Judged(reading, "same", text.strip())
+
+
+def _reads(number: str) -> bool:
+    """Whether code reads the whole of ``number``: a decimal, a/b or a closed form."""
+    return (
+        _PLAIN_NUMBER.fullmatch(_plain(number)) is not None
+        or _is_bare(number)
+        or read_constant(number) is not None
+    )
+
+
+def _measures_something_else(unit: str, check: StoredNumericCheck) -> bool:
+    """For a number code cannot read: whether it can still tell the unit is wrong."""
+    written, expected = parse_unit(unit), parse_unit(check.unit or "")
+    # No dimension is a scale word or a percent, which may stand beside any unit.
+    if written is None or expected is None:
+        return False
+    return written.dims not in (NO_DIMS, expected.dims)
 
 
 def _student_values(state: PracticeState) -> dict[str, Decimal]:
@@ -482,26 +547,42 @@ def _quoted(quote: str | None, message: str) -> bool:
     return bool(words) and re.search(_whole(words), said) is not None
 
 
+def _points(item: StatedValue, message: str) -> bool:
+    """Whether the message holds the quote, and the quote backs any unit."""
+    if not _quoted(item.quote, message):
+        return False
+    words, number = _NAMED.sub("", _plain(item.quote)), _plain(item.number)
+    # A number given in the student's own words may hold the unit: leave it there.
+    if _PLAIN_NUMBER.fullmatch(number):
+        words = words.replace(number, "", 1)
+    return not item.unit.strip() or _UNIT_TEXT.search(words) is not None
+
+
 def _is_transcribed(item: StatedValue, message: str) -> bool:
-    """Whether the message holds the quote, the number is a plain one that does not
-    contradict the quote's digits, and the unit is backed by the quote.
+    """Whether the item points at the message and its number is a plain one that
+    does not contradict the quote's digits. Only such a number can cost a try.
 
     The quote need not hold digits at all: the number may be written in words.
     """
-    quote, number = _plain(item.quote), _plain(item.number)
-    if not (_quoted(item.quote, message) and _PLAIN_NUMBER.fullmatch(number)):
+    number = _plain(item.number)
+    if not (_points(item, message) and _PLAIN_NUMBER.fullmatch(number)):
         return False
-    words = _NAMED.sub("", quote)
-    if re.search(r"\d", words) and not re.search(_whole(number), words):
-        return False
-    return not item.unit.strip() or _UNIT_TEXT.search(words.replace(number, "", 1)) is not None
+    words = _NAMED.sub("", _plain(item.quote))
+    return not re.search(r"\d", words) or re.search(_whole(number), words) is not None
+
+
+def _checked(item: StatedValue, message: str) -> StatedValue:
+    update: dict[str, object] = {}
+    if not _is_transcribed(item, message):
+        update = {"number": "", "verdict": "unclear"}
+    if item.verdict == "same":
+        update |= {"claimed": item.number, "quote": item.quote if _points(item, message) else ""}
+    return item.model_copy(update=update)
 
 
 def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
     """A judge's verdict stands only on what the student wrote; without that it is
-    ``unclear``, which costs nothing."""
-    unread = {"number": "", "verdict": "unclear"}
-
+    ``unclear``, which costs nothing. A "same" may still accept (``_agreed``)."""
     plan = judge.plan_verdict
     if plan == "reaches" and not _quoted(judge.plan_quote, message):
         plan = "unclear"
@@ -515,10 +596,7 @@ def verify_quotes(judge: JudgeResult, message: str) -> JudgeResult:
                 else item.model_copy(update={"verdict": "unclear"})
                 for item in judge.idea
             ],
-            "stated": [
-                item if _is_transcribed(item, message) else item.model_copy(update=unread)
-                for item in judge.stated
-            ],
+            "stated": [_checked(item, message) for item in judge.stated],
             "gave_reason": judge.gave_reason and _quoted(judge.reason_quote, message),
             "reasons": [item for item in judge.reasons if _quoted(item.quote, message)],
             "plan_verdict": plan,

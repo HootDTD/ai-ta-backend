@@ -73,7 +73,10 @@ idea text; all script text for the writer also loses withheld formula names
   the judge wrote is sent.
 - The judge is sent the criteria and the saved value and unit of each open
   numeric check (of the step in play; of every undone step at Coached), never a
-  worked line. A symbolic check is described by its `verify` relation, not its
+  worked line. It is told to give a closed form (`sqrt(2)`, `pi/4`) in `number`
+  as written, and returns a verdict with each transcription
+  (`same | different | unclear`) and `right | partly | wrong` per idea or formula
+  check. A symbolic check is described by its `verify` relation, not its
   expression.
 - Student text appears only in `student_message`, `history` and
   `plan_failing_quote`; the prompts name those and `sources[*].text` as data.

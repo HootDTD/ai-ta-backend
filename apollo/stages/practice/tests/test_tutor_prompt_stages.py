@@ -28,11 +28,11 @@ from apollo.stages.practice.tests.test_tutor_payload import _SCRIPTS
         ),
         (
             tutor_prompt.GUIDED_JUDGE_SYSTEM,
-            "6ba5a8e69f2d73a0fe4e1e801cc8caf74d8dd30d8a160f38a8934d8629e6c954",
+            "bd49355c38a0e8e0a9f179354d1ce3ee3b8508083d7ffe672108817082614600",
         ),
         (
             tutor_prompt.COACHED_JUDGE_SYSTEM,
-            "7ca0b18bc398a5b8aad0ae6d0758f3889d664375677a594782d0b13e887a4002",
+            "7d1ebad85f7ec9cbd5c28184bd6c943a8ef65bdbfa2732d4f7852b36adc6fe73",
         ),
     ],
 )
