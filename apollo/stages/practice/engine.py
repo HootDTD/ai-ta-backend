@@ -493,7 +493,10 @@ def _points(item: StatedValue, message: str) -> bool:
     """Whether the message holds the quote, and the quote backs any unit."""
     if not _quoted(item.quote, message):
         return False
-    words = _NAMED.sub("", _plain(item.quote)).replace(_plain(item.number), "", 1)
+    words, number = _NAMED.sub("", _plain(item.quote)), _plain(item.number)
+    # A number given in the student's own words may hold the unit: leave it there.
+    if _PLAIN_NUMBER.fullmatch(number):
+        words = words.replace(number, "", 1)
     return not item.unit.strip() or _UNIT_TEXT.search(words) is not None
 
 

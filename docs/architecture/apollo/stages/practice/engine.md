@@ -34,7 +34,8 @@ Pure code: no database, no model call, no SymPy.
   `stated` item keeps its `number` and verdict when its quote is in the message,
   its number is a plain one that does not contradict the quote's digits, and a
   non-empty unit is backed by text in the quote (a quote need hold no digits:
-  number words). Otherwise `number` is empty and the verdict `unclear`. Only
+  number words). That text is looked for with a plain `number` taken out; a
+  number given in the student's words may hold the unit, so it stays. Otherwise `number` is empty and the verdict `unclear`. Only
   such an item can cost a try. A `same` item also keeps its number in `claimed`,
   which can only accept, and keeps its `quote` only when the quote is in the
   message and backs the unit.

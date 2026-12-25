@@ -532,3 +532,28 @@ def test_a_check_accepted_on_the_judges_word_uses_up_its_number() -> None:
     )
 
     assert result.state.steps[0].met == [0] and not result.miss
+
+
+@pytest.mark.parametrize(
+    ("expected", "unit", "message", "stated_unit"),
+    [
+        ("1500", "Pa", "one and a half kPa", "kPa"),
+        ("1500", "Pa", "1 and a 1/2 kPa", "kPa"),
+        ("1500", "Pa", "1 1/2 kPa", "kPa"),
+        ("1500", "Pa", "three halves kPa", "kPa"),
+        ("1500", "Pa", "one and a half kilopascals", "kilopascals"),
+        ("1.5", "$", "$1 1/2", "$"),
+        ("1.5", "$", "1 and a 1/2 dollars", "dollars"),
+        ("0.5", None, "fifty percent", "percent"),
+    ],
+)
+def test_a_judge_that_repeats_the_students_unit_in_its_number_is_believed(
+    expected: str, unit: str | None, message: str, stated_unit: str
+) -> None:
+    script, state = _at_value(expected, unit)
+
+    result = _answer(script, state, message, _item(message, "same", message, unit=stated_unit))
+
+    assert result.closed_steps == (1,) and not result.miss
+    if message.endswith(stated_unit):  # the stored value then holds its unit once
+        assert result.state.steps[1].reported["r"].text == message
