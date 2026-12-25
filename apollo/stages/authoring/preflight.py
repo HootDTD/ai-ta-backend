@@ -1,7 +1,7 @@
 """The operator CLI's read-only queries: preflight findings and the listings.
 
 Nothing here writes. An environment value is never reported, other than the
-daily cap, the two course lists and whether the course grades on reasoning.
+daily cap and the two course lists.
 """
 
 from __future__ import annotations
@@ -34,7 +34,6 @@ from apollo.stages.scripts import (
 )
 from apollo.stages.selection import _is_model_written
 from config.settings import (
-    apollo_reasoning_grading_for_course,
     apollo_stages_authoring_course_ids,
     apollo_stages_authoring_daily_usd_cap,
     apollo_stages_course_ids,
@@ -136,7 +135,6 @@ async def run_preflight(db: AsyncSession, *, course_id: int) -> list[Finding]:
         _check("stage_tables", not missing, "missing: " + ", ".join(missing) if missing else "ok"),
         *_settings_findings(course_id),
         *await _concept_findings(db, course_id),
-        _reasoning_finding(course_id),
         Finding(
             "answer_keys",
             "info",
@@ -179,13 +177,6 @@ def _settings_findings(course_id: int) -> list[Finding]:
         ),
         _check("daily_cap", cap >= job, f"cap {cap} USD; one job can cost {job} USD"),
     ]
-
-
-def _reasoning_finding(course_id: int) -> Finding:
-    on = "on" if apollo_reasoning_grading_for_course(course_id) else "not on"
-    return Finding(
-        "reasoning_grading", "info", f"course is {on} APOLLO_REASONING_GRADING_COURSE_IDS"
-    )
 
 
 async def _concept_findings(db: AsyncSession, course_id: int) -> list[Finding]:

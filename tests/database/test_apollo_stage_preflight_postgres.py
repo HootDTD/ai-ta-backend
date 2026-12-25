@@ -29,7 +29,6 @@ async def course_id(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv(courses, str(course.id))
     monkeypatch.setenv(authoring, str(course.id))
     monkeypatch.setenv("APOLLO_STAGES_AUTHORING_DAILY_USD_CAP", str(spend.worst_case_job()[0]))
-    monkeypatch.delenv("APOLLO_REASONING_GRADING_COURSE_IDS", raising=False)
     return int(course.id)
 
 
@@ -97,23 +96,11 @@ async def test_an_unscripted_concept_beside_a_scripted_one_is_a_warning_only(
     ]
 
 
-@pytest.mark.parametrize(("listed", "said"), [(False, "not on"), (True, "on")])
-async def test_preflight_reports_reasoning_grading_and_points_at_the_answer_keys(
-    db_session: AsyncSession,
-    course_id: int,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-    listed: bool,
-    said: str,
+async def test_preflight_points_at_the_answer_keys(
+    db_session: AsyncSession, course_id: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    if listed:
-        monkeypatch.setenv("APOLLO_REASONING_GRADING_COURSE_IDS", str(course_id))
-
     _, lines = await _said(db_session, course_id, capsys)
 
-    assert _about(lines, "reasoning_grading") == [
-        f"info reasoning_grading: course is {said} APOLLO_REASONING_GRADING_COURSE_IDS"
-    ]
     (keys,) = _about(lines, "answer_keys")
     assert keys.startswith("info ") and "apollo_stage_problems documents" in keys
 

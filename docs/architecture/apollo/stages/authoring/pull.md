@@ -82,7 +82,7 @@ concept and difficulty whose teachable problems have no usable step script (run
 `apollo_write_step_scripts write` first; a withdrawn one needs `--force`); a
 paused job; a script held back because a course-material value is not confirmed
 (`apollo/stages/scripts`). `info`: teachable, scripted and model-written counts per concept and
-difficulty; open and deferred jobs; whether the course is on
-`APOLLO_REASONING_GRADING_COURSE_IDS`; a pointer to `documents` for answer keys. The switches are those of the **CLI's own
+difficulty; open and deferred jobs; a pointer to `documents` for answer keys.
+The reasoning-grading list is not reported: only the Done path may read it. The switches are those of the **CLI's own
 process**, which may differ from the deployed web and worker processes. With a
 stage table missing, the pool and job findings are left out.
