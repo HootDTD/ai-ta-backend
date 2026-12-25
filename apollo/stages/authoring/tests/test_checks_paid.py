@@ -27,7 +27,12 @@ from apollo.stages.authoring.tests.test_checks_free import (
     prose_target_draft,
 )
 from apollo.stages.script_eval import evaluate_script
-from apollo.stages.script_schema import ProblemFacts, ScriptDraft, StoredScript
+from apollo.stages.script_schema import (
+    ProblemFacts,
+    ScriptDraft,
+    StoredIdeaCheck,
+    StoredScript,
+)
 from apollo.stages.tests.source_scan import REPO
 from apollo.stages.tests.test_script_writer import APITimeoutError, _Client, _reply, _StatusError
 
@@ -65,8 +70,14 @@ def _solution(
     }
 
 
-def _compared(*, same: bool = True, valid: bool = True) -> dict[str, Any]:
-    return {"same_conclusion": same, "valid_reasoning": valid}
+def _compared(
+    *, same: bool = True, valid: bool = True, disagreeing: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    return {
+        "same_conclusion": same,
+        "valid_reasoning": valid,
+        "disagreeing_idea_checks": list(disagreeing),
+    }
 
 
 def _cold(facts: ProblemFacts, stored: StoredScript, *replies: Any) -> CheckFailure | None:
@@ -141,7 +152,7 @@ def test_unreadable_cold_function_fails(expression: str | None, passes: bool) ->
     """For a function, only a confirmed match passes: unreadable is not proof."""
     facts, stored = _symbolic()
 
-    result = _cold(facts, stored, _reply(_solution(expression=expression)))
+    result = _cold(facts, stored, _reply(_solution(expression=expression)), _reply(_compared()))
 
     assert (result is None) == passes
 
@@ -157,7 +168,9 @@ def test_comparison_is_told_the_problem_the_reference_and_the_cold_solution() ->
     assert sent["problem_text"] == facts.problem_text
     assert [step["content"] for step in sent["reference"]] == [s["content"] for s in facts.steps]
     assert sent["solution"] == {"solution": "Worked steps.", "conclusion": "It diverges."}
-    assert "different valid method" in client.sent[1]["messages"][0]["content"]
+    prompt = client.sent[1]["messages"][0]["content"]
+    assert "different valid method" in prompt
+    assert "disagreeing_idea_checks" in prompt
 
 
 @pytest.mark.parametrize(
@@ -358,3 +371,103 @@ def test_final_value_in_the_text_is_a_leak_unless_it_is_a_given() -> None:
     given = stored.model_copy(update={"steps": [*stored.steps[:-1], last]})
 
     assert check_leak(payload, given, charges=[], client=client) is None
+
+
+def _numeric_with_an_idea() -> dict[str, Any]:
+    draft = fixture_draft("numeric")
+    draft["script"]["steps"][-1]["checks"].append(
+        {
+            "type": "idea",
+            "expected_text": "A larger hole lets out more water each second.",
+            "accept": [{"id": "area", "text": "Says the flow rate grows with the area"}],
+        }
+    )
+    return draft
+
+
+def _idea_texts(stored: StoredScript) -> list[tuple[str, list[str]]]:
+    return [
+        (check.expected_text, [part.text for part in check.accept])
+        for step in stored.steps
+        for check in step.checks
+        if isinstance(check, StoredIdeaCheck)
+    ]
+
+
+def _scripted(kind: str) -> tuple[ProblemFacts, StoredScript, dict[str, Any]]:
+    if kind == "symbolic":
+        return (*_symbolic(), _solution(expression="x*exp(x) - exp(x) + C"))
+    if kind == "numeric":
+        _, facts, stored = _checked("numeric", _numeric_with_an_idea())
+        return facts, stored, _solution(value="0.03169", unit="m^3/s")
+    _, facts, stored = _checked("conceptual")
+    return facts, stored, _solution()
+
+
+@pytest.mark.parametrize("kind", ["conceptual", "numeric", "symbolic"])
+def test_every_idea_check_is_compared_with_the_reference(kind: str) -> None:
+    """The idea checks decide whether a student is right, so the comparer reads
+    each one, whatever the kind of the script."""
+    facts, stored, solved = _scripted(kind)
+    assert stored.kind == kind
+    client = _Client(_reply(solved), _reply(_compared()))
+
+    assert check_cold_solve(facts, stored, charges=[], client=client) is None
+
+    sent = client.payload(1)["idea_checks"]
+    assert [(item["expected_text"], item["accept"]) for item in sent] == _idea_texts(stored)
+    assert len({item["check"] for item in sent}) == len(sent) > 0
+
+
+@pytest.mark.parametrize("kind", ["conceptual", "numeric", "symbolic"])
+def test_an_idea_check_that_disagrees_is_a_discard_that_names_it(kind: str) -> None:
+    facts, stored, solved = _scripted(kind)
+    probe = _Client(_reply(solved), _reply(_compared()))
+    check_cold_solve(facts, stored, charges=[], client=probe)
+    name = probe.payload(1)["idea_checks"][-1]["check"]
+
+    result = _cold(facts, stored, _reply(solved), _reply(_compared(disagreeing=(name,))))
+
+    assert result is not None and (result.check, result.repairable) == ("cold_solve", False)
+    assert name in result.reason
+
+
+def test_a_script_that_contradicts_its_own_solution_is_discarded() -> None:
+    """The reproduction: the reference says diverges, the script's last check says
+    converges."""
+    draft = fixture_draft("conceptual")
+    check = draft["script"]["steps"][-1]["checks"][0]
+    check["expected_text"] = "Each term is smaller than 1/n^2, so the series CONVERGES."
+    check["accept"][-1]["text"] = "States that the series converges"
+    _, facts, stored = _checked("conceptual", draft)
+    client = _Client(
+        _reply(_solution()), _reply(_compared(disagreeing=("step 2 check 1", "made up")))
+    )
+
+    result = check_cold_solve(facts, stored, charges=[], client=client)
+
+    assert "CONVERGES" in client.payload(1)["idea_checks"][-1]["expected_text"]
+    assert result is not None
+    assert result.reason == "idea checks disagree with the reference: step 2 check 1"
+
+
+def test_a_disagreement_naming_no_known_check_is_still_a_discard() -> None:
+    _, facts, stored = _checked("conceptual")
+
+    result = _cold(
+        facts, stored, _reply(_solution()), _reply(_compared(disagreeing=("Each term",)))
+    )
+
+    assert result is not None
+    assert result.reason == "idea checks disagree with the reference: unnamed"
+
+
+def test_only_a_prose_script_is_held_to_the_comparers_conclusion() -> None:
+    """A number or a function is already judged by code; the comparer is asked
+    about their idea checks only."""
+    for kind in ("numeric", "symbolic"):
+        facts, stored, solved = _scripted(kind)
+
+        assert (
+            _cold(facts, stored, _reply(solved), _reply(_compared(same=False, valid=False))) is None
+        )

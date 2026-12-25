@@ -36,6 +36,10 @@ stub: false
     commits, so a caller can insert a problem and its script together.
   - `problems_to_write(db, course_id, *, problem_id=None, force=False)`,
     `count_teachable_problems(db, course_id)`.
+  - `confirm_material(db, *, problem_id, course_id, sha) -> (sha, waiting)`:
+    the course-material values waiting for a person; recorded as confirmed only
+    when `sha` is the current script's. Does not commit. A written script that
+    waits on one is reported `usable` with that as its reason.
   - `write_course_scripts(session_factory, course_id, *, problem_id=None,
     force=False, max_usd, client=None) -> CourseReport` (per problem: outcome
     `usable`, `unusable`, `error` or `kept_previous`, reason, step, residual,

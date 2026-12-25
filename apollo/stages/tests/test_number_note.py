@@ -161,3 +161,28 @@ def test_note_holds_no_expected_value(name: str, final: Stated, earlier: dict[st
             assert hidden not in note
         assert check.worked_line not in note
         assert check.expression not in note
+
+
+def test_a_value_the_student_went_back_to_is_judged_from_its_last_mention() -> None:
+    """A right value given between two mentions of a wrong one was replaced."""
+    messages = ("P2 = 206 kPa", "P2 = 194 kPa", "no, P2 = 206 kPa")
+
+    note = _note(_said("206", "kPa", "P2 = 206 kPa"), messages=messages)
+
+    assert note is not None and "P2 = 206 kPa, is not right." in note
+
+
+def test_a_right_value_in_the_quotes_own_message_stands() -> None:
+    """The model may quote the value a student corrected in the same message."""
+    messages = ("I first got 206 kPa, but P2 = 194 kPa",)
+
+    assert _note(_said("206", "kPa", "206 kPa"), messages=messages) is None
+
+
+def test_the_quote_is_found_in_a_message_however_it_was_spaced() -> None:
+    """Not finding it would let the right value it replaced excuse it."""
+    messages = ("P2 = 194 kPa", "redone:\nP2  =  206 kPa")
+
+    note = _note(_said("206", "kPa", "P2 = 206 kPa"), messages=messages)
+
+    assert note is not None and "P2 = 206 kPa, is not right." in note

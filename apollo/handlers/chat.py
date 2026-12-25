@@ -59,6 +59,7 @@ from apollo.smart_questions import plan_next_question
 from apollo.stages.model import TEACH_APOLLO
 from apollo.subjects.curriculum_db import load_concept_definition
 from config.settings import apollo_stages_tables_ready, interaction_allowed_for_concept
+from indexing.text_sanitization import storable_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -737,6 +738,9 @@ async def handle_chat(
     ask_hoot: bool = False,
     on_phase: PhaseSink | None = None,
 ) -> dict[str, Any]:
+    # Cleaned before anything reads it: the model calls cannot send an unpaired
+    # surrogate either, and every lane below stores the message.
+    message = storable_text(message)
     store = KGStore(db, neo)
 
     sess = (

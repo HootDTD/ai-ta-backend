@@ -223,7 +223,7 @@ def test_preflight_reports_each_missing_piece_and_never_prints_a_key(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    concept_id, _, _ = _run(db_url, _seed)
+    concept_id, hand, _ = _run(db_url, _seed)
     secrets = ("sk-sentinel-openai", "sentinel-service-role", "sentinel-password")
     monkeypatch.setenv("OPENAI_API_KEY", secrets[0])
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", secrets[1])
@@ -248,6 +248,13 @@ def test_preflight_reports_each_missing_piece_and_never_prints_a_key(
     monkeypatch.setenv("APOLLO_STAGES_COURSE_IDS", "1")
     monkeypatch.setenv("APOLLO_STAGES_AUTHORING_COURSE_IDS", "1")
     monkeypatch.setenv("APOLLO_STAGES_AUTHORING_DAILY_USD_CAP", str(spend.worst_case_job()[0]))
+
+    async def script(db: AsyncSession) -> None:
+        problem = await db.get(Problem, hand)
+        assert problem is not None
+        await factories.make_usable_script(db, problem)
+
+    _run(db_url, script)
     assert main(_args(db_url, "preflight")) == 0
 
     captured = capsys.readouterr()
