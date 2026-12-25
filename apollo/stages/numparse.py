@@ -55,6 +55,8 @@ _LATEX_GROUPS = (
 )
 _LATEX_FRACTION = re.compile(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")
 _MAX_NESTING = 10
+# Only after a digit: elsewhere it is a second derivative.
+_INCH_MARK = re.compile(r"(?<=\d)\ ?\u2033")
 _ESCAPED_DOLLAR = "\x00"
 # Pandoc's rule for math delimiters, so that "$560 and $580" stays currency.
 _MATH = re.compile(r"\$(?=[^\s$])([^$\n]*)(?<=[^\s$])\$(?!\d)")
@@ -75,7 +77,7 @@ def normalise(text: str, *, fraction: str = r"(\1)/(\2)") -> str:
         lambda m: "_" + m[0].translate(str.maketrans(_SUBSCRIPTS, "0123456789")),
         plain,
     )
-    plain = plain.replace("\x00", "").replace(r"\$", _ESCAPED_DOLLAR)
+    plain = _INCH_MARK.sub(" inch", plain).replace("\x00", "").replace(r"\$", _ESCAPED_DOLLAR)
     for pattern, replacement in _LATEX_TEXT:
         plain = pattern.sub(replacement, plain)
     for _ in range(_MAX_NESTING):
@@ -151,9 +153,8 @@ _SHORT_WORDS = frozenset(
     "the then to too two up us use via vs was way we who why yes yet you".split()
 )
 _FOREIGN_UNIT_WORDS = frozenset(
-    "feet foot inch inches mile miles pound pounds gallon gallons celsius fahrenheit "
-    "yard yards ounce ounces ton tons tonne tonnes knot knots torr mmhg horsepower "
-    "calorie calories furlong furlongs".split()
+    "feet foot pound pounds celsius fahrenheit ton tons tonne tonnes horsepower calorie calories "
+    "furlong furlongs".split()
 )
 # A prefixed unit the table lacks: "gigapascals", "microseconds".
 _PREFIXED_UNIT = re.compile(

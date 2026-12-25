@@ -1,7 +1,8 @@
 """The one table of units a student or a step script may write.
 
-A unit is a dimension vector over (m, kg, s, currency, K) and an exact scale to
-the base units. Symbols are case-sensitive (``mPa`` is not ``MPa``); words are not.
+A unit is a dimension vector over (m, kg, s, currency, K, mol) and an exact
+scale to the base units. Symbols are case-sensitive (``mPa`` is not ``MPa``);
+words are not.
 """
 
 from __future__ import annotations
@@ -9,8 +10,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import cast
 
-Dims = tuple[int, int, int, int, int]
+Dims = tuple[int, int, int, int, int, int]
 
 
 @dataclass(frozen=True)
@@ -20,18 +22,25 @@ class Unit:
     text: str
 
 
-NO_DIMS: Dims = (0, 0, 0, 0, 0)
-_LENGTH: Dims = (1, 0, 0, 0, 0)
-_MASS: Dims = (0, 1, 0, 0, 0)
-_TIME: Dims = (0, 0, 1, 0, 0)
-CURRENCY_DIMS: Dims = (0, 0, 0, 1, 0)
-_TEMPERATURE: Dims = (0, 0, 0, 0, 1)
-_FORCE: Dims = (1, 1, -2, 0, 0)
-_PRESSURE: Dims = (-1, 1, -2, 0, 0)
-_ENERGY: Dims = (2, 1, -2, 0, 0)
-_POWER: Dims = (2, 1, -3, 0, 0)
-_VOLUME: Dims = (3, 0, 0, 0, 0)
+NO_DIMS: Dims = (0, 0, 0, 0, 0, 0)
+_LENGTH: Dims = (1, 0, 0, 0, 0, 0)
+_MASS: Dims = (0, 1, 0, 0, 0, 0)
+_TIME: Dims = (0, 0, 1, 0, 0, 0)
+CURRENCY_DIMS: Dims = (0, 0, 0, 1, 0, 0)
+_TEMPERATURE: Dims = (0, 0, 0, 0, 1, 0)
+_AMOUNT: Dims = (0, 0, 0, 0, 0, 1)
+_FREQUENCY: Dims = (0, 0, -1, 0, 0, 0)
+_SPEED: Dims = (1, 0, -1, 0, 0, 0)
+_FORCE: Dims = (1, 1, -2, 0, 0, 0)
+_PRESSURE: Dims = (-1, 1, -2, 0, 0, 0)
+_ENERGY: Dims = (2, 1, -2, 0, 0, 0)
+_POWER: Dims = (2, 1, -3, 0, 0, 0)
+_VOLUME: Dims = (3, 0, 0, 0, 0, 0)
 
+# US customary and other defined units, exact by definition.
+_INCH = Fraction("0.0254")
+_MILE = Fraction("1609.344")
+_POUND_FORCE = Fraction("4.4482216152605")
 _DAY = 86400
 _YEAR = Fraction(_DAY * 1461, 4)
 
@@ -41,8 +50,13 @@ _TABLE: tuple[tuple[Dims, Fraction | int, str, str], ...] = (
     (_LENGTH, Fraction(1, 1000), "mm", "millimeter millimeters millimetre millimetres"),
     (_LENGTH, Fraction(1, 100), "cm", "centimeter centimeters centimetre centimetres"),
     (_LENGTH, 1000, "km", "kilometer kilometers kilometre kilometres"),
+    (_LENGTH, _INCH, "", "inch inches"),
+    (_LENGTH, 36 * _INCH, "yd yds", "yard yards"),
+    (_LENGTH, _MILE, "mi", "mile miles"),
     (_MASS, 1, "kg", "kilogram kilograms"),
     (_MASS, Fraction(1, 1000), "g", "gram grams"),
+    (_MASS, Fraction("0.45359237"), "lb lbs", ""),
+    (_MASS, Fraction("0.028349523125"), "oz", "ounce ounces"),
     (_TIME, 1, "s", "sec secs second seconds"),
     (_TIME, Fraction(1, 1000), "ms", "millisecond milliseconds"),
     (_TIME, 60, "min", "mins minute minutes"),
@@ -51,24 +65,39 @@ _TABLE: tuple[tuple[Dims, Fraction | int, str, str], ...] = (
     (_TIME, 7 * _DAY, "", "week weeks"),
     (_TIME, _YEAR / 12, "", "month months"),
     (_TIME, _YEAR, "", "yr yrs year years"),
+    (_FREQUENCY, 1, "Hz", "hertz"),
+    (_FREQUENCY, 1000, "kHz", "kilohertz"),
+    (_SPEED, Fraction(1000, 3600), "", "kph"),
+    (_SPEED, Fraction(1852, 3600), "", "knot knots"),
     (_FORCE, 1, "N", "newton newtons"),
     (_FORCE, 1000, "kN", "kilonewton kilonewtons"),
+    (_FORCE, _POUND_FORCE, "lbf", ""),
     (_PRESSURE, 1, "Pa", "pascal pascals"),
     (_PRESSURE, 100, "hPa", "hectopascal hectopascals"),
     (_PRESSURE, 1000, "kPa", "kilopascal kilopascals"),
     (_PRESSURE, 10**6, "MPa", "megapascal megapascals"),
     (_PRESSURE, 10**5, "", "bar bars"),
     (_PRESSURE, 101325, "", "atm"),
+    (_PRESSURE, Fraction("133.322387415"), "mmHg", "mmhg"),
+    (_PRESSURE, Fraction(101325, 760), "", "torr"),
     (_ENERGY, 1, "J", "joule joules"),
     (_ENERGY, 1000, "kJ", "kilojoule kilojoules"),
     (_ENERGY, 10**6, "MJ", "megajoule megajoules"),
+    (_ENERGY, Fraction("4.184"), "cal", ""),
+    (_ENERGY, 4184, "kcal", "kilocalorie kilocalories"),
+    (_ENERGY, 3_600_000, "kWh", "kwh"),
+    (_ENERGY, Fraction("1.602176634e-19"), "eV", "electronvolt electronvolts"),
     (_POWER, 1, "W", "watt watts"),
     (_POWER, 1000, "kW", "kilowatt kilowatts"),
     (_POWER, 10**6, "MW", "megawatt megawatts"),
     (_VOLUME, Fraction(1, 1000), "L l", "liter liters litre litres"),
     (_VOLUME, Fraction(1, 10**6), "mL ml", "milliliter milliliters millilitre millilitres"),
+    (_VOLUME, 231 * _INCH**3, "gal", "gallon gallons"),
     (_TEMPERATURE, 1, "K", "kelvin kelvins"),
+    (_AMOUNT, 1, "mol", "mole moles"),
+    (_AMOUNT, 1000, "kmol", ""),
     (CURRENCY_DIMS, 1, "$", "usd dollar dollars"),
+    (CURRENCY_DIMS, Fraction(1, 100), "", "cent cents"),
     (NO_DIMS, 10**3, "", "thousand"),
     (NO_DIMS, 10**6, "", "million"),
     (NO_DIMS, 10**9, "", "billion bn"),
@@ -153,6 +182,7 @@ def parse_unit(text: str) -> Unit | None:
     expression = re.sub(
         r"\b(square|cubic)\s+([A-Za-z]+)", _powered, expression, flags=re.IGNORECASE
     )
+    expression = re.sub(r"\bper\s+cent\b", "percent", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bper\b", "/", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\s*\bsquared\b", "^2", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\s*\bcubed\b", "^3", expression, flags=re.IGNORECASE)
@@ -198,13 +228,13 @@ def parse_unit(text: str) -> Unit | None:
     if not factors or operator:
         return None
 
-    total = [0, 0, 0, 0, 0]
+    total = [0] * len(NO_DIMS)
     combined = Fraction(1)
     for dims, scale, power_of in factors:
         for index, exponent in enumerate(dims):
             total[index] += exponent * power_of
         combined *= scale**power_of
-    return Unit((total[0], total[1], total[2], total[3], total[4]), combined, text.strip())
+    return Unit(cast(Dims, tuple(total)), combined, text.strip())
 
 
 def conversion_factor(from_unit: Unit, to_unit: Unit) -> Fraction | None:
