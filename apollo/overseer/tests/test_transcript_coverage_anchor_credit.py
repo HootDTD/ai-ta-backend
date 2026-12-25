@@ -397,6 +397,22 @@ async def test_schema_rejection_downgrade_is_logged(caplog):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("first", ["Invalid schema 'enum' is not permitted", "429 Rate limit"])
+async def test_a_failed_grading_call_logs_the_class_only(caplog, first):
+    """Log the error class only."""
+    client = _client({"verdicts": [_item(1.0)]})
+    client.chat.completions.create.side_effect = [
+        RuntimeError(f"{first}: zebra-marker"),
+        RuntimeError("503: zebra-marker"),
+        RuntimeError("503: zebra-marker"),
+    ]
+    with caplog.at_level(logging.DEBUG), pytest.raises(CoverageGradingError):
+        await _run(client)
+    assert "zebra-marker" not in caplog.text
+    assert "transcript_coverage_call_failed error=RuntimeError kind=none" in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_transient_error_retries_with_the_enum_intact(caplog):
     """A 429/timeout/5xx says nothing about the schema. Downgrading on it would
     (a) silently grade that attempt under the unconstrained pre-P1.1 schema, so

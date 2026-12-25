@@ -640,3 +640,29 @@ def test_private_helpers_and_invalid_updates():
         )
         == "Only one?"
     )
+
+
+@pytest.mark.parametrize(
+    ("evidence", "reason", "turn", "length"),
+    [
+        ({"turn_id": 0, "quote": "zebra ... pressure"}, "quote_not_verbatim", "0", 18),
+        ({"turn_id": "0", "quote": "zebra marker"}, "bad_turn_id", "None", 12),
+        (None, "no_evidence", "None", 0),
+    ],
+    ids=["reworded", "bad_turn_id", "no_evidence"],
+)
+def test_a_rejected_quote_is_logged_by_reason_and_length(caplog, evidence, reason, turn, length):
+    caplog.set_level("DEBUG")
+
+    updates = unified._decode_updates(
+        {"tally_updates": [{"node_id": "a", "status": "tentative", "evidence": evidence}]},
+        valid_ids={"a"},
+        transcript=[("student", "zebra marker I use pressure")],
+    )
+
+    assert updates == ()
+    assert "zebra" not in caplog.text
+    assert (
+        f"apollo_question_evidence_rejected node_id=a status=tentative reason={reason} "
+        f"turn_id={turn} quote_len={length}" in caplog.text
+    )

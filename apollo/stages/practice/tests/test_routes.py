@@ -16,7 +16,7 @@ from apollo.persistence.stage_models import ProblemStepScript, StageAttempt
 from apollo.stages import practice
 from apollo.stages.practice.state import TURN_LIMIT, dump_state, load_state
 from apollo.stages.practice.tests import _builders, _env, _seed
-from apollo.stages.practice.tests._model import TurnModel
+from apollo.stages.practice.tests._model import TurnModel, written
 from apollo.stages.script_schema import StoredScript
 
 _Env = _env.Env
@@ -352,3 +352,18 @@ def test_a_character_postgres_cannot_store_is_dropped_not_a_500(
 
     assert response.status_code == 200, response.text
     assert env.messages(seeded.session_id)[1] == ("student", "4 m/s")
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("character", ["\x00", "\ud800"])
+def test_a_character_postgres_cannot_store_in_hoots_reply_is_dropped(
+    env: _Env, model: TurnModel, character: str, stream: bool
+) -> None:
+    seeded = env.seed()
+    model.replies.append(written(f"Keep {character}going."))
+
+    response = env.turn(seeded.session_id, "open", 0, stream=stream)
+
+    assert response.status_code == 200, response.text
+    assert env.messages(seeded.session_id) == [("apollo", "Keep going.")]
+    assert "Keep going." in response.text

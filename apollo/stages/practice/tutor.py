@@ -68,6 +68,7 @@ from apollo.stages.script_schema import (
     StoredStep,
     StoredSymbolicCheck,
 )
+from indexing.text_sanitization import storable_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -232,7 +233,7 @@ async def write_reply(
             break
         spent.append(result.usage)
         on_draft()
-        text = result.data["reply"]
+        text = storable_text(result.data["reply"])
         content, chips = render_sources(text, result.data.get("cited", []), turn.sources)
         violations = check_draft(text, chips, leaks, transition.stage, offered)
         if not violations and transition.stage != WALKTHROUGH:

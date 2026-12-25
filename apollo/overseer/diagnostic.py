@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from apollo.agent._llm import bounded_client
+from apollo.agent.structured_llm import error_label
 from apollo.overseer.narrative_consistency import enforce_narrative_consistency
 from apollo.overseer.topic_narrative import build_topic_narrative_prompt, sanitize_narrative
 from apollo.overseer.topic_score import TopicScoreResult
@@ -127,7 +128,7 @@ def generate_diagnostic(
             **exam_kwargs,
         )
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("diagnostic unexpected soft-fail: %s", exc)
+        _LOG.warning("diagnostic unexpected soft-fail: error=%s kind=%s", *error_label(exc))
         return _UNAVAILABLE_NARRATIVE, None
 
 
@@ -203,7 +204,7 @@ def _generate_diagnostic(
         )
         raw_narrative = resp.choices[0].message.content or ""
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("diagnostic LLM soft-fail: %s", exc)
+        _LOG.warning("diagnostic LLM soft-fail: error=%s kind=%s", *error_label(exc))
         return _legacy_narrative(
             _UNAVAILABLE_NARRATIVE,
             coverage=coverage,
@@ -222,7 +223,7 @@ def _generate_diagnostic(
             )
             return _flatten_topic_feedback(feedback), feedback
         except Exception as exc:  # noqa: BLE001
-            _LOG.warning("diagnostic JSON soft-fail: %s", exc)
+            _LOG.warning("diagnostic JSON soft-fail: error=%s kind=%s", *error_label(exc))
 
     return _legacy_narrative(
         raw_narrative,

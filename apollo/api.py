@@ -11,13 +11,14 @@ structured JSON response — NO FALLBACK behavior, just visible failure.
 from __future__ import annotations
 
 import logging
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.agent.structured_llm import error_label
 from apollo.auth_deps import (
     require_course_member,
     require_course_teacher,
@@ -52,6 +53,7 @@ from apollo.handlers.chat_stream import (
 )
 from apollo.handlers.chat_stream import (
     TurnSessionOpener,
+    _lookup_exception_handler,
     get_turn_session_opener,
     stream_chat_turn,
 )
@@ -239,18 +241,31 @@ async def get_session(
 async def chat(
     session_id: int,
     body: ChatRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db_session),
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
-) -> dict:
+) -> Any:
     await guard_teach_route(db, session_id=session_id, check_practised=True, check_withdrawn=True)
-    return await handle_chat(
-        db=db,
-        neo=neo,
-        session_id=session_id,
-        message=body.message,
-        ask_hoot=body.ask_hoot,
-    )
+    try:
+        return await handle_chat(
+            db=db,
+            neo=neo,
+            session_id=session_id,
+            message=body.message,
+            ask_hoot=body.ask_hoot,
+        )
+    except Exception as exc:
+        if _lookup_exception_handler(request.app, exc) is not None:
+            raise
+        # Handled here so that only the class and kind are logged. The response is
+        # the one the web server would have sent.
+        _LOG.error(
+            "apollo_chat_turn_failed session_id=%s error=%s kind=%s",
+            session_id,
+            *error_label(exc),
+        )
+        return PlainTextResponse("Internal Server Error", status_code=500)
 
 
 @router.post("/sessions/{session_id}/chat/stream")
@@ -768,7 +783,6 @@ async def coverage_grading_handler(request: Request, exc: CoverageGradingError) 
             "coverage_grading_failed",
             "Grading is temporarily unavailable. Please try again in a moment.",
             stage=exc.stage,
-            last_error=exc.last_error,
         ),
     )
 

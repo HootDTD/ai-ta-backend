@@ -103,6 +103,9 @@ idea text; all script text for the writer also loses withheld formula names
 - Prompt shas are pinned in `test_tutor_prompt.py` and
   `test_tutor_prompt_stages.py`.
 
+- The writer's reply is passed through `storable_text` before it is checked,
+  stored or streamed, so a NUL or unpaired surrogate cannot fail the turn.
+
 ## Env flags
 
 None.

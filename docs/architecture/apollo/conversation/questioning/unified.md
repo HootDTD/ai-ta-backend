@@ -13,7 +13,7 @@ related:
   - apollo/conversation/agent/output-filter
   - apollo/ontology/graph
   - apollo/schemas/problem
-last_verified: 2026-12-06
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -51,7 +51,8 @@ reference nodes **ordered graded-first, each flagged `graded`** + edges +
 model from `APOLLO_UNIFIED_QUESTION_MODEL`; `reasoning_effort` for reasoning models
 via `_is_reasoning_model`) runs on a thread. `_decode`/`_decode_updates` validate
 tally updates — every non-`missing` update needs a `_verbatim_span` hit inside the
-cited student turn; a rejected quote is logged (`apollo_question_evidence_rejected`).
+cited student turn; a rejected quote is logged (`apollo_question_evidence_rejected`: node id, status,
+reason code, turn id and the quote's length).
 The policy is re-resolved WITH this turn's updates; `questioning/challenge`'s
 `resolve` then gets first refusal on a self-declared `done` (P3.2 L2b); an empty
 `askable_ids` forces `done`. `_resolve_served_reply` then picks what is served, spending **at most one**

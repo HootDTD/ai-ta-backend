@@ -59,6 +59,18 @@ class StructuredLLMError(Exception):
         super().__init__(f"{kind}: {self.detail}")
 
 
+def error_label(exc: BaseException) -> tuple[str, str]:
+    """``(class name, kind)`` of a failure, for a log line.
+
+    Never the exception's own text or traceback. ``kind`` is that of the ``StructuredLLMError`` behind ``exc``, else
+    ``none``.
+    """
+    cause: BaseException | None = exc
+    while cause is not None and not isinstance(cause, StructuredLLMError):
+        cause = cause.__cause__ or cause.__context__
+    return type(exc).__name__, cause.kind if cause else "none"
+
+
 def call_structured(
     *,
     purpose: str,

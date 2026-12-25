@@ -12,7 +12,7 @@ related:
   - apollo/overseer/aside-penalty
   - apollo/overseer/rubric
   - apollo/conversation/handlers/done
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -86,7 +86,7 @@ The helper returns citation-only `{doc_id, label, page, upload_id, source_url, s
 
 - **Soft-fail:** an LLM exception yields the fixed unavailable narrative; a
   JSON parse/validation failure preserves the same completion's raw text as the
-  legacy narrative. Both return null feedback and never raise into grading.
+  legacy narrative. Both return null feedback, never raise, and log class and kind only.
 - **Quotes are code-gated:** a quote survives only when it exactly equals the
   gated `evidence_span` for its canonical topic and is already sanitizer-clean;
   otherwise it becomes null.

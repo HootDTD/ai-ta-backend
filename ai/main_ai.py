@@ -170,8 +170,8 @@ def check_question_relevance(
                     "off_topic_portion": cleaned,
                     "reason": str(data.get("reason", "")),
                 }
-    except Exception:
-        log.error("Subject relevance guard failed", exc_info=True)
+    except Exception as exc:
+        log.error("Subject relevance guard failed: %s", type(exc).__name__)
     # Fail open so that legitimate questions are not blocked if the guard fails.
     return fail_open
 
@@ -349,8 +349,8 @@ def _score_and_answer_snippet(
         )
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
-    except Exception:
-        log.error("Merged score+answer LLM call failed for snippet %s", marker, exc_info=True)
+    except Exception as exc:
+        log.error("Merged score+answer LLM call failed for snippet %s: %s", marker, type(exc).__name__)
         data = {}
 
     # --- score fields ---
@@ -410,8 +410,8 @@ def extract_keywords(question: str, subject: str | None = None) -> str:
             temperature=0,
         )
         summary = (resp.choices[0].message.content or "").strip()
-    except Exception:
-        log.error("Keyword extraction LLM call failed", exc_info=True)
+    except Exception as exc:
+        log.error("Keyword extraction LLM call failed: %s", type(exc).__name__)
         summary = ""
 
     if not summary:
@@ -464,8 +464,8 @@ def filter_keywords_by_subject(
                 candidates.append(cleaned)
                 if len(candidates) >= 20:
                     break
-    except Exception:
-        log.error("Keyword filtering LLM call failed (generate step)", exc_info=True)
+    except Exception as exc:
+        log.error("Keyword filtering LLM call failed (generate step): %s", type(exc).__name__)
         candidates = []
 
     if not candidates:
@@ -516,8 +516,8 @@ def filter_keywords_by_subject(
                     continue
                 seen_terms.add(cleaned.lower())
                 ranked.append({"term": cleaned, "relevance": score_val})
-    except Exception:
-        log.error("Keyword filtering LLM call failed (rank step)", exc_info=True)
+    except Exception as exc:
+        log.error("Keyword filtering LLM call failed (rank step): %s", type(exc).__name__)
         ranked = []
 
     if not ranked:
@@ -705,8 +705,8 @@ def filter_general_terms(
 
         return filtered_terms
 
-    except Exception:
-        log.error("General term filter LLM call failed", exc_info=True)
+    except Exception as exc:
+        log.error("General term filter LLM call failed: %s", type(exc).__name__)
         # If the filter fails, return original terms to avoid breaking the pipeline
         return terms
 
@@ -740,8 +740,8 @@ def propose_synonyms(
         )
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
-    except Exception:
-        log.error("Synonym proposal LLM call failed", exc_info=True)
+    except Exception as exc:
+        log.error("Synonym proposal LLM call failed: %s", type(exc).__name__)
         data = {}
 
     mapping: Dict[str, Any] = {}
@@ -817,8 +817,8 @@ def extract_and_filter_keywords(
         )
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
-    except Exception:
-        log.error("Merged keyword extraction+filtering LLM call failed", exc_info=True)
+    except Exception as exc:
+        log.error("Merged keyword extraction+filtering LLM call failed: %s", type(exc).__name__)
         return question.strip(), []
 
     context_summary = str(data.get("context_summary", "")).strip()
@@ -1063,8 +1063,8 @@ def _prepare_solve_prompt(
             for i, future in futures:
                 try:
                     combined_results[i] = future.result()
-                except Exception:
-                    log.error("Parallel snippet processing failed", exc_info=True)
+                except Exception as exc:
+                    log.error("Parallel snippet processing failed: %s", type(exc).__name__)
                     combined_results[i] = {
                         "marker": "?",
                         "page": None,

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, TypedDict
 
 from apollo.agent._llm import bounded_client
+from apollo.agent.structured_llm import error_label
 from apollo.errors import CoverageGradingError
 from apollo.ontology import KGGraph
 from apollo.overseer.coverage_contract import (
@@ -977,6 +978,7 @@ async def _adjudicate_verdicts(
             break
         except Exception as exc:  # noqa: BLE001 — provider errors (429/timeout/5xx)
             provider_error = repr(exc)
+            _LOG.warning("transcript_coverage_call_failed error=%s kind=%s", *error_label(exc))
             if credit_enum and _is_schema_rejection(exc):
                 # Deterministic, not transient: this provider will reject the
                 # enum on every call, so drop it here, latch it off for the
@@ -985,9 +987,7 @@ async def _adjudicate_verdicts(
                 credit_enum = False
                 _latch_credit_enum_unsupported()
                 attempts_left += _SCHEMA_DOWNGRADE_EXTRA_ATTEMPT
-                _LOG.warning(
-                    "transcript_coverage_credit_enum_downgraded last_error=%s", provider_error
-                )
+                _LOG.warning("transcript_coverage_credit_enum_downgraded")
     if raw is None:
         # Terminal provider failure surfaces as the structured grading error
         # (handled in apollo/api.py) instead of a raw OpenAI exception → 500.
