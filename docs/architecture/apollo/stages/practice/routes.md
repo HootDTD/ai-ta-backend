@@ -28,7 +28,8 @@ stub: false
   `require_session_owner`, then `require_stage_session(stages=PRACTICE_STAGES,
   write=True)`; for the stream both run before the 200.
 - Response: `{reply: {id, content, citations}, practice, recap?}`; `recap` only
-  on the turn that finishes the problem.
+  on the turn that finishes the problem. Each `practice.steps` item is
+  `{index, name, status, misses}`; `misses` is the tries charged on the step.
 - A failed model call is 503 `tutor_unavailable` with `student_message:
   {id, turn_index}` (never the text), or null when nothing was stored.
 - SSE events: `received {session_id}`, `working {stage:

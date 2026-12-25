@@ -47,6 +47,7 @@ from apollo.stages.practice.leak_checks import (
     check_draft,
     leak_context,
     names_withheld,
+    places_a_given,
     scrub_for_student,
     scrub_script_text,
     states_open_value,
@@ -94,6 +95,8 @@ _COACHED_OPENING = "How will you approach this problem? Tell me your plan before
 _UNVERIFIABLE = "I can't check this step on your route; I'll check your final answer"
 _CHOOSE = "Choose the relation and the inputs, say why, and compute."
 _HINT_OFFER = "Use the hint button when you want a hint."
+_WRONG_VALUE = "A value you gave is not right."
+_PLAN_ASK = "Tell me your plan for reaching the answer."
 _REASON_OWED = (
     "Your result for this step is accepted. Only the reason is missing: "
     "say why that relation and those numbers apply."
@@ -215,6 +218,7 @@ async def write_reply(
         transition.stage,
         writer_text=_writer_text(payload),
         hinted_step=transition.hint_step,
+        shown_steps=transition.closed_steps,
     )
     violations: list[str] = []
     for draft in (1, 2):
@@ -358,17 +362,24 @@ def _guided_step(
     name only once revealed. The why of a step to be explained can state the
     explanation, so it waits for a hint or for the step to close."""
     step, own = turn.script.steps[position], state.steps[position]
+    leaks = _leak_context(turn, state, GUIDED)
+
+    def unplaced(text: str) -> str | None:
+        kept = clean(text)
+        return None if kept is None or places_a_given(kept, leaks) else kept
+
     asks_why = any(isinstance(check, StoredIdeaCheck) for check in step.checks)
     held = asks_why and not own.hints and position not in state.done_steps
     return _present(
         {
             "number": position + 1,
             "name": clean(state.step_names[position]),
-            "why": None if held else clean(step.why),
+            "why": None if held else unplaced(step.why),
             "nudge": clean(step.hints.nudge) if own.nudged else None,
             "formula_name": clean(step.formula.name) if own.formula_revealed else None,
-            "usual_mistake": clean(step.usual_mistake) if say_mistake == position else None,
+            "usual_mistake": unplaced(step.usual_mistake) if say_mistake == position else None,
             "owes_reason": own.needs_reason or None,
+            "may_place_values": bool(own.hints) or None,
         }
     )
 
@@ -469,6 +480,7 @@ def _coached_payload(transition: Transition, turn: TurnContext) -> dict[str, Any
             "problem": turn.problem.problem_text,
             "plan": transition.plan,
             "plan_failing_quote": transition.plan_failing_quote,
+            "wrong_value": transition.wrong_value or None,
             "done_steps": [
                 name for done in state.done_steps if (name := clean(state.step_names[done]))
             ],
@@ -693,6 +705,7 @@ def _leak_context(
     *,
     writer_text: str = "",
     hinted_step: int | None = None,
+    shown_steps: Sequence[int] = (),
 ) -> LeakContext:
     if stage == COACHED:  # what was typed stays usable for the whole attempt
         said = [turn.attempt_text]
@@ -706,6 +719,7 @@ def _leak_context(
         student_text="\n".join([*said, turn.student_message]),
         writer_text=writer_text,
         hinted_step=hinted_step,
+        shown_steps=shown_steps,
     )
 
 
@@ -1023,19 +1037,26 @@ def _fixed_reply(transition: Transition) -> str | None:
     if transition.kind == "unverifiable":
         return _UNVERIFIABLE
     if transition.kind == "hint_offer":
-        state = transition.state
-        # No hint is left because nothing but the why is missing. Coached has no
-        # step in play, so every undone step must owe only that.
-        if state.current is None:
-            undone = (s for n, s in enumerate(state.steps) if n not in state.done_steps)
-            if all(step.needs_reason for step in undone):
-                return _REASONS_OWED
-        elif state.steps[state.current].needs_reason:
-            return _REASON_OWED
-        return _offer_line(transition)
+        line = _hint_offer_reply(transition)
+        if transition.wrong_value:
+            return f"{_WRONG_VALUE} {_PLAN_ASK}\n\n{line}"
+        return line
     if transition.kind == "open" and transition.stage == COACHED:
         return _COACHED_OPENING
     return None
+
+
+def _hint_offer_reply(transition: Transition) -> str | None:
+    state = transition.state
+    # No hint is left because nothing but the why is missing. Coached has no
+    # step in play, so every undone step must owe only that.
+    if state.current is None:
+        undone = (s for n, s in enumerate(state.steps) if n not in state.done_steps)
+        if all(step.needs_reason for step in undone):
+            return _REASONS_OWED
+    elif state.steps[state.current].needs_reason:
+        return _REASON_OWED
+    return _offer_line(transition)
 
 
 def fallback_reply(transition: Transition, turn: TurnContext) -> str:
@@ -1130,6 +1151,8 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
     coached = transition.stage == COACHED
     closed = transition.kind != "open" and bool(transition.closed_steps)
     lines: list[str | None] = []
+    if transition.wrong_value:
+        lines.append(_WRONG_VALUE)
     if transition.plan:
         quote = transition.plan_failing_quote
         lines.append(_PLAN_LINES[transition.plan])

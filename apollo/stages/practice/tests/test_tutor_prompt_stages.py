@@ -20,11 +20,11 @@ from apollo.stages.practice.tests.test_tutor_payload import _SCRIPTS
     [
         (
             tutor_prompt.GUIDED_WRITER_SYSTEM,
-            "d124198f5ecaebaae6e08554d2953b4e81827fb3a8b7d98176a68a52076422c2",
+            "1cdeb40e106a60fb435d87cf0c9826e9059d7b36e5dd0de98d86c72a497e6ddc",
         ),
         (
             tutor_prompt.COACHED_WRITER_SYSTEM,
-            "30c54a540c6bb9e78918fff29f6c6c4057efec2d919ce47b9dfcaa5de9292a3f",
+            "871564f8df94b79cfc6403f98c249bbe53a1c1b85f95fc569b493c1042538939",
         ),
         (
             tutor_prompt.GUIDED_JUDGE_SYSTEM,
@@ -51,7 +51,7 @@ def _names(schema: dict[str, Any]) -> set[str]:
 @pytest.mark.parametrize(
     ("stage", "codes"),
     [
-        (GUIDED, ("number", "symbolic", "token_run", "citation", "formula")),
+        (GUIDED, ("number", "symbolic", "token_run", "citation", "formula", "placement")),
         (COACHED, ("number", "symbolic", "token_run", "citation", "formula", "next_step")),
     ],
 )

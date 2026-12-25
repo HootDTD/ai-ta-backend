@@ -226,7 +226,9 @@ def _read_step(
     touched |= {
         index
         for index, check in enumerate(checks)
-        if not isinstance(check, StoredIdeaCheck) and check.symbol in readings.named_symbols
+        if not isinstance(check, StoredIdeaCheck)
+        # A value held against the step on the judge's own number is one it gave.
+        and (check.symbol in readings.named_symbols or check.symbol in marks.wrong_numbers)
     }
     worked = bool(credited or touched)
     # A number in a check's unit may only repeat a given: it can be asked about,
@@ -411,9 +413,21 @@ def _answer(
         )
 
     quote = judge.plan_failing_quote if said == "fails" else None
+    matched = judge.matched_step if judge.matched_step in reads else None
     if planning and not progress:
+        # No try before a plan, but what would cost one after it is said to be wrong.
+        wrong = False
+        if matched is not None:
+            marks = _charge(state, script, reads, readings, matched, True).marks
+            wrong = bool(marks.wrong_numbers) or (marks.wrong_symbolic and not marks.met)
         if kind == "give_up":
-            return Transition(state=same, stage=COACHED, kind="hint_offer", offer=_offer(same))
+            return Transition(
+                state=same,
+                stage=COACHED,
+                kind="hint_offer",
+                offer=_offer(same),
+                wrong_value=wrong,
+            )
         new_plan = Plan(
             stated=plan.stated or said in ("reaches", "fails"), accepted=said == "reaches"
         )
@@ -424,9 +438,9 @@ def _answer(
             kind="plan",
             plan=said or "unclear",
             plan_failing_quote=quote,
+            wrong_value=wrong,
         )
 
-    matched = judge.matched_step if judge.matched_step in reads else None
     target = matched
     if target is None and kind == "give_up":
         target = next(iter(reads))

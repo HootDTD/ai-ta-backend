@@ -54,7 +54,10 @@ imports it only inside `read_message` and `decide`.
   `unclear` included, stores no reason. A student who starts working without a
   plan is not on a plan turn unless the judge reads that message as one.
 - **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
-  words, anything else waits. No miss, and a give-up offers a hint. A credited
+  words, anything else waits. No miss, and a give-up offers a hint. On such a
+  free turn, a value (or expression) of `matched_step` that would cost a try after
+  a plan sets `Transition.wrong_value`: Hoot says it is wrong, gives no value, and
+  no try, state or kind changes (owner decision, 2026-12-24). A credited
   result also starts the attempt. While no step is done, an unaccepted plan may
   be restated.
 - **A judge-accepted value is progress** (owner decision, 2026-12-24), exactly as

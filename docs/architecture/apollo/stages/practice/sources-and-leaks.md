@@ -34,14 +34,15 @@ The one model call is `draft_check`; everything else here is code.
 ### Leak checks (`leak_checks.py`)
 
 - `leak_context(script, state, *, stage, problem, student_text="",
-  writer_text="", withhold_answer=False, hinted_step=None) -> LeakContext`, from
+  writer_text="", withhold_answer=False, hinted_step=None, shown_steps=()) ->
+  LeakContext`, from
   the state **after** the turn's transition. Walkthrough also reveals the current
   step's inputs.
 - `check_draft(reply, citations, context, stage, offered_ids)`
   returns codes: `number` (reply or a chip excerpt), `symbolic`, `token_run`
   (8 tokens of a withheld worked line or idea text), `citation` (an `[Sn]` not
   offered), `formula` (a withheld name in the reply or a chip's excerpt, label,
-  file or section).
+  file or section), `placement` (Guided, below).
 - `scrub_script_text(text, context)`: the text, or `None` when it states an open
   number. For the judge, which must read formula names and idea text.
 - `scrub_for_student(text, context)`: also `None` when it names a withheld
@@ -61,6 +62,16 @@ not otherwise visible. Text over `MAX_TEXT_CHARS` counts as a leak.
 Not seen: spelled-out numbers, digits given one by one, unevaluated arithmetic,
 values derived from the student's own, too-coarse roundings, an expression
 outside a math span or an `=` clause.
+
+### Placing givens (Guided only)
+
+Before a hint on the step in play (and unless it owes only a reason),
+`LeakContext.unplaced` holds its given, constant and material inputs.
+`places_a_given` flags "v1 = 2", "v1 is 2", "2 m/s for v1", a math span with a
+given and an `=`, or with two givens. Free: an earlier step's result, a value the
+student typed, one the problem statement places itself, and the inputs of
+`shown_steps` (closed this turn, their worked lines quotable). Placing in words
+("the upstream speed") is left to the prompt.
 
 ### Formulas and the next step (Guided and Coached only)
 

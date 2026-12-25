@@ -39,6 +39,7 @@ from apollo.stages.practice.state import (
     StepState,
     build_summary,
 )
+from apollo.stages.rounding import accept
 from apollo.stages.script_schema import (
     StoredIdeaCheck,
     StoredNumericCheck,
@@ -100,6 +101,12 @@ _PLAIN_NUMBER = re.compile(r"[-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?")
 # "P2 =": a name, not the writing of a unit.
 _NAMED = re.compile(r"[a-z]+_?\d*\s*[=≈]")
 _UNIT_TEXT = re.compile(r"[a-z%$€£°µμω]")
+# "and a half", "one 1/2", "2 1/2".
+_MIXED = (
+    r"(?:\band\b|&)\s+(?:(?:a|an|one|two|three)\s+)?"
+    r"(?:half\b|halves\b|third|quarter|fourth|fifth|\d+\s*/)"
+    r"|(?:\b(?:one|two|three)|\d)\s+\d+\s*/\s*\d"
+)
 _QUOTE_MARKS = str.maketrans(
     {**dict.fromkeys("‘’ʼ′", "'"), **dict.fromkeys("“”", '"'), **dict.fromkeys("‐‑‒–—―−", "-")}
 )
@@ -121,7 +128,9 @@ class StatedValue(_JudgeModel):
     how the judge says it compares with the saved value. ``number`` is "" once the
     quote has failed, and code then reads the raw message. After ``verify_quotes``
     a "same" item also keeps its number in ``claimed``, which can only accept, and
-    its ``quote`` is "" when it does not point at the student's words."""
+    its ``quote`` is "" when it does not point at the student's words. A
+    "different" item that points at them but lost its ``number`` keeps it in
+    ``disputed``, which can only charge."""
 
     check: int
     number: str
@@ -129,6 +138,7 @@ class StatedValue(_JudgeModel):
     quote: str
     verdict: Said = "unclear"
     claimed: str | None = None
+    disputed: str | None = None
 
 
 class StepReason(_JudgeModel):
@@ -236,6 +246,7 @@ class Transition:
     plan: PlanVerdict | None = None
     plan_failing_quote: str | None = None
     step: int | None = None  # Coached: the step ``verdicts`` and ``asks`` are about
+    wrong_value: bool = False  # Coached: wrong work no try is charged for
 
 
 def refuse(
@@ -450,12 +461,15 @@ def _judged_numbers(
         if reading and numeric_cell(reading, said) == "accept":
             answered.add(check.symbol)
             used.add(_written(reading))
-        elif len(items) == 1 and (agreed := _agreed(items[0], raw, check, read, taken)):
-            judged[index] = agreed
+        elif len(items) == 1 and (
+            settled := _agreed(items[0], raw, check, read, taken)
+            or _disputed(items[0], raw, read, taken)
+        ):
+            judged[index] = settled
             # Not added to ``answered``: a later check that states this value would
             # then read as wrong, and be charged, instead of as this one's.
-            if agreed.reading and numeric_cell(agreed.reading, "same") == "accept":
-                used.add(_written(agreed.reading))
+            if settled.reading and numeric_cell(settled.reading, settled.said) == "accept":
+                used.add(_written(settled.reading))
     return judged
 
 
@@ -475,7 +489,7 @@ def _agreed(
     if number is None:
         return None
     unit = item.unit.strip()
-    text = number if number.endswith(unit) else f"{number} {unit}"
+    text = _with_unit(number, unit)
     right = raw if raw and raw.is_accepted else None
     reading = right
     if _reads(number):
@@ -490,7 +504,63 @@ def _agreed(
         return None
     if reading and _written(reading) in taken:
         return None
-    return _Judged(reading, "same", text.strip())
+    return _Judged(reading, "same", text)
+
+
+def _disputed(
+    item: StatedValue,
+    raw: NumericVerdict | None,
+    read: Callable[[str], NumericVerdict],
+    taken: set[str],
+) -> _Judged | None:
+    """The judge's "different" charged on its own number: a wrong fraction, or a
+    number in words, costs what a wrong plain number does.
+
+    ``None`` leaves the free re-ask: code must read that number as a clear miss,
+    and neither the message nor the quote as a right value.
+    """
+    number = item.disputed
+    if number is None or not _reads(number) or not _restates(number, item.quote):
+        return None
+    if raw and (raw.is_accepted or raw.outcome == "too_coarse"):
+        return None
+    unit = item.unit.strip()
+    text = _with_unit(number, unit)
+    own = read(text)
+    if numeric_cell(own, "different") != "charge" or _written(own) in taken:
+        return None
+    if read(item.quote).is_accepted:
+        return None
+    # A right number under a unit the student did not write is not their miss.
+    if unit and _plain(unit) not in _plain(item.quote) and read(number).is_accepted:
+        return None
+    return _Judged(own, "different", text)
+
+
+def _restates(number: str, quote: str) -> bool:
+    """Whether ``number`` can be what the quote says: the judge must not report
+    other digits than the student wrote. A quote all in words contradicts nothing,
+    and a decimal may round a value in it, as "0.67" does "2/3"."""
+    words, part = _NAMED.sub("", _plain(quote)), _plain(number)
+    if not re.search(r"\d", words) or re.search(_whole(part), words):
+        return True
+    if not _PLAIN_NUMBER.fullmatch(part):  # "sqrt(3)" for "the square root of 3"
+        return set(re.findall(r"\d+", part)) <= set(re.findall(r"\d+", words))
+    values = [value for found in find_numbers(quote) for value, _ in found.readings]
+    if constant := read_constant(quote):
+        values.append(constant[0])
+    return any(
+        accept(value, written, quantum, Decimal(0))
+        for found in find_numbers(number)
+        # The finest reading only: "200" must not round "194" by its trailing zeros.
+        for written, quantum in found.readings[:1]
+        for value in values
+    )
+
+
+def _with_unit(number: str, unit: str) -> str:
+    """The judge's number and unit as one text; it may repeat the unit in both."""
+    return (number if number.endswith(unit) else f"{number} {unit}").strip()
 
 
 def _reads(number: str) -> bool:
@@ -571,10 +641,24 @@ def _is_transcribed(item: StatedValue, message: str) -> bool:
     return not re.search(r"\d", words) or re.search(_whole(number), words) is not None
 
 
+def _is_piece(number: str, message: str) -> bool:
+    """Whether ``number`` may be only a piece of what the student wrote: the message
+    holds a mixed number, or ``number`` stands inside a calculation, as "1/2" does in
+    "1 and a 1/2", "3 x 1/2" and "1/2 squared"."""
+    said, part = _plain(message), re.escape(_plain(number))
+    before = r"(?:\d\)?\s*(?:(?:[+*×·^&-]|x\b|times\b|plus\b|minus\b)\s*)?\(?|\bhalf of )"
+    after = r"\)?\s*(?:[+*×·^]|-\s*\d|x\s*\d|squared\b|cubed\b|times\b|of\b)"
+    pieces = (_MIXED, before + part, part + after)
+    return any(re.search(pattern, said) for pattern in pieces)
+
+
 def _checked(item: StatedValue, message: str) -> StatedValue:
     update: dict[str, object] = {}
     if not _is_transcribed(item, message):
         update = {"number": "", "verdict": "unclear"}
+        if item.verdict == "different" and _points(item, message):
+            if not _is_piece(item.number, message):
+                update["disputed"] = item.number
     if item.verdict == "same":
         update |= {"claimed": item.number, "quote": item.quote if _points(item, message) else ""}
     return item.model_copy(update=update)
@@ -643,20 +727,13 @@ def decide(
     ``retry`` is decided as the action of the turn it re-runs. ``judge`` has
     been through ``verify_quotes``.
     """
-    if action == "more_help":
-        result = _drop_down(state, script, stage)
-    elif stage == COACHED:
-        from apollo.stages.practice.coached import decide_coached  # it imports this module
-
-        result = decide_coached(state, script, action, readings, judge)
-    elif action == "open":
-        result = _open_in_order(state, script, stage)
-    elif action == "answer" and readings is not None:
-        result = _answer_in_order(state, script, stage, readings, judge)
-    elif action == "hint" and stage == GUIDED:
-        result = _hint_guided(state)
-    else:
-        raise ValueError(f"stage {stage} has no transition for {action!r}")
+    result = _transition(state, script, stage, action, readings, judge)
+    free = not (result.miss or result.wrong_value)
+    if judge and free and any(item.disputed for item in judge.stated):
+        # A disputed number that costs nothing is as if it had never been read.
+        stated = [item.model_copy(update={"disputed": None}) for item in judge.stated]
+        judge = judge.model_copy(update={"stated": stated})
+        result = _transition(state, script, stage, action, readings, judge)
     _LOG.info(
         "apollo_practice_decision stage=%s step=%s kind=%s miss=%s closed=%s",
         stage,
@@ -666,6 +743,29 @@ def decide(
         list(result.closed_steps),
     )
     return result
+
+
+def _transition(
+    state: PracticeState,
+    script: StoredScript,
+    stage: int,
+    action: Action,
+    readings: Readings | None,
+    judge: JudgeResult | None,
+) -> Transition:
+    if action == "more_help":
+        return _drop_down(state, script, stage)
+    if stage == COACHED:
+        from apollo.stages.practice.coached import decide_coached  # it imports this module
+
+        return decide_coached(state, script, action, readings, judge)
+    if action == "open":
+        return _open_in_order(state, script, stage)
+    if action == "answer" and readings is not None:
+        return _answer_in_order(state, script, stage, readings, judge)
+    if action == "hint" and stage == GUIDED:
+        return _hint_guided(state)
+    raise ValueError(f"stage {stage} has no transition for {action!r}")
 
 
 def _open_in_order(state: PracticeState, script: StoredScript, stage: int) -> Transition:
@@ -685,10 +785,16 @@ def _open_in_order(state: PracticeState, script: StoredScript, stage: int) -> Tr
 
 
 def next_hint(step: StepState) -> HintLevel | None:
-    """The Guided hint level still to give; a step that only owes a reason has none."""
-    if step.formula_revealed or step.needs_reason:
+    """The Guided hint level still to give; a step that only owes a reason has none.
+
+    A student who named the formula still has the nudge to ask for: a hint is what
+    lets Hoot say which values go where.
+    """
+    if step.needs_reason:
         return None
-    return "formula" if step.nudged else "nudge"
+    if not step.nudged:
+        return "nudge"
+    return None if step.formula_revealed else "formula"
 
 
 def _with_hint(step: StepState, level: HintLevel) -> StepState:
@@ -982,7 +1088,8 @@ def _answer_in_order(
     hint = say_now = None
     hints_used = state.hints_used
     if guided and miss:
-        if outcome is None and (hint := next_hint(stepped)):
+        # A miss gives no hint once the formula is named; the student may ask.
+        if outcome is None and not stepped.formula_revealed and (hint := next_hint(stepped)):
             stepped = _with_hint(stepped, hint)
             hints_used += 1
         if not stepped.mistake_said:

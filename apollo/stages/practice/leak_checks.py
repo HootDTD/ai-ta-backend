@@ -91,6 +91,15 @@ class UnearnedStep:
 
 
 @dataclass(frozen=True)
+class Given:
+    """A given of the step in play: which term it goes into is a hint's to tell."""
+
+    symbol: str
+    value: Decimal
+    unit: Unit | None
+
+
+@dataclass(frozen=True)
 class LeakContext:
     """``writer_text`` is the plain text sent to the reply writer this turn."""
 
@@ -104,6 +113,7 @@ class LeakContext:
     withheld_names: tuple[str, ...] = ()
     withheld_formulas: tuple[WithheldFormula, ...] = ()
     unearned_steps: tuple[UnearnedStep, ...] = ()  # Coached without a hint this turn
+    unplaced: tuple[Given, ...] = ()  # Guided, before a hint on the step in play
 
 
 def leak_context(
@@ -116,11 +126,13 @@ def leak_context(
     writer_text: str = "",
     withhold_answer: bool = False,
     hinted_step: int | None = None,
+    shown_steps: Sequence[int] = (),
 ) -> LeakContext:
     """What is withheld and what may be said, given ``state`` after this turn's transition.
 
     ``withhold_answer`` keeps the final answer withheld even once its step is closed.
-    ``hinted_step`` is the step a hint of this turn names.
+    ``hinted_step`` is the step a hint of this turn names. ``shown_steps`` closed
+    this turn: their worked lines may be quoted, so their inputs are free to place.
 
     ``student_text`` is the caller's choice and exempts what it holds: in Guided the
     student's messages of the current step, in Coached every message of the attempt,
@@ -161,7 +173,12 @@ def leak_context(
             if position not in done
         )
 
+    unplaced: tuple[Given, ...] = ()
+    if stage == GUIDED:
+        unplaced = _unplaced(script, state, problem, student_text, shown_steps)
+
     return LeakContext(
+        unplaced=unplaced,
         open_checks=tuple(open_checks),
         given=frozenset(given),
         closed=frozenset(closed),
@@ -171,6 +188,75 @@ def leak_context(
         withheld_names=names,
         withheld_formulas=formulas,
         unearned_steps=unearned,
+    )
+
+
+def _unplaced(
+    script: StoredScript,
+    state: PracticeState,
+    problem: ProblemFacts,
+    student_text: str,
+    shown_steps: Sequence[int],
+) -> tuple[Given, ...]:
+    """The givens of the step in play that Hoot may not yet put into its terms.
+
+    Free: an earlier step's result, a value the student typed, and one the problem
+    statement itself places.
+    """
+    if state.current is None:
+        return ()
+    own = state.steps[state.current]
+    if own.hints or own.needs_reason:
+        return ()
+    givens = tuple(
+        Given(item.symbol, Decimal(item.value), parse_unit(item.unit) if item.unit else None)
+        for item in script.steps[state.current].inputs
+        if item.source.kind != "step"
+    )
+    free = {value for number in find_numbers(student_text) for value, _ in number.readings}
+    free |= _placed(problem.problem_text, givens)
+    free |= {Decimal(item.value) for n in shown_steps for item in script.steps[n].inputs}
+    return tuple(given for given in givens if given.value not in free)
+
+
+def _placed(text: str, givens: Sequence[Given]) -> set[Decimal]:
+    """The givens ``text`` pairs with a term, where code can tell: "v1 = 2", "2 m/s
+    for v1", or a number put into an equation or a calculation."""
+    placed: set[Decimal] = set()
+    if not givens:
+        return placed
+    for match in _MATH_SPAN.finditer(text):
+        span = prepare(next(group for group in match.groups() if group))
+        numbers = find_numbers(span)
+        found = {g.value for g in givens if any(_is_given(n, g) for n in numbers)}
+        if len(found) > 1 or (found and ("=" in span or "≈" in span)):
+            placed |= found
+    prepared = prepare(text)
+    for number in find_numbers(text):
+        before, after = _before(number, prepared), prepared[number.end :]
+        for given in givens:
+            name = spelled(given.symbol)
+            if _is_given(number, given) and (
+                re.search(rf"(?<![A-Za-z0-9_]){name}\s*(?:is|[=≈:])$", before, re.IGNORECASE)
+                or re.match(
+                    rf"[^.;,\n]{{0,16}}?\b(?:for|as|into)\s+[$(\\]*{name}(?![A-Za-z0-9_])",
+                    after,
+                    re.IGNORECASE,
+                )
+            ):
+                placed.add(given.value)
+    return placed
+
+
+def places_a_given(text: str, context: LeakContext) -> bool:
+    return bool(_placed(text, context.unplaced))
+
+
+def _is_given(number: NumberReading, given: Given) -> bool:
+    return any(
+        written == given.value / factor
+        for written, _ in number.readings
+        for factor in _factors(number, given.unit)
     )
 
 
@@ -227,6 +313,7 @@ def check_draft(
         "token_run": _copies_withheld_text(reply, context),
         "citation": _names_unknown_source(reply, offered_ids),
         "formula": any(names_withheld(text, context) for text in (reply, *excerpts, *headings)),
+        "placement": places_a_given(reply, context),
     }
     violations = [code for code, hit in found.items() if hit]
     _LOG.info(

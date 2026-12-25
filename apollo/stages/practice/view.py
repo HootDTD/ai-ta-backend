@@ -1,6 +1,6 @@
 """The ``practice`` object of the turn API and the session snapshot (contracts 6.4).
 
-Names and statuses only: no values, no script text, no score. Coached lists
+Names, statuses and tries charged: no values, no script text, no score. Coached lists
 only the steps already done, so nothing is shown about what is left.
 """
 
@@ -71,6 +71,7 @@ def _done_steps(state: PracticeState | None) -> list[dict[str, Any]]:
             "index": number,
             "name": state.step_names[position],
             "status": state.steps[position].outcome,
+            "misses": state.steps[position].misses,
         }
         for number, position in enumerate(state.done_steps, start=1)
     ]
@@ -90,6 +91,7 @@ def _steps(state: PracticeState | None, *, every: bool) -> list[dict[str, Any]]:
             "name": state.step_names[position],
             "status": state.steps[position].outcome
             or ("current" if position in reached else "todo"),
+            "misses": state.steps[position].misses,
         }
         for position in listed
     ]
