@@ -26,7 +26,7 @@ from apollo.stages.exam.snapshot import grading_is_running
 from apollo.stages.guards import refuse, require_stage_session
 from apollo.stages.model import EXAM
 from config.settings import apollo_stages_tables_ready
-from indexing.text_sanitization import strip_nul
+from indexing.text_sanitization import storable_text
 
 _LOG = logging.getLogger(__name__)
 
@@ -38,8 +38,7 @@ async def accept_exam_message(db: AsyncSession, *, session_id: int, message: str
     """Store ``message`` and commit, or refuse and write nothing."""
     if not apollo_stages_tables_ready():
         raise StagesNotEnabledError()
-    # Postgres stores neither a NUL nor an unpaired surrogate.
-    message = strip_nul(message).encode("utf-8", "ignore").decode("utf-8")
+    message = storable_text(message)
     if not message.strip():
         raise EmptyMessageError()
     if len(message) > MAX_MESSAGE_CHARS:

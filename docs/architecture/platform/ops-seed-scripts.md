@@ -96,8 +96,9 @@ run manually (`python -m scripts.<name>`), never on the runtime or CI path.
   lesson whose embedding fails stays hidden (pending) until a re-run succeeds.
   A full-book run lists lessons the table of contents no longer links
   (`VANISHED`); it never deletes.
-- **`apollo_write_step_scripts.py`** — `write` (paid model calls) or
-  `mark-unusable` over one course (`--course-id`, required `--expect-slug`; a
+- **`apollo_write_step_scripts.py`** — `write` (paid model calls),
+  `mark-unusable` or `confirm-material` (shows a script's course-material values;
+  `--sha` from that listing records them as confirmed) over one course (`--course-id`, required `--expect-slug`; a
   refusal exits 2 with nothing written). `--dry-run` lists the problems with no
   model or embedding call; `--max-usd` (default 5) stops the run; exit 1 when a
   problem ended in error. Selection and storage: `apollo/stages/script_writer`.

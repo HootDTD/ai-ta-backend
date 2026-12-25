@@ -19,6 +19,11 @@ def strip_nul(text: str) -> str:
     return text.replace(_NUL, "")
 
 
+def storable_text(text: str) -> str:
+    """``text`` without what Postgres cannot hold: NUL and unpaired surrogates."""
+    return strip_nul(text).encode("utf-8", "ignore").decode("utf-8")
+
+
 def sanitize_jsonable(value: Any) -> Any:
     """Return a copy of a JSON-able structure with NUL bytes stripped from all strings.
 
@@ -34,4 +39,4 @@ def sanitize_jsonable(value: Any) -> Any:
     return value
 
 
-__all__ = ["sanitize_jsonable", "strip_nul"]
+__all__ = ["sanitize_jsonable", "storable_text", "strip_nul"]

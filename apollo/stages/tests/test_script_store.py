@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -21,10 +22,12 @@ from apollo.stages import script_store
 from apollo.stages.script_schema import StoredScript, document_sha, script_sha
 from apollo.stages.script_store import (
     CourseReport,
+    confirm_material,
     mark_unusable,
     problems_to_write,
     write_course_scripts,
 )
+from apollo.stages.script_writer import Excerpt
 from apollo.stages.scripts import load_usable_script, solution_fingerprint
 from apollo.stages.tests.test_script_writer import (
     _CALL_COST,
@@ -299,3 +302,48 @@ async def test_no_session_is_open_during_the_model_call(factory: _Factory) -> No
     assert client.seen == [0, 0]
     assert [line.outcome for line in report.problems] == ["usable", "usable"]
     assert client.payload(0)["course"] == "Fluids"
+
+
+def _material_draft() -> dict[str, Any]:
+    """The packaged script with its density read from course material."""
+    draft = copy.deepcopy(_GOOD)
+    density = next(
+        item for step in draft["steps"] for item in step["inputs"] if item["symbol"] == "rho"
+    )
+    density["source"].update(kind="material", doc_id=7, note="table 2, water")
+    density["value"] = "1000"
+    return draft
+
+
+async def test_a_written_script_that_waits_on_a_person_says_so(
+    factory: _Factory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The operator must learn that a script reported usable is not offered yet."""
+
+    async def excerpts(db: AsyncSession, **kwargs: Any) -> tuple[Excerpt, ...]:
+        return (Excerpt(7, "Table 2", "water: 1000 kg/m^3"),)
+
+    monkeypatch.setattr(script_store, "gather_excerpts", excerpts)
+    await _add(factory, _problem(1))
+
+    report = await _write(factory, _Client(_reply(_material_draft())))
+
+    (line,) = report.problems
+    assert line.outcome == "usable"
+    assert line.reason == "not offered until confirm-material: step 3 rho"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [{"status": "unusable"}, {"solution_fingerprint": "before an edit"}],
+    ids=["unusable", "stale"],
+)
+async def test_nothing_is_confirmed_on_a_script_that_would_not_be_offered(
+    factory: _Factory, row: dict[str, Any]
+) -> None:
+    problem = _problem(1)
+    script = {"steps": [{"inputs": [{"symbol": "rho", "source": {"kind": "material"}}]}]}
+    await _add(factory, problem, _stored_row(problem, script=script, **row))
+
+    async with factory() as db:
+        assert await confirm_material(db, problem_id=1, course_id=1, sha="old-sha") == ("", [])

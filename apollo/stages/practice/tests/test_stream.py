@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -13,6 +14,7 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import apollo.handlers.chat_stream as chat_stream
+from apollo.agent.structured_llm import ErrorKind, StructuredLLMError
 from apollo.stages.guards import load_stage_context
 from apollo.stages.practice import stream, turn_store
 from apollo.stages.practice.tests import _env, _seed
@@ -126,3 +128,52 @@ def test_a_turn_that_is_cancelled_still_ends_the_stream(env: _Env, model: TurnMo
     assert [f["event"] for f in frames].count("error") == 1
     assert (frames[-1]["event"], frames[-1]["status"]) == ("error", 500)
     assert env.messages(seeded.session_id) == []
+
+
+_QUOTED = "zebra-marker I think it is about 4"
+
+
+def _quoting(kind: ErrorKind) -> StructuredLLMError:
+    """A failed call as ``call_structured`` raises it when the model or the
+    provider repeats the student's message."""
+    error = StructuredLLMError(kind, detail=f"cannot help with: {_QUOTED}")
+    if kind == "bad_request":
+        error.__cause__ = ValueError(f"400 invalid input: {_QUOTED}")
+    return error
+
+
+@pytest.mark.parametrize("call", ["judge", "writer"])
+@pytest.mark.parametrize("kind", ["refusal", "bad_request"])
+def test_a_failed_model_call_never_logs_what_it_quoted(
+    env: _Env, model: TurnModel, caplog: pytest.LogCaptureFixture, call: str, kind: ErrorKind
+) -> None:
+    """A refusal's text and a provider's error text can repeat the student's
+    message, so the log gets the class and the kind only."""
+    seeded = env.seed()
+    rev = env.turn(seeded.session_id, "open", 0).json()["practice"]["rev"]
+    (model.judged if call == "judge" else model.replies).append(_quoting(kind))
+
+    with caplog.at_level(logging.INFO):
+        frames = _frames(env.turn(seeded.session_id, "answer", rev, _QUOTED, stream=True).text)
+
+    assert frames[-1]["body"]["error_code"] == "tutor_unavailable"
+    assert model.calls[-1]["purpose"] == f"tutor_{call}"
+    assert "zebra-marker" not in caplog.text
+    assert f"error=TutorUnavailableError kind={kind}" in caplog.text
+
+
+def test_a_failure_without_a_model_call_keeps_its_traceback(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    seeded = env.seed()
+
+    async def commit_fails(*args: Any, **kwargs: Any) -> turn_store.FinishedTurn:
+        raise RuntimeError("commit failed")
+
+    monkeypatch.setattr(turn_store, "finish_turn", commit_fails)
+
+    env.turn(seeded.session_id, "open", 0, stream=True)
+
+    (record,) = [r for r in caplog.records if r.name == stream.__name__]
+    assert record.exc_info and record.exc_info[0] is RuntimeError
+    assert "error=RuntimeError kind=none" in record.getMessage()
