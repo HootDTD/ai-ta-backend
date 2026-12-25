@@ -70,7 +70,8 @@ writes reaches the reply writer or the student.
   One exception: a value accepted only through the student's own earlier slip
   (`carried`) stands over `different`, because the judge compares with the saved
   value. Two `stated` items for one check, or one whose number already satisfied
-  another check, count as `unclear`. With no judge nothing can be charged.
+  another check, count as `unclear`. A number satisfies a check only by being
+  accepted: one asked for more digits leaves it free for the step's other check. With no judge nothing can be charged.
 - **What a `same` accepts** (owner decision, 2026-12-24: "1 and a 1/2 should
   work"). When the table above does not accept and the one item says `same`,
   `_agreed` takes the judge at its word unless code can show otherwise. The

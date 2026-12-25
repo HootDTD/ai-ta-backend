@@ -398,7 +398,7 @@ def _judged_numbers(
             judged[index] = agreed
             # Not added to ``answered``: a later check that states this value would
             # then read as wrong, and be charged, instead of as this one's.
-            if agreed.reading:
+            if agreed.reading and numeric_cell(agreed.reading, "same") == "accept":
                 used.add(_written(agreed.reading))
     return judged
 

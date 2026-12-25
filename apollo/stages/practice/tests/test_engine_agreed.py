@@ -494,3 +494,41 @@ def test_a_long_message_is_verified_without_stalling(number: str, said: Said) ->
     verify_quotes(judged, message)
 
     assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["both are 1.4", "m is 1.4 and the ratio is 1.4", "m is about one point four and the ratio is 1.4"],
+)
+def test_a_check_only_asked_for_more_digits_does_not_stop_the_next_ones_charge(
+    message: str,
+) -> None:
+    """Only an accepted number has satisfied a check, as on staging."""
+    script = _rewritten(_builders.fluid_combined(), 0, ("m", _SQRT2, None), ("r", "3.5", None))
+    state = _builders.opened(script).state
+
+    result = _answer(
+        script,
+        state,
+        message,
+        _item("1.4", "same", message),
+        _item("1.4", "different", message, check=1),
+    )
+
+    assert [cell.cell for cell in result.cells] == ["digits", "charge"] and result.miss
+
+
+def test_a_check_accepted_on_the_judges_word_uses_up_its_number() -> None:
+    script = _rewritten(_builders.fluid_combined(), 0, ("m", "1.5", None), ("r", "1.5", None))
+    state = _builders.opened(script).state
+    message = "one and a half"
+
+    result = _answer(
+        script,
+        state,
+        message,
+        _item("3/2", "same", message),
+        _item("3/2", "same", message, check=1),
+    )
+
+    assert result.state.steps[0].met == [0] and not result.miss
