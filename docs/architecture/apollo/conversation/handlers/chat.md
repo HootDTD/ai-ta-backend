@@ -43,6 +43,8 @@ is empty namespace glue riding here (§4.0.7).
 
 Ordered turn:
 
+0. The message is passed through `storable_text` (NUL and unpaired surrogates
+   removed) before any lane reads or stores it; other text is unchanged.
 1. Load session + latest `ProblemAttempt` + `ConceptDefinition`
    (`load_concept_definition`, `curriculum/db`) + the current `Problem`
    (`_find_problem`, hoisted to the top of `handle_chat` so the explicit
