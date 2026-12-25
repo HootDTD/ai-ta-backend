@@ -226,6 +226,59 @@ def test_fallback_of_a_drop_into_walkthrough_gives_the_instruction_and_formula()
     assert f"Use: {script.steps[0].formula.name}" in content
 
 
+@pytest.mark.parametrize(
+    ("script", "given", "explains"),
+    [
+        (_builders.conceptual(), (), True),
+        (_builders.fluid(), ("4 m/s",), True),
+        (_builders.fluid_numeric(), (), False),
+    ],
+    ids=["ideas only", "explanation after a number", "numeric"],
+)
+def test_guided_fallback_asks_for_what_the_step_asks(
+    script: StoredScript, given: tuple[str, ...], explains: bool
+) -> None:
+    transition = _builders.opened(script, stage=GUIDED)
+    for message in given:
+        transition = _stages.say(transition.state, script, GUIDED, message, _stages.why())
+
+    content = tutor.fallback_reply(transition, turn_context(script))
+
+    assert ("Explain this step in your own words, and say why." in content) is explains
+    assert ("compute" in content) is not explains
+
+
+def _first_value_without_a_plan(script: StoredScript) -> Transition:
+    opened = _builders.opened(script, stage=COACHED)
+    judged = _stages.coached_judge(matched=0, right={0: "4"})
+    judged = judged.model_copy(update={"plan_verdict": "unclear"})
+    return _stages.say(opened.state, script, COACHED, "4 m/s", judged)
+
+
+def test_coached_right_first_answer_without_a_plan_is_told_what_is_owed() -> None:
+    """The value started the attempt, so no reply asks for a plan."""
+    script = _builders.fluid_numeric()
+    transition = _first_value_without_a_plan(script)
+    turn = turn_context(script, message="4 m/s", attempt_text="4 m/s")
+
+    assert transition.state.plan.stated and transition.plan is None
+    assert "plan" not in tutor.build_writer_payload(transition, turn)
+    assert tutor.fallback_reply(transition, turn) == (
+        "Your result for this step is accepted. Only the reason is missing: "
+        "say why that relation and those numbers apply."
+    )
+
+
+def test_coached_value_for_part_of_a_step_without_a_plan_asks_for_no_plan() -> None:
+    script = _builders.fluid_combined()
+    transition = _first_value_without_a_plan(script)
+
+    content = tutor.fallback_reply(transition, turn_context(script, message="4 m/s"))
+
+    assert transition.state.steps[0].met == [0] and transition.plan is None
+    assert "how you will get" not in content
+
+
 def _hint_offer(stage: int, offer: str) -> Transition:
     state = _builders.opened(_builders.fluid_numeric(), stage=stage).state
     return Transition(state=state, stage=stage, kind="hint_offer", offer=offer)  # type: ignore[arg-type]
