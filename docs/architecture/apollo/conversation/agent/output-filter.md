@@ -9,7 +9,7 @@ related:
   - apollo/conversation/agent/persona-reply
   - apollo/conversation/agent/llm-client
   - apollo/conversation/routing/errors
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -36,7 +36,7 @@ vocabulary (`_student_vocabulary`) or introduced named laws (`_introduced_laws` 
 (blocks verbatim `description`/`bank_code`/`bank_id` leaks) and `_check_sufficiency_alignment`
 (warn-only). Stage 2 (semantic): `llm_leakage_judge` runs the cheap tier
 (`agent/llm-client.cheap_chat`), acting only when `leaks` and `confidence >= 0.6`;
-soft-fails **open** on a JSON parse error.
+soft-fails **open** on a JSON parse error, logging class, kind and frames only.
 
 ## Invariants & gotchas
 

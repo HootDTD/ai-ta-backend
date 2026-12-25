@@ -13,6 +13,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
+from apollo.agent.structured_llm import error_frames
+
 log = logging.getLogger(__name__)
 
 from openai import OpenAI
@@ -171,7 +173,7 @@ def check_question_relevance(
                     "reason": str(data.get("reason", "")),
                 }
     except Exception as exc:
-        log.error("Subject relevance guard failed: %s", type(exc).__name__)
+        log.error("Subject relevance guard failed: %s at=%s", type(exc).__name__, error_frames(exc))
     # Fail open so that legitimate questions are not blocked if the guard fails.
     return fail_open
 
@@ -246,7 +248,7 @@ def _clamp_0_1(value: Any, default: float = 0.0) -> float:
     try:
         val = float(value)
     except (TypeError, ValueError):
-        log.debug("_clamp_0_1 conversion failed for %r", value)
+        log.debug("_clamp_0_1 conversion failed: %s", type(value).__name__)
         return default
     if not math.isfinite(val):
         return default
@@ -267,7 +269,7 @@ def _importance_from_snippet(snippet: Any) -> float:
     try:
         val = float(raw_importance)
     except (TypeError, ValueError):
-        log.debug("importance conversion failed for %r", raw_importance)
+        log.debug("importance conversion failed: %s", type(raw_importance).__name__)
         return 1.0
     if not math.isfinite(val):
         return 1.0
@@ -350,7 +352,12 @@ def _score_and_answer_snippet(
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
     except Exception as exc:
-        log.error("Merged score+answer LLM call failed for snippet %s: %s", marker, type(exc).__name__)
+        log.error(
+            "Merged score+answer LLM call failed for snippet %s: %s at=%s",
+            marker,
+            type(exc).__name__,
+            error_frames(exc),
+        )
         data = {}
 
     # --- score fields ---
@@ -411,7 +418,9 @@ def extract_keywords(question: str, subject: str | None = None) -> str:
         )
         summary = (resp.choices[0].message.content or "").strip()
     except Exception as exc:
-        log.error("Keyword extraction LLM call failed: %s", type(exc).__name__)
+        log.error(
+            "Keyword extraction LLM call failed: %s at=%s", type(exc).__name__, error_frames(exc)
+        )
         summary = ""
 
     if not summary:
@@ -465,7 +474,11 @@ def filter_keywords_by_subject(
                 if len(candidates) >= 20:
                     break
     except Exception as exc:
-        log.error("Keyword filtering LLM call failed (generate step): %s", type(exc).__name__)
+        log.error(
+            "Keyword filtering LLM call failed (generate step): %s at=%s",
+            type(exc).__name__,
+            error_frames(exc),
+        )
         candidates = []
 
     if not candidates:
@@ -517,7 +530,11 @@ def filter_keywords_by_subject(
                 seen_terms.add(cleaned.lower())
                 ranked.append({"term": cleaned, "relevance": score_val})
     except Exception as exc:
-        log.error("Keyword filtering LLM call failed (rank step): %s", type(exc).__name__)
+        log.error(
+            "Keyword filtering LLM call failed (rank step): %s at=%s",
+            type(exc).__name__,
+            error_frames(exc),
+        )
         ranked = []
 
     if not ranked:
@@ -706,7 +723,9 @@ def filter_general_terms(
         return filtered_terms
 
     except Exception as exc:
-        log.error("General term filter LLM call failed: %s", type(exc).__name__)
+        log.error(
+            "General term filter LLM call failed: %s at=%s", type(exc).__name__, error_frames(exc)
+        )
         # If the filter fails, return original terms to avoid breaking the pipeline
         return terms
 
@@ -741,7 +760,9 @@ def propose_synonyms(
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
     except Exception as exc:
-        log.error("Synonym proposal LLM call failed: %s", type(exc).__name__)
+        log.error(
+            "Synonym proposal LLM call failed: %s at=%s", type(exc).__name__, error_frames(exc)
+        )
         data = {}
 
     mapping: Dict[str, Any] = {}
@@ -818,7 +839,11 @@ def extract_and_filter_keywords(
         content = resp.choices[0].message.content or "{}"
         data = json.loads(content)
     except Exception as exc:
-        log.error("Merged keyword extraction+filtering LLM call failed: %s", type(exc).__name__)
+        log.error(
+            "Merged keyword extraction+filtering LLM call failed: %s at=%s",
+            type(exc).__name__,
+            error_frames(exc),
+        )
         return question.strip(), []
 
     context_summary = str(data.get("context_summary", "")).strip()
@@ -1064,7 +1089,11 @@ def _prepare_solve_prompt(
                 try:
                     combined_results[i] = future.result()
                 except Exception as exc:
-                    log.error("Parallel snippet processing failed: %s", type(exc).__name__)
+                    log.error(
+                        "Parallel snippet processing failed: %s at=%s",
+                        type(exc).__name__,
+                        error_frames(exc),
+                    )
                     combined_results[i] = {
                         "marker": "?",
                         "page": None,

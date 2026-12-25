@@ -14,6 +14,8 @@ from datetime import datetime
 from typing import Dict, List, Any, Set, Tuple
 from difflib import SequenceMatcher
 
+from apollo.agent.structured_llm import error_frames, error_label
+
 log = logging.getLogger(__name__)
 
 import tiktoken
@@ -377,8 +379,12 @@ class Orchestrator:
         try:
             subject_name = self.cfg.subject_name if self.cfg else get_subject_name()
             return check_question_relevance(question, subject_name)
-        except Exception:
-            log.error("Subject relevance check failed, defaulting to allow", exc_info=True)
+        except Exception as exc:
+            log.error(
+                "Subject relevance check failed, defaulting to allow: error=%s kind=%s at=%s",
+                *error_label(exc),
+                error_frames(exc),
+            )
             return {
                 "relevance": "full",
                 "on_topic_portion": question,

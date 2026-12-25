@@ -6,7 +6,7 @@ owns:
 related:
   - apollo/conversation/routing/auth-deps
   - database/supabase-migrations
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -21,6 +21,9 @@ Async engine/session factory + sync bridge + the DB-08b RLS enforcement seam.
 - `get_async_session()` — async ctx-manager for non-FastAPI callers
   (BackgroundTasks, `ai/router/wiring`, workers, scripts, campaign). **Never
   enforces.**
+- `read_only_session()` — a `get_async_session` in a READ ONLY transaction, for
+  lookups a student's session cannot make (uploads, provisioning runs). No row
+  security: every query on it must filter by course. A write is refused.
 - `run_async(coro)` — runs a coroutine on a persistent daemon-thread event loop
   and blocks; how every sync FastAPI endpoint does DB work.
 - `current_request_user_id` — a `contextvars.ContextVar` set by

@@ -97,6 +97,14 @@ def test_off_enum_wrongness_coerces_to_none(caplog, value):
     assert "apollo_wrongness_off_enum" in caplog.text
 
 
+def test_an_off_enum_wrongness_value_is_not_quoted(caplog):
+    with caplog.at_level("DEBUG"):
+        _decode(wrongness="zebra-marker", contradiction=_contradiction())
+    assert "apollo_wrongness_off_enum" in caplog.text
+    assert "value_type=str" in caplog.text
+    assert "zebra-marker" not in caplog.text
+
+
 def test_missing_status_forces_wrongness_none():
     """A `missing` node carries no student claim, so there is nothing to
     contradict — and a `contradicts_material` on `missing` is impossible by

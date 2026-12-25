@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from apollo.agent._llm import cheap_chat
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.subjects import ConceptDefinition
 
 _LOG = logging.getLogger(__name__)
@@ -124,7 +125,11 @@ def llm_leakage_judge(
         )
         parsed = json.loads(raw)
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("leakage_judge soft-fail (open) on parse error: %s", exc)
+        _LOG.warning(
+            "leakage_judge soft-fail (open) on parse error: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return JudgeVerdict(leaks=False, offending_phrase=None,
                             reason=None, confidence=0.0)
 

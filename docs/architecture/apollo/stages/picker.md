@@ -9,7 +9,7 @@ related:
   - apollo/stages/recommendation
   - apollo/stages/topup
   - apollo/conversation/handlers/browse
-last_verified: 2026-12-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -45,9 +45,11 @@ stub: false
 - `resume` is course-wide: any concept. A practice (1 to 3) session whose
   problem has no usable script is left out, since every turn of it is refused.
 - A failed top-up request is logged and reads as not queued. Only a queued one
-  adds "New ones are being written." to `reason`.
+  adds "New ones are being written." to `reason`. In a practice-only course
+  stages 4 and 5 read as not queued: what is written there is kept from them.
 - Never carries solution, given or target values, provenance or script content.
 
 ## Env flags
 
-None read here; `handlers/browse` gates on the latch and the course list.
+`APOLLO_STAGES_GENERATED_PRACTICE_ONLY_COURSE_IDS`. `handlers/browse` gates on
+the latch and the course list.

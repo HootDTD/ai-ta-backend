@@ -7,7 +7,7 @@ related:
   - rag-pipeline/retrieve-pipeline
   - rag-pipeline/hybrid-search
   - platform/config-settings
-last_verified: 2026-07-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -29,7 +29,8 @@ cross-encoder score.
 ## Invariants & gotchas
 
 - **Fail-open**: returns the input chunks unchanged when the reranker is disabled,
-  unconfigured, empty, or on ANY error — the pipeline degrades to RRF order.
+  unconfigured, empty, or on ANY error — the pipeline degrades to RRF order. A
+  failure logs class, kind and frames only.
 - **Uses the ORIGINAL question**, not the keyword-expanded query (contrast
   `hybrid-search`).
 

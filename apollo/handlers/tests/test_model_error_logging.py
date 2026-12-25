@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
@@ -30,6 +31,10 @@ _SAID = f"{_MARKER} I think it is about 4"
 
 class BadRequestError(Exception):
     """A provider error carrying the marker."""
+
+
+def _assert_frame(caplog: pytest.LogCaptureFixture, function: str = "_fails") -> None:
+    assert re.search(rf" at=.*test_model_error_logging\.py:\d+ {function}\b", caplog.text)
 
 
 def _error() -> BadRequestError:
@@ -77,7 +82,12 @@ def _structured() -> StructuredLLMError:
 async def test_a_failed_stream_turn_logs_the_class_only(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, make: Any, label: str
 ) -> None:
-    monkeypatch.setattr(cs, "handle_chat", AsyncMock(side_effect=make()))
+    error = make()
+
+    async def _turn_fails(**kwargs: Any) -> None:
+        raise error
+
+    monkeypatch.setattr(cs, "handle_chat", _turn_fails)
 
     frames = [
         frame
@@ -94,11 +104,16 @@ async def test_a_failed_stream_turn_logs_the_class_only(
     assert _MARKER not in caplog.text
     assert f"apollo_chat_stream_turn_failed session_id=7 {label}" in caplog.text
     assert f"apollo_chat_stream_unhandled_turn_error {label}" in caplog.text
+    _assert_frame(caplog, "_turn_fails")
 
 
 def _post_chat(monkeypatch: pytest.MonkeyPatch, error: Exception) -> Any:
     monkeypatch.setattr(api, "guard_teach_route", AsyncMock())
-    monkeypatch.setattr(api, "handle_chat", AsyncMock(side_effect=error))
+
+    async def _turn_fails(**kwargs: Any) -> None:
+        raise error
+
+    monkeypatch.setattr(api, "handle_chat", _turn_fails)
     # The test client re-raises an error that the route does not handle.
     return TestClient(_app()).post("/apollo/sessions/7/chat", json={"message": _SAID})
 
@@ -111,6 +126,7 @@ def test_a_failed_blocking_turn_answers_500_without_escaping(
     assert (response.status_code, response.text) == (500, "Internal Server Error")
     assert _MARKER not in caplog.text
     assert "apollo_chat_turn_failed session_id=7 error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog, "_turn_fails")
 
 
 def test_a_blocking_turn_error_with_its_own_handler_keeps_it(
@@ -127,8 +143,12 @@ async def test_a_failed_aside_and_its_apology_log_the_class_only(
 ) -> None:
     monkeypatch.setenv("INTERACTION4", "1")
     monkeypatch.delenv("INTERACTION_CONCEPTS", raising=False)
-    monkeypatch.setattr(chat, "answer_reference_question", AsyncMock(side_effect=_error()))
-    monkeypatch.setattr(chat, "_persist_turn", AsyncMock(side_effect=_error()))
+
+    async def _async_fails(*args: Any, **kwargs: Any) -> None:
+        raise _error()
+
+    monkeypatch.setattr(chat, "answer_reference_question", _async_fails)
+    monkeypatch.setattr(chat, "_persist_turn", _async_fails)
     db = MagicMock()
     db.rollback = AsyncMock()
     store = MagicMock()
@@ -148,6 +168,7 @@ async def test_a_failed_aside_and_its_apology_log_the_class_only(
     for event in ("apollo_reference_question_failed", "apollo_reference_question_apology"):
         (record,) = [r for r in caplog.records if r.getMessage().startswith(event)]
         assert "error=BadRequestError kind=none" in record.getMessage()
+        assert re.search(r"test_model_error_logging\.py:\d+ _async_fails", record.getMessage())
 
 
 def test_a_failed_intent_check_logs_the_class_only(
@@ -162,6 +183,7 @@ def test_a_failed_intent_check_logs_the_class_only(
     assert verdict.intent == "teaching"
     assert _MARKER not in caplog.text
     assert "intent classifier soft-fail: error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog)
 
 
 def test_a_failed_triviality_check_logs_the_class_only(
@@ -173,6 +195,7 @@ def test_a_failed_triviality_check_logs_the_class_only(
     assert parser_llm._classify_teaching(_SAID, concept) == (False, 0.0)  # type: ignore[arg-type]
     assert _MARKER not in caplog.text
     assert "triviality classifier soft-fail: error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog)
 
 
 def _diagnose(**overrides: Any) -> None:
@@ -194,6 +217,7 @@ def test_a_failed_report_call_logs_the_class_only(
 
     assert _MARKER not in caplog.text
     assert "diagnostic LLM soft-fail: error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog)
 
 
 def test_an_unusable_report_reply_logs_the_class_only(
@@ -208,6 +232,7 @@ def test_an_unusable_report_reply_logs_the_class_only(
 
     assert _MARKER not in caplog.text
     assert "diagnostic JSON soft-fail: error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog)
 
 
 def test_an_unexpected_report_failure_logs_the_class_only(
@@ -219,3 +244,4 @@ def test_an_unexpected_report_failure_logs_the_class_only(
 
     assert _MARKER not in caplog.text
     assert "diagnostic unexpected soft-fail: error=BadRequestError kind=none" in caplog.text
+    _assert_frame(caplog)

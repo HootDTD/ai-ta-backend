@@ -21,6 +21,7 @@ import sympy
 from apollo.stages.diagnostics import build_diagnostics
 from apollo.stages.exprread import read_constant
 from apollo.stages.numparse import find_numbers
+from apollo.stages.practice.formula_names import mentions
 from apollo.stages.residual import check_residuals
 from apollo.stages.rounding import accept, format_value, is_too_coarse
 from apollo.stages.safe_expr import (
@@ -220,7 +221,7 @@ class _Evaluator:
             "hints.nudge": step.hints.nudge,
         }
         for field, text in shown.items():
-            if named := [p for p in phrases if _mentions(text, p)]:
+            if named := [p for p in phrases if mentions(text, p)]:
                 self.fail(where, f"{field} names the formula ({named[0]!r})")
         if _STANDALONE_NUMBER.search(step.name):
             self.fail(where, f"name {step.name!r} holds a number")
@@ -531,12 +532,6 @@ def _value_text(item: ScriptInput, value: sympy.Expr) -> str:
     if item.source.kind == "material" and item.value is not None:
         return item.value.strip()
     return str(to_decimal(value))
-
-
-def _mentions(text: str, phrase: str) -> bool:
-    """Whether ``phrase`` appears in ``text`` as whole words, in any case."""
-    haystack, needle = (" ".join(part.casefold().split()) for part in (text, phrase))
-    return re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", haystack) is not None
 
 
 def _calls(checked: CheckedExpression) -> set[str]:

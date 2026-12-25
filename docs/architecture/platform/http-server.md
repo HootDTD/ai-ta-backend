@@ -16,7 +16,7 @@ related:
   - reports/ai-use-routes
   - chats/routes
   - knowledge/teacher-weekly
-last_verified: 2026-12-21
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -86,6 +86,8 @@ payload is a `config.contracts.ResearchBundle` — see `config-contracts`.
   `reports_router` and `chats_router` are mounted inside `try/except` so a broken
   optional import can't kill boot. Each router is owned by its domain doc.
 - One `CORSMiddleware`, origins from `CORS_ALLOW_ORIGINS` (default `*`).
+- A failed step of `/ask` or `/ask/stream` logs the error's class, kind and
+  frames only.
 - Wire-log lines ride the response via `redirect_stdout` capture (gated by
   `RETRIEVAL_WIRE_LOG`); 500 bodies expose detail only under `DEBUG_HTTP_ERRORS`.
 - The `__main__` block (`uvicorn.run("backend.server:app", …)`) is **stale** — it

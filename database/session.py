@@ -107,10 +107,14 @@ import os
 import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Dict, Optional, Tuple
 
 from sqlalchemy import event, text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 # Set by the auth layer once a request's bearer token resolves to a user id
 # (apollo/auth_deps.py::require_user is the only call site). Read ONLY by
@@ -118,14 +122,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 # deliberately never reads it. None means "no request identity resolved yet"
 # -- the session behaves exactly as it did before DB-08b (owner role, RLS
 # bypass).
-current_request_user_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+current_request_user_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "current_request_user_id", default=None
 )
 
 # Per-loop engine/session_factory registry. Keyed by id(loop). Values are
 # (engine, session_factory). A threading.Lock guards registry mutations —
 # the two loops live on different threads, so dict ops must be protected.
-_engines: Dict[int, Tuple[AsyncEngine, async_sessionmaker]] = {}
+_engines: dict[int, tuple[AsyncEngine, async_sessionmaker]] = {}
 _engines_lock = threading.Lock()
 
 # ---------------------------------------------------------------------------
@@ -266,7 +270,7 @@ def _build_engine() -> AsyncEngine:
     )
 
 
-def _get_engine_and_factory_for_current_loop() -> Tuple[AsyncEngine, async_sessionmaker]:
+def _get_engine_and_factory_for_current_loop() -> tuple[AsyncEngine, async_sessionmaker]:
     """Return the (engine, session_factory) bound to the currently-running loop.
 
     Must be called from inside a running event loop (``get_db_session`` and
@@ -326,10 +330,22 @@ async def get_async_session():
         yield session
 
 
+@asynccontextmanager
+async def read_only_session():
+    """A read-only owner session, for lookups a student's session cannot make
+    (provisioning runs and uploads are teacher-only). It bypasses row security,
+    so every query on it must filter by course.
+    """
+    async with get_async_session() as session:
+        await session.execute(text("SET TRANSACTION READ ONLY"))
+        yield session
+
+
 __all__ = [
     "current_request_user_id",
     "get_db_session",
     "get_async_session",
+    "read_only_session",
     "run_async",
     "_get_session_factory",
 ]

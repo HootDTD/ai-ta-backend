@@ -104,16 +104,23 @@ async def _material(course_id: int, title: str, kind: str, *, week: int | None) 
                     is_latest=True,
                 )
             )
+        await db.commit()
+        document_id = int(document.id)
+    return document_id, await _chunk(course_id, document_id)
+
+
+async def _chunk(course_id: int, document_id: int) -> int:
+    async with database.session.get_async_session() as db:
         chunk = DocumentChunk(
             course_id=course_id,
-            document_id=document.id,
+            document_id=document_id,
             content="Continuity: water speeds up where the pipe narrows.",
             embedding=_VECTOR,
             page_number=2,
         )
         db.add(chunk)
         await db.commit()
-        return int(document.id), int(chunk.id)
+        return int(chunk.id)
 
 
 async def _register_solution(course_id: int, document_id: int) -> None:
@@ -216,6 +223,16 @@ async def test_another_courses_material_never_comes_back() -> None:
         ["[Course text, p. 2]"],
     )
     assert await _reload(practice, foreign_text, foreign_notes) == ([], [])
+
+
+async def test_reload_takes_only_chunks_of_the_attempts_course() -> None:
+    """The chunk's own course counts, whichever course its document is in."""
+    practice, other = await _practice(), await _practice()
+    document, own = await _textbook(practice.context.course_id, "Course text")
+    foreign = await _chunk(other.context.course_id, document)
+
+    assert await _reload(practice, own) == (["[Course text, p. 2]"], ["[Course text, p. 2]"])
+    assert await _reload(practice, foreign) == ([], [])
 
 
 async def test_a_failed_lookup_leaves_the_turns_transaction_alone(

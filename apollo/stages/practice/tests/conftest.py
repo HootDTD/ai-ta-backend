@@ -23,7 +23,7 @@ def model(monkeypatch: pytest.MonkeyPatch) -> TurnModel:
 
 @pytest.fixture
 def no_sources(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(citations, "get_async_session", _lookup.open_lookup_session)
+    monkeypatch.setattr(citations, "read_only_session", _lookup.open_lookup_session)
     monkeypatch.setattr(citations, "retrieve_for_question", AsyncMock(return_value=([], {})))
     monkeypatch.setattr(citations, "_excluded_document_ids", AsyncMock(return_value=set()))
 

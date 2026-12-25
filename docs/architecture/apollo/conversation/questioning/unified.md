@@ -13,7 +13,7 @@ related:
   - apollo/conversation/agent/output-filter
   - apollo/ontology/graph
   - apollo/schemas/problem
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -106,7 +106,7 @@ emit telemetry.
   spec's "define the label inside TALLY DUTY" is deliberately implemented as an
   APPENDED block instead, which is what makes that identity structural.
 - **`_decode_updates` enforces what the schema cannot.** Off-enum label →
-  `"none"` + `apollo_wrongness_off_enum` (`isinstance` first: an unhashable value
+  `"none"` + `apollo_wrongness_off_enum` (type only; `isinstance` first: an unhashable value
   would otherwise raise, and this decoder runs on the grade path);
   `status == "missing"` → forced `"none"`; a label with no usable `contradiction`
   → the WHOLE update is dropped + `apollo_wrongness_missing_contradiction`, never

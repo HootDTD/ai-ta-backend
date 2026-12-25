@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.auth_deps import (
     require_course_member,
     require_course_teacher,
@@ -261,9 +261,10 @@ async def chat(
         # Handled here so that only the class and kind are logged. The response is
         # the one the web server would have sent.
         _LOG.error(
-            "apollo_chat_turn_failed session_id=%s error=%s kind=%s",
+            "apollo_chat_turn_failed session_id=%s error=%s kind=%s at=%s",
             session_id,
             *error_label(exc),
+            error_frames(exc),
         )
         return PlainTextResponse("Internal Server Error", status_code=500)
 
@@ -736,7 +737,6 @@ async def kg_unavailable_handler(request: Request, exc: KGUnavailableError) -> J
             "The knowledge-graph panel is temporarily unavailable — your "
             "session is unaffected; try again shortly.",
             stage=exc.stage,
-            last_error=exc.last_error,
         ),
     )
 
@@ -804,7 +804,6 @@ async def resolution_unavailable_handler(
             "resolution_unavailable",
             "Your grade is saved. Deeper grading is computing in the background — please try again shortly.",
             stage=exc.stage,
-            last_error=exc.last_error,
         ),
     )
 
@@ -818,7 +817,6 @@ async def transcript_audit_unavailable_handler(
             "transcript_audit_unavailable",
             "Your grade is saved. Deeper grading is computing in the background — please try again shortly.",
             stage=exc.stage,
-            last_error=exc.last_error,
         ),
     )
 

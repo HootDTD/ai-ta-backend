@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ai.router.llm_router import LLMRouter
+from apollo.agent.structured_llm import error_frames, error_label
 
 log = logging.getLogger(__name__)
 
@@ -88,8 +89,12 @@ async def decide_retrieval_mode(
             recent_turns=recent_turns,
             cached_titles=cached_titles,
         )
-    except Exception:
-        log.warning("retrieval-mode router failed — falling back to FRESH", exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "retrieval-mode router failed — falling back to FRESH: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return _fresh(
             "router error — fail-open to FRESH",
             llm_invoked=True,

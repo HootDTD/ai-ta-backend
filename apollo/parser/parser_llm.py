@@ -26,7 +26,7 @@ import re
 import uuid
 
 from apollo.agent._llm import bounded_client, cheap_chat
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.errors import ParserCouldNotExtractError
 from apollo.ontology import (
     NODE_CONTENT_TYPES,
@@ -109,7 +109,11 @@ def _classify_teaching(
         )
         parsed = json.loads(raw)
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("triviality classifier soft-fail: error=%s kind=%s", *error_label(exc))
+        _LOG.warning(
+            "triviality classifier soft-fail: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return False, 0.0
 
     is_teaching = bool(parsed.get("is_teaching", False))

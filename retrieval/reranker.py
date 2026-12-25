@@ -12,6 +12,8 @@ Ported from SurfSense's RerankerService with AI-TA adaptations:
 import logging
 from typing import Any, Optional
 
+from apollo.agent.structured_llm import error_frames, error_label
+
 log = logging.getLogger(__name__)
 
 _reranker_instance = None
@@ -94,5 +96,9 @@ class AITARerankerService:
             return reranked if reranked else chunks
 
         except Exception as e:
-            log.error("Reranking failed: %s. Using RRF order.", e)
+            log.error(
+                "Reranking failed, using RRF order: error=%s kind=%s at=%s",
+                *error_label(e),
+                error_frames(e),
+            )
             return chunks
