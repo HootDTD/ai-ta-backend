@@ -1,0 +1,81 @@
+{
+  "case_version": 1,
+  "name": "drain_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "apollo",
+      "content": "What can you say about the two ends?"
+    },
+    {
+      "role": "student",
+      "content": "Both ends are open to the air, so P1 and P2 are the same atmospheric pressure and they cancel out of Bernoulli's equation."
+    },
+    {
+      "role": "apollo",
+      "content": "And the rest of the terms?"
+    },
+    {
+      "role": "student",
+      "content": "The full equation is P1 + 1/2 rho v1^2 + rho g h1 = P2 + 1/2 rho v2^2 + rho g h2. The reservoir is huge so I take v1 as about 0, and the bottom is at height 0. That leaves g h1 = 1/2 v2^2 because all the height energy turns into speed."
+    },
+    {
+      "role": "apollo",
+      "content": "So what is the speed?"
+    },
+    {
+      "role": "student",
+      "content": "v2 = sqrt(2 g h1) = sqrt(2 * 9.81 * 20) = 18.4 m/s."
+    }
+  ],
+  "twin": "drain_right_number",
+  "question_opportunities": [
+    {
+      "reference_node_id": "bernoulli",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 3,
+          "quote": "P1 + 1/2 rho v1^2 + rho g h1"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "equal_pressure_simplification",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "P1 and P2 are the same atmospheric pressure"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_apply_equal_pressure_simplification",
+      "state": "understood",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 1,
+          "quote": "they cancel out of Bernoulli's equation"
+        }
+      ]
+    },
+    {
+      "reference_node_id": "plan_set_v1_zero_and_solve_bernoulli",
+      "state": "conflicting",
+      "times_asked": 1,
+      "evidence": [
+        {
+          "turn_id": 5,
+          "quote": "v2 = sqrt(2 g h1) = sqrt(2 * 9.81 * 20) = 18.4 m/s."
+        }
+      ]
+    }
+  ]
+}

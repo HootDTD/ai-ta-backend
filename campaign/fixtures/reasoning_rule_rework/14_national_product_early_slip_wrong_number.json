@@ -1,0 +1,15 @@
+{
+  "case_version": 1,
+  "name": "national_product_early_slip_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/macroeconomics/concepts/gdp_components/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "GNP counts what residents earn, so I start at GDP, add income earned abroad and take away income paid to foreigners: GNP = GDP + RIN - ROUT = 560 + 10 - 8 = 578. NNP removes the capital used up during the year, which is depreciation, because replacing worn out capital is not new output for anyone: NNP = GNP - DEP = 578 - 40 = 538 billion."
+    }
+  ],
+  "twin": "national_product_early_slip_right_number"
+}

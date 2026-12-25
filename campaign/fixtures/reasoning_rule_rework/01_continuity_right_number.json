@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "continuity_right_number",
+  "kind": "written",
+  "pattern": "right_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "Water doesn't compress, so the density is the same at both sections. That means whatever volume goes in each second has to come out, so A1*v1 = A2*v2. I rearrange to v2 = A1*v1/A2 = (0.02)(3.0)/0.008 = 7.5 m/s. It speeds up because the pipe is tighter."
+    }
+  ]
+}

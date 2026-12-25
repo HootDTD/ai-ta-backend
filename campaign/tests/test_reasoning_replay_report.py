@@ -327,13 +327,19 @@ def _full_credit_provider() -> SimpleNamespace:
             ]
         }
     )
-    response = SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
-        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=10),
-    )
-    return SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: response))
-    )
+
+    def create(**request: Any) -> SimpleNamespace:
+        # The rule-on reasoning gate is answered yes, so every case is graded.
+        gate = request["response_format"]["json_schema"]["name"] == "apollo_reasoning_quotes"
+        dialogue = request["messages"][1]["content"].splitlines()
+        said = [line.removeprefix("student: ") for line in dialogue if line.startswith("student: ")]
+        answer = json.dumps({"quotes": said[:1]}) if gate else content
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=answer))],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=10),
+        )
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
 
 def test_report_over_the_written_cases_with_a_fake_client_is_complete(
@@ -372,3 +378,11 @@ def test_report_never_says_band(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert "band" not in text
     # The committed written cases these rows lack are named as unmeasured.
     assert "bernoulli_wrong_number" in text
+
+
+def test_the_arms_may_show_the_grader_different_case_text(tmp_path: Path) -> None:
+    rows = _rows("c")
+    for row in rows:
+        row["user_sha"] = f"user-{row['arm']}"
+
+    assert replay.main(["report", str(_write(tmp_path / "rows.jsonl", rows))]) == 0

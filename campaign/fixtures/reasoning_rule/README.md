@@ -4,6 +4,10 @@ Cases for `python -m campaign.reasoning_replay run`, which grades each one with
 the "grade on reasoning" rule off and on. The 23 JSON files here were written by
 hand; none is real student text.
 
+`../reasoning_rule_rework/` holds the second set, in the same schema, written
+for the number-hiding rework. The `held_out` cases here have been run more than
+once, so they are no longer held out.
+
 ## Schema (`case_version` 1)
 
 | Key | Meaning |

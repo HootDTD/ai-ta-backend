@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "continuity_bare_unit",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_03.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "v2 = 7.5 m/s"
+    }
+  ]
+}

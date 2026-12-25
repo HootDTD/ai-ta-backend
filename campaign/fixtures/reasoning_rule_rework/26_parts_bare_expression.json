@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "parts_bare_expression",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/integration_by_parts/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "x sin x + cos x + C"
+    }
+  ]
+}

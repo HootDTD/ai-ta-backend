@@ -1,0 +1,14 @@
+{
+  "case_version": 1,
+  "name": "drain_bare_method_name",
+  "kind": "written",
+  "pattern": "bare_right",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/fluid_mechanics/concepts/bernoulli_principle/problems/problem_02.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "19.81 m/s. I used the right formula from class."
+    }
+  ]
+}

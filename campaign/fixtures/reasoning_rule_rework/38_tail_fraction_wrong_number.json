@@ -1,0 +1,15 @@
+{
+  "case_version": 1,
+  "name": "tail_fraction_wrong_number",
+  "kind": "written",
+  "pattern": "wrong_number",
+  "split": "held_out",
+  "problem_path": "apollo/subjects/calculus_2/concepts/improper_integrals/problems/problem_04.json",
+  "transcript": [
+    {
+      "role": "student",
+      "content": "The top limit is infinite, so I treat it as the limit, as t grows without bound, of the integral from 0 to t. An antiderivative of e^(-2x) is -(1/2) e^(-2x), so evaluating between 0 and t leaves (1/2)(1 - e^(-2t)). As t gets large e^(-2t) dies away to 0, so the limit exists, the integral converges and what is left is 1/4."
+    }
+  ],
+  "twin": "tail_fraction_right_number"
+}
