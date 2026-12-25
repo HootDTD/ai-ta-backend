@@ -146,12 +146,14 @@ async def _load_script(db: AsyncSession, context: StageContext, attempt: Any) ->
             stored = StoredScript.model_validate(row.script)
         except ValidationError:
             _LOG.error("apollo_practice_script_invalid problem_id=%s", problem.id, exc_info=True)
-    opened = attempt.opened_at is not None
+    if row is None or stored is None:
+        guards.refuse(
+            StepScriptUnavailableError(), session_id=attempt.session_id, stage=context.stage
+        )
     state = load_state(attempt.practice_state)
     pinned = state.script_sha if state else None
-    if row is None or stored is None or (opened and pinned != row.script_sha):
-        error = StepScriptChangedError() if opened else StepScriptUnavailableError()
-        guards.refuse(error, session_id=attempt.session_id, stage=context.stage)
+    if attempt.opened_at is not None and pinned != row.script_sha:
+        guards.refuse(StepScriptChangedError(), session_id=attempt.session_id, stage=context.stage)
     return _Script(stored, str(row.script_sha), ProblemFacts.from_row(problem))
 
 

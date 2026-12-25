@@ -53,6 +53,7 @@ from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.agent.structured_llm import error_label
 from apollo.handlers.chat import (
     TURN_PHASE_GRADING,
     TURN_PHASE_READING,
@@ -234,9 +235,7 @@ async def _error_frame(request: Request, exc: BaseException) -> tuple[int, Any]:
         # No registered handler means a genuine bug, and this route answers 200
         # + an in-band event — so neither Starlette's ERROR log nor an HTTP 5xx
         # dashboard would ever show it. Log it at ERROR here instead.
-        _LOG.error(
-            "apollo_chat_stream_unhandled_turn_error type=%s", type(exc).__name__, exc_info=exc
-        )
+        _LOG.error("apollo_chat_stream_unhandled_turn_error error=%s kind=%s", *error_label(exc))
         return 500, dict(_GENERIC_ERROR_BODY)
     try:
         response = handler(request, exc)
@@ -287,10 +286,9 @@ async def _run_turn(
         queue.put_nowait((_KIND_COMPLETE, payload))
     except Exception as exc:  # noqa: BLE001 - surfaced as an in-band error event
         _LOG.warning(
-            "apollo_chat_stream_turn_failed session_id=%s error=%s",
+            "apollo_chat_stream_turn_failed session_id=%s error=%s kind=%s",
             session_id,
-            exc,
-            exc_info=True,
+            *error_label(exc),
         )
         queue.put_nowait((_KIND_ERROR, exc))
     finally:

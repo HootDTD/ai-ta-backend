@@ -10,6 +10,7 @@ from pre-topic-score behavior.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -225,9 +226,59 @@ def test_json_validation_failure_soft_fails_without_a_second_completion(
         topic_score=_topic_score(),
     )
 
-    assert isinstance(narrative, str)
+    assert narrative != raw and not narrative.startswith("{")
     assert feedback is None
     assert client.chat.completions.create.call_count == 1
+
+
+_UNAVAILABLE = "[Diagnostic narrative unavailable — the grade above is still accurate.]"
+
+
+@pytest.mark.parametrize("exam", [False, True])
+@patch("apollo.overseer.diagnostic.bounded_client")
+def test_a_reply_missing_a_topic_keeps_only_its_headline_and_next_step(mock_client_cls, exam):
+    """A student is never shown the model's JSON."""
+    score = _topic_score()
+    second = replace(score.topics[0], canonical_key="p2", display_name="apply Bernoulli")
+    mock_client_cls.return_value = _mock_client_returning(_structured_reply())
+
+    narrative, feedback = generate_diagnostic(
+        coverage=_COVERAGE,
+        reference_steps=[],
+        problem_text="Demo problem.",
+        rubric=_RUBRIC,
+        topic_score=replace(score, topics=(*score.topics, second)),
+        exam=exam,
+    )
+
+    assert feedback is None
+    assert narrative == (
+        "You identified the main method.\n\nNext step: Show how continuity connects the two states."
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"headline": "Good", "topic_feedback": [',
+        '  {"headline": "Good", "topic_feedback": []}',
+        '{"headline": "Good", "next_step": null}',
+        '[{"headline": "Good", "next_step": "Next"}]',
+    ],
+)
+@patch("apollo.overseer.diagnostic.bounded_client")
+def test_unusable_json_is_replaced_by_the_fixed_narrative(mock_client_cls, raw):
+    mock_client_cls.return_value = _mock_client_returning(raw)
+
+    narrative, feedback = generate_diagnostic(
+        coverage=_COVERAGE,
+        reference_steps=[],
+        problem_text="Demo problem.",
+        rubric=_RUBRIC,
+        topic_score=_topic_score(),
+    )
+
+    assert (narrative, feedback) == (_UNAVAILABLE, None)
 
 
 @patch(

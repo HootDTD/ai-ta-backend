@@ -45,7 +45,10 @@ idea text; all script text for the writer also loses withheld formula names
 - **Walkthrough**: the step's instruction, formula, inputs and `why`; the route on
   `open`. Judge: `kind`, `idea`, `stated`.
 - **Guided writer**: the step's name and `why`, `nudge` once nudged,
-  `formula_name` once revealed. Never an instruction, input, display or route
+  `formula_name` once revealed. An open step with an idea check has its `why`
+  held back (here and in the code-written reply) until a hint on it is spent or
+  it closes, since that text can state the explanation; a numeric-only step's is
+  sent from the start. Never an instruction, input, display or route
   while the step is open. A step whose result is accepted and that only owes its
   reason carries `owes_reason`; the code-written reply then asks for the why
   (not the relation and inputs), and so does a hint press there, which spends
@@ -99,9 +102,14 @@ idea text; all script text for the writer also loses withheld formula names
   saying there is no further hint.
 - The Guided and Coached fallback holds no instruction or input, and a formula
   name only once earned.
+- Both fallbacks wrap a shown worked line in `$...$` (it is stored as bare
+  LaTeX) unless it already has an unescaped `$`.
 - `usage` sums the calls that returned usage; `cost_usd` is a string.
 - Prompt shas are pinned in `test_tutor_prompt.py` and
   `test_tutor_prompt_stages.py`.
+
+- The writer's reply is passed through `storable_text` before it is checked,
+  stored or streamed, so a NUL or unpaired surrogate cannot fail the turn.
 
 ## Env flags
 

@@ -329,11 +329,16 @@ def _decode_updates(
         if not isinstance(node_id, str) or node_id not in valid_ids or status not in _VALID_STATES:
             continue
         evidence: EvidenceQuote | None = None
+        rejected, rejected_turn, quote_len = "no_evidence", None, 0
         raw_evidence = item.get("evidence")
         if isinstance(raw_evidence, dict):
             turn_id = raw_evidence.get("turn_id")
+            raw_quote = raw_evidence.get("quote")
+            rejected = "bad_turn_id"
+            quote_len = len(raw_quote) if isinstance(raw_quote, str) else 0
             if isinstance(turn_id, int) and not isinstance(turn_id, bool):
-                quote = _verbatim_span(raw_evidence.get("quote"), student_by_turn.get(turn_id, ""))
+                rejected, rejected_turn = "quote_not_verbatim", turn_id
+                quote = _verbatim_span(raw_quote, student_by_turn.get(turn_id, ""))
                 if quote is not None:
                     evidence = EvidenceQuote(turn_id=turn_id, quote=quote)
         if status != "missing" and evidence is None:
@@ -341,12 +346,13 @@ def _decode_updates(
             # controller no longer re-checks raw substrings. Log the drop so a
             # silently-lost tally update stays observable.
             _LOG.warning(
-                "apollo_question_evidence_rejected node_id=%s status=%s quote=%r",
+                "apollo_question_evidence_rejected node_id=%s status=%s reason=%s "
+                "turn_id=%s quote_len=%d",
                 node_id,
                 status,
-                _bounded_debug_text(
-                    raw_evidence.get("quote") if isinstance(raw_evidence, dict) else None
-                ),
+                rejected,
+                rejected_turn,
+                quote_len,
             )
             continue
         # AFTER the verbatim gate on purpose: a wrongness-bearing update is by

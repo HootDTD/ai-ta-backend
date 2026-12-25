@@ -52,9 +52,9 @@ stub: false
 2. A stage outside `practice.SERVED_STAGES` is `stage_not_available`.
 3. `open` on an opened attempt returns the stored opening: no claim, no model
    call.
-4. Load the usable script (skipped once finished): none on an unopened attempt is
-   `step_script_unavailable`; missing, invalid or with another `script_sha` on an
-   opened one is `step_script_changed`.
+4. Load the usable script (skipped once finished): none (missing, unusable,
+   stale or invalid) is `step_script_unavailable`, opened or not; a usable one
+   with another `script_sha` than an opened attempt's is `step_script_changed`.
 5. [`accept_turn`](turn-store.md), then `received`. `retry` runs as an `answer`
    of the pending row's text.
 6. History, then for an `answer` only `read_message` and the judge if
@@ -100,7 +100,8 @@ stub: false
   connection finishes server-side. One `reply` after the commit, one terminal
   frame.
 - A failed stream turn logs `apollo_practice_stream_turn_failed attempt_id,
-  error (class), kind`. The traceback is dropped when a `StructuredLLMError` is
+  error (class), kind` (`error_label`, shared with the teaching routes). The
+  traceback is dropped when a `StructuredLLMError` is
   in the chain: its detail and the provider's text can repeat the student's
   message. The JSON route answers 503 and logs no such text.
 - One 45 s deadline covers all of a turn's model calls.

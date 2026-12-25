@@ -421,6 +421,8 @@ async def test_retrieval_failure_rolls_back_and_returns_no_excerpts(
         "A symbolic check cannot use limit, integrate, diff or Sum",
         "in a numeric or symbolic check, verify.of included",
         "A formula that stays in several letters is an `idea` check",
+        # Guided prints the why of a step before the student has explained anything.
+        "`name` and `why` do not state what the student is asked to explain",
     ],
 )
 def test_conventions_cover_every_forced_rule(forced: str) -> None:

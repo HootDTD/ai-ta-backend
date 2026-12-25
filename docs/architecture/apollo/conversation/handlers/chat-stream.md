@@ -9,7 +9,7 @@ related:
   - apollo/conversation/routing/errors
   - database/session
   - platform/http-server
-last_verified: 2026-08-31
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -115,6 +115,8 @@ proxy idle timeouts (`/ask/stream` runs 30-60s gaps on the same chain).
   merely similar.
 - **The phase vocabulary is CLOSED**: a `TURN_PHASE_*` with no entry in
   `_WORKING_MESSAGES` is dropped (logged), never forwarded without copy.
+- **A failed turn logs the error's class and kind only** (`error_label`, see
+  [stages/structured-llm](../../stages/structured-llm.md)).
 - SSE, not literal NDJSON: the plan said "NDJSON mirroring `/api/ask/stream`",
   but that endpoint is SSE. Reader reuse won; see the module docstring.
 

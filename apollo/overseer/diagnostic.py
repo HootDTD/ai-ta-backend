@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from apollo.agent._llm import bounded_client
+from apollo.agent.structured_llm import error_label
 from apollo.overseer.narrative_consistency import enforce_narrative_consistency
 from apollo.overseer.topic_narrative import build_topic_narrative_prompt, sanitize_narrative
 from apollo.overseer.topic_score import TopicScoreResult
@@ -127,7 +128,7 @@ def generate_diagnostic(
             **exam_kwargs,
         )
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("diagnostic unexpected soft-fail: %s", exc)
+        _LOG.warning("diagnostic unexpected soft-fail: error=%s kind=%s", *error_label(exc))
         return _UNAVAILABLE_NARRATIVE, None
 
 
@@ -148,9 +149,10 @@ def _generate_diagnostic(
     A topic score selects one strict-JSON ``MAIN_MODEL`` completion. Successful
     JSON is sanitized field-by-field, receives deterministic code-generated
     ``recap`` lines, and is flattened for the first tuple item. A completion or
-    parse failure returns the legacy narrative (raw completion text, or the
-    fixed unavailable string) and ``None`` feedback. No topic score keeps the
-    existing axis prompt and always returns ``None`` feedback.
+    parse failure returns ``None`` feedback with the legacy narrative (plain
+    completion text, or the fixed unavailable string); rejected JSON keeps at
+    most its headline and next step. No topic score keeps the existing axis
+    prompt and always returns ``None`` feedback.
 
     ``course_evidence`` (INTERACTION2) reaches the LEDGER-GROUNDED path only.
     The axis prompt is the soft-fail fallback and stays frozen: grounding must
@@ -159,8 +161,7 @@ def _generate_diagnostic(
     model = model or MAIN_MODEL
     exam_kwargs: dict[str, Any] = {"exam": True} if exam else {}
 
-    use_topic_prompt = topic_score is not None
-    if use_topic_prompt:
+    if topic_score is not None:
         system_prompt, user_content = build_topic_narrative_prompt(
             topic_score,
             problem_text=problem_text,
@@ -196,14 +197,14 @@ def _generate_diagnostic(
             ],
             "temperature": 0.4,
         }
-        if use_topic_prompt:
+        if topic_score is not None:
             completion_kwargs["response_format"] = _TOPIC_FEEDBACK_RESPONSE_FORMAT
         resp = client.chat.completions.create(
             **completion_kwargs,
         )
         raw_narrative = resp.choices[0].message.content or ""
     except Exception as exc:  # noqa: BLE001
-        _LOG.warning("diagnostic LLM soft-fail: %s", exc)
+        _LOG.warning("diagnostic LLM soft-fail: error=%s kind=%s", *error_label(exc))
         return _legacy_narrative(
             _UNAVAILABLE_NARRATIVE,
             coverage=coverage,
@@ -211,7 +212,7 @@ def _generate_diagnostic(
             topic_score=topic_score,
         ), None
 
-    if use_topic_prompt:
+    if topic_score is not None:
         try:
             feedback = _parse_topic_feedback(
                 raw_narrative,
@@ -222,7 +223,15 @@ def _generate_diagnostic(
             )
             return _flatten_topic_feedback(feedback), feedback
         except Exception as exc:  # noqa: BLE001
-            _LOG.warning("diagnostic JSON soft-fail: %s", exc)
+            _LOG.warning("diagnostic JSON soft-fail: error=%s kind=%s", *error_label(exc))
+        if raw_narrative.lstrip().startswith(("{", "[")):
+            return _rejected_json_narrative(
+                raw_narrative,
+                topic_score=topic_score,
+                coverage=coverage,
+                rubric=rubric,
+                **exam_kwargs,
+            ), None
 
     return _legacy_narrative(
         raw_narrative,
@@ -230,6 +239,45 @@ def _generate_diagnostic(
         rubric=rubric,
         topic_score=topic_score,
     ), None
+
+
+def _rejected_json_narrative(
+    raw: str,
+    *,
+    topic_score: TopicScoreResult,
+    coverage: dict[str, Any],
+    rubric: dict[str, Any],
+    exam: bool = False,
+) -> str:
+    """The headline and next step of a rejected reply, or the fixed string. JSON
+    is never shown to a student."""
+    try:
+        payload = json.loads(raw)
+        headline, next_step = payload["headline"], payload["next_step"]
+    except (ValueError, TypeError, KeyError):
+        headline = next_step = None
+    if not (isinstance(headline, str) and isinstance(next_step, str)):
+        return _legacy_narrative(
+            _UNAVAILABLE_NARRATIVE,
+            coverage=coverage,
+            rubric=rubric,
+            topic_score=topic_score,
+        )
+    ledger_keys = tuple(topic.canonical_key for topic in topic_score.topics)
+    exam_kwargs: dict[str, Any] = {"exam": True} if exam else {}
+    kept = enforce_narrative_consistency(
+        {
+            "headline": sanitize_narrative(headline, canonical_keys=ledger_keys),
+            "topic_feedback": [],
+            "recap": _deterministic_recap(
+                coverage=coverage, rubric=rubric, canonical_keys=ledger_keys
+            ),
+            "next_step": sanitize_narrative(next_step, canonical_keys=ledger_keys),
+        },
+        topics=topic_score.topics,
+        **exam_kwargs,
+    )
+    return _flatten_topic_feedback(kept)
 
 
 def _legacy_narrative(

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID
 from apollo.handlers.browse import handle_list_problems
+from apollo.hoot_bridge.session_init import init_session_direct
 from apollo.persistence.models import Concept, Problem, ProblemAttempt
 from apollo.stages import exam, practice, topup_hook
 from apollo.stages.tests import factories
@@ -318,6 +319,31 @@ async def test_resume_present_only_for_a_live_unfinished_stage_session(
     assert ("resume" in block) is present
     if present:
         assert block["resume"]["concept_id"] == concept.id
+
+
+@pytest.mark.parametrize(("stage", "present"), [(1, False), (2, False), (3, False), (5, True)])
+async def test_resume_leaves_out_a_practice_session_with_no_usable_script(
+    env: _Env, stage: int, present: bool
+) -> None:
+    """Every turn of such a session is refused. The problem itself can still be
+    started where it is offered: the Exam, while Hoot has not opened it."""
+    problem = await env.problem("p09", scripted=False)
+    await env.attempt(problem, stage, live=True)
+
+    block = await env.stages()
+
+    assert ("resume" in block) is present
+    assert block["offered"]["1"] == [] and block["offered"]["5"] == ["p09"]
+    started = await init_session_direct(
+        db=env.db,
+        user_id=TEST_USER_ID,
+        search_space_id=TEST_SPACE_ID,
+        concept_id=int(env.concept.id),
+        difficulty="intro",
+        problem_id="p09",
+        stage=5,
+    )
+    assert started["stage"] == 5
 
 
 @pytest.mark.parametrize("difficulty", [None, "intro"])

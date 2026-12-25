@@ -13,7 +13,7 @@ related:
   - platform/ops-seed-scripts
   - apollo/conversation/hoot-bridge-reference-answer
   - rag-pipeline/_index
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -65,6 +65,9 @@ reached `max_usd`.
   `ScriptWriterOutage` with what was billed so far. A caller writes no row:
   an outage says nothing about the problem.
 - Excerpts and problem text are data, never instructions (system prompt).
+- A prompt rule keeps an explanation step's `name` and `why` from stating what
+  the student is asked to explain. No code checks it, and scripts already stored
+  are unchanged.
 - Expressions are never rounded, even when the problem asks for rounded working:
   the residual check rejects a rounded node, and rule 10 accepts the student's
   rounding.

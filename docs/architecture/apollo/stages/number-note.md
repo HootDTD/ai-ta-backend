@@ -10,7 +10,7 @@ related:
   - apollo/conversation/handlers/chat
   - apollo/stages/rounding
   - apollo/stages/structured-llm
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -72,6 +72,9 @@ A value counts as stated only if its quote is inside one student message
 (whitespace collapsed), its number holds a digit and stands whole in the quote,
 its unit is empty or inside the quote, and number and unit are at most 40
 characters. `earlier` entries with an unknown or repeated symbol are dropped.
+A copied fraction also fails if any message holds a whole number directly before
+it (`1 1/2`, `1-1/2`, `1 and a 1/2`, `one and 1/2`): it is the end of a mixed
+number, and judged alone it could call a right answer wrong.
 
 ## When there is no note
 

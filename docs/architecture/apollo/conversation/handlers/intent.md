@@ -6,7 +6,7 @@ owns:
 related:
   - apollo/conversation/handlers/chat
   - apollo/conversation/agent/llm-client
-last_verified: 2026-07-27
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -48,6 +48,7 @@ before this classifier by `handlers/chat`.
   rejection both fall through).
 - Conservative bias: ambiguous classification returns `teaching` — silent
   misclassification is preferred over hijacking a teaching turn.
+- A failed classifier call logs the error's class and kind only.
 - `off_topic` deliberately falls through (never gated) so on-topic teaching is
   never blocked.
 - `reference_question` is treated as any unknown model output and coerced to

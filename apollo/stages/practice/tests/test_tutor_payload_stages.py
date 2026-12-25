@@ -164,6 +164,31 @@ def test_worked_line_omitted_until_closed_in_guided() -> None:
     assert "results" not in closing["next_step"]
 
 
+def test_an_open_explanation_step_gets_its_why_only_after_a_hint_or_once_closed() -> None:
+    """The why of an explanation step can state what the student is asked to explain."""
+    script = _builders.fluid()
+    why = script.steps[1].why
+    opened = _builders.opened(script, stage=GUIDED)
+    assert _payload(opened, script)["step"]["why"] == script.steps[0].why  # numeric only
+    entered = _stages.say(opened.state, script, GUIDED, "4 m/s", _stages.why())
+    asked = _stages.say(entered.state, script, GUIDED, "what is this?", _builders.judge("question"))
+
+    assert "why" not in _payload(entered, script)["next_step"]
+    assert "why" not in _payload(asked, script)["step"]
+    for transition in (entered, asked):
+        assert why not in tutor.fallback_reply(transition, turn_context(script))
+
+    hinted = _stages.act(entered.state, script, GUIDED, "hint")
+    assert _payload(hinted, script)["step"]["why"] == why
+    assert why in tutor.fallback_reply(hinted, turn_context(script))
+
+    give_up = _builders.judge("give_up")
+    missed = _stages.say(entered.state, script, GUIDED, "I give up", give_up)
+    closed = _stages.say(missed.state, script, GUIDED, "I give up", give_up)
+    assert closed.closed_steps == (1,)
+    assert _payload(closed, script)["step"]["why"] == why
+
+
 @pytest.mark.parametrize(
     ("message", "turn", "number"),
     [("v2 = 9 m/s", "open", 1), ("4 m/s", "feedback", 1)],

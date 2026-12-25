@@ -20,6 +20,12 @@ logger = logging.getLogger(__name__)
 
 PURPOSE = "number_reader"
 _MAX_CHARS = 40
+# What a fraction directly follows when it is the end of a mixed number.
+_WHOLE_BEFORE = re.compile(
+    r"(?:\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))"
+    r"(?: and)?(?: an?)?(?: ?- ?| )\Z",
+    re.IGNORECASE,
+)
 
 _SYSTEM = """\
 You transcribe what a student wrote. You do not judge, correct or calculate.
@@ -160,6 +166,20 @@ def _verified(entry: Mapping[str, Any], messages: Sequence[str]) -> Stated | Non
         and unit in quote
         and len(number) <= _MAX_CHARS
         and len(unit) <= _MAX_CHARS
+        and not ("/" in number and _ends_a_mixed_number(whole, messages))
     ):
         return Stated(number, unit, quote)
     return None
+
+
+def _ends_a_mixed_number(number: str, messages: Sequence[str]) -> bool:
+    """Whether a message holds a whole number just before the copy: judged alone,
+    the fraction of a right "1 1/2" would be noted as wrong. The messages, not the
+    quote, which can be cut at the same place. Any one is enough: in doubt, no note.
+    """
+    return any(
+        # A short slice keeps the search linear in the length of the message.
+        _WHOLE_BEFORE.search(message[max(0, found.start() - 24) : found.start()])
+        for message in messages
+        for found in re.finditer(number, message)
+    )

@@ -17,7 +17,7 @@ related:
   - apollo/overseer/problem-selector
   - apollo/persistence/neo4j-client
   - apollo/stages/number-note
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -106,6 +106,7 @@ every other in-flight Apollo request on that worker.
 - **A parse miss still proceeds**: `ParserCouldNotExtractError` is caught, the
   turn contributes zero KG entries, and the conversational reply is generated
   anyway (no 422 card to the student).
+- **A failed Ask Hoot aside logs the error's class and kind only**, and so does a failed persist of the apology.
 - **A failed teaching turn keeps the student row** (P0.3): a mid-chain raise
   after the early persist leaves a student message with no Apollo reply. That is
   deliberate — the transcript retains the student's words (grading-favorable)

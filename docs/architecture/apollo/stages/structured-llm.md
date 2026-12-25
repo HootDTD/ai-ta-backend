@@ -7,7 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/conversation/agent/llm-client
   - platform/config-model-pins
-last_verified: 2026-12-23
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -18,6 +18,9 @@ stub: false
 - `call_structured(*, purpose, system, payload, schema_name, schema,
   max_retries=0, client=None) -> StructuredResult`. Synchronous; async callers
   use `asyncio.to_thread`.
+- `error_label(exc) -> (class name, kind)`, what a log line says of a failure
+  anywhere on a model-call path; `kind` is `none` without a `StructuredLLMError`
+  in the chain.
 - `StructuredResult(data, raw, usage)`.
 - `LLMUsage(model, effort, tokens_in, tokens_in_cached, tokens_out,
   tokens_reasoning, cost_usd, latency_ms, finish_reason)`.

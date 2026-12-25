@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apollo.agent.structured_llm import error_label
 from apollo.errors import ParserCouldNotExtractError, SessionFrozenError
 from apollo.handlers.intent import (
     INTENT_CONFIDENCE_THRESHOLD,
@@ -507,12 +508,12 @@ async def _execute_reference_question(
             question=message,
             problem=problem,
         )
-    except Exception:  # noqa: BLE001 - never a 5xx on a chat turn
+    except Exception as exc:  # noqa: BLE001 - never a 5xx on a chat turn
         _LOG.warning(
-            "apollo_reference_question_failed session_id=%s attempt_id=%s",
+            "apollo_reference_question_failed session_id=%s attempt_id=%s error=%s kind=%s",
             session_id,
             attempt_id,
-            exc_info=True,
+            *error_label(exc),
         )
         # The bridge failure may have aborted the session's transaction (e.g.
         # a retrieval SQL error): roll back so the apology persists on a clean
@@ -529,12 +530,13 @@ async def _execute_reference_question(
                 student_msg=message,
                 apollo_msg=_REFERENCE_QUESTION_APOLOGY,
             )
-        except Exception:  # noqa: BLE001 - apology persistence is best-effort
+        except Exception as exc:  # noqa: BLE001 - apology persistence is best-effort
             _LOG.warning(
-                "apollo_reference_question_apology_persist_failed session_id=%s attempt_id=%s",
+                "apollo_reference_question_apology_persist_failed "
+                "session_id=%s attempt_id=%s error=%s kind=%s",
                 session_id,
                 attempt_id,
-                exc_info=True,
+                *error_label(exc),
             )
         graph = await _read_graph_or_empty(
             store, attempt_id=attempt_id, stage="reference_question_failed"

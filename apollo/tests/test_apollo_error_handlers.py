@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from apollo.api import register_exception_handlers
 from apollo.errors import (
+    CoverageGradingError,
     ResolutionInvalidOutputError,
     ResolutionUnavailableError,
     TranscriptAuditUnavailableError,
@@ -44,7 +45,24 @@ def _app() -> FastAPI:
             returned_key="hallucinated", allowed_keys=("a", "b", "c")
         )
 
+    @app.get("/raise/coverage_grading")
+    def _r4():
+        raise CoverageGradingError(
+            stage="transcript_adjudication",
+            last_error="BadRequestError('zebra-marker')",
+        )
+
     return app
+
+
+def test_coverage_grading_failed_503_does_not_return_provider_error_text():
+    r = TestClient(_app(), raise_server_exceptions=False).get("/raise/coverage_grading")
+    assert r.status_code == 503
+    assert r.json() == {
+        "error_code": "coverage_grading_failed",
+        "message": "Grading is temporarily unavailable. Please try again in a moment.",
+        "stage": "transcript_adjudication",
+    }
 
 
 def test_resolution_unavailable_503():

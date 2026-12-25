@@ -160,3 +160,33 @@ def test_no_model_call_without_a_numeric_answer(monkeypatch: pytest.MonkeyPatch)
 
     assert _read(["P2 = 206 kPa"], script) == StatedValues(final=None, earlier={})
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    "written", ["1 and a 1/2", "1 1/2", "1 and 1/2", "1-1/2", "one and 1/2", "One and a 1/2"]
+)
+def test_a_fraction_cut_from_a_mixed_number_is_not_believed(
+    monkeypatch: pytest.MonkeyPatch, written: str
+) -> None:
+    """A right mixed number must never be noted as wrong, however short the quote."""
+    _fake_model(monkeypatch, _reply("1/2", "", "1/2"))
+
+    assert _read([f"The ratio is {written}."]).final is None
+
+
+@pytest.mark.parametrize(
+    ("message", "number"),
+    [
+        ("The ratio is 1 and a 1/2.", "1 and a 1/2"),
+        ("The ratio is 1 1/2.", "1 1/2"),
+        ("The ratio is 4/3.", "4/3"),
+        ("P2 = 1/2", "1/2"),
+        ("someone 1/2", "1/2"),
+    ],
+)
+def test_a_whole_mixed_number_or_a_lone_fraction_is_believed(
+    monkeypatch: pytest.MonkeyPatch, message: str, number: str
+) -> None:
+    _fake_model(monkeypatch, _reply(number, "", number))
+
+    assert _read([message]).final == Stated(number, "", number)

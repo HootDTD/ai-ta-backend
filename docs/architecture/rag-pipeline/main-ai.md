@@ -15,7 +15,7 @@ related:
   - rag-pipeline/orchestrator
   - platform/config-model-pins
   - platform/config-contracts
-last_verified: 2026-12-21
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -81,6 +81,7 @@ uncited prose paragraphs (code / `$$` / headings exempt), and appends a
 - **conceptual-only mode**: `final_answers={}`; a `not_relevant` result
   short-circuits.
 - **Fail-open everywhere**: each LLM helper degrades (guard → full; keywords → []).
+  Each logs the error's class name only.
 - **`filter_general_terms` references `WIRE`**, which is defined only in
   `ai/orchestrator.py` — a latent `NameError` swallowed by the surrounding
   try/except, which then returns the unfiltered terms (`orchestrator` owns `WIRE`).
