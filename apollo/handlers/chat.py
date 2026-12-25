@@ -496,17 +496,20 @@ async def _execute_reference_question(
             "kg": graph.model_dump(mode="json"),
         }
 
+    # Read now: the rollback below expires ``sess``, and an async session
+    # cannot reload it on attribute access.
+    session_id, course_id = int(sess.id), int(sess.course_id)
     try:
         result = await answer_reference_question(
             db=db,
-            course_id=int(sess.course_id),
+            course_id=course_id,
             question=message,
             problem=problem,
         )
     except Exception:  # noqa: BLE001 - never a 5xx on a chat turn
         _LOG.warning(
             "apollo_reference_question_failed session_id=%s attempt_id=%s",
-            sess.id,
+            session_id,
             attempt_id,
             exc_info=True,
         )
@@ -519,8 +522,8 @@ async def _execute_reference_question(
             await db.rollback()
             await _persist_turn(
                 db,
-                session_id=sess.id,
-                course_id=sess.course_id,
+                session_id=session_id,
+                course_id=course_id,
                 attempt_id=attempt_id,
                 student_msg=message,
                 apollo_msg=_REFERENCE_QUESTION_APOLOGY,
@@ -528,7 +531,7 @@ async def _execute_reference_question(
         except Exception:  # noqa: BLE001 - apology persistence is best-effort
             _LOG.warning(
                 "apollo_reference_question_apology_persist_failed session_id=%s attempt_id=%s",
-                sess.id,
+                session_id,
                 attempt_id,
                 exc_info=True,
             )
