@@ -526,7 +526,10 @@ class ChatMessage(Base):
     )
     model = Column(String(100), nullable=True)
     tool_name = Column(String(100), nullable=True)
-    tool_inputs = Column(JSONB, nullable=True)
+    # none_as_null: a Python None must reach Postgres as SQL NULL. The default
+    # sends the JSON literal 'null', which chat_messages__tool_inputs__object_check
+    # (NULL or a JSON object) rejects — that failed every plain chat turn.
+    tool_inputs = Column(JSONB(none_as_null=True), nullable=True)
     attachments = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     citations = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     # §10 RQ5 hedge (WU-5B4): <=8 concept terms for offline class-level backfill.

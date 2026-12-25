@@ -12,7 +12,7 @@ related:
   - knowledge/teacher-weekly
   - indexing/indexing-service
   - rag-pipeline/hybrid-search
-last_verified: 2026-07-31
+last_verified: 2026-12-07
 stub: false
 ---
 
@@ -69,6 +69,13 @@ Per-model compact table (class → `schema.table` → notable columns):
   (polymorphic) + `app.chat_messages` (`ChatMessage`, NOT `ChatTurn`).
 - The ORM declares CHECK constraints on `Course` only; the active migration SQL
   is the DDL authority (see [supabase-migrations](supabase-migrations.md)).
+- **`ChatMessage.tool_inputs` is `JSONB(none_as_null=True)`** — a Python `None`
+  must be written as SQL NULL. A plain `JSONB` column writes the JSON literal
+  `'null'` when `None` is assigned explicitly (as `append_turn` does), and the
+  migration-only `chat_messages__tool_inputs__object_check` (NULL or a JSON
+  object) rejects it. `Base.metadata.create_all` test databases do not carry that
+  constraint, so `tests/database/test_chat_turn_tool_inputs_null.py` asserts the
+  stored value against the constraint's predicate instead.
 - `database/__init__.py` is empty (glue).
 
 ## Related
