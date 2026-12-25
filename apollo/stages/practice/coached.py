@@ -557,7 +557,8 @@ def _answer(
         say_mistake=say_mistake,
         completes=completes,
         offer=offer,
-        plan=said,
+        # Work that counted started the attempt: an unclear plan is not asked about again.
+        plan=None if said == "unclear" else said,
         plan_failing_quote=quote,
         step=focus,
     )

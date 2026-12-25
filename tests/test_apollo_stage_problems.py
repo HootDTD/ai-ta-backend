@@ -234,8 +234,9 @@ def test_preflight_reports_each_missing_piece_and_never_prints_a_key(
 
     missing = _findings(db_url)
 
-    for name in ("latch", "course_listed", "authoring_listed", "daily_cap"):
+    for name in ("latch", "course_listed", "daily_cap"):
         assert [status for status, _ in missing[name]] == ["fail"], name
+    assert [status for status, _ in missing["authoring_listed"]] == ["info"]
     assert missing["stage_tables"][0][0] == "ok"
     ((status, detail),) = missing["concept_material"]
     assert status == "warn" and "no description" in detail and "examples=" not in detail

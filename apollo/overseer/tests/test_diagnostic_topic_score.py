@@ -281,6 +281,46 @@ def test_unusable_json_is_replaced_by_the_fixed_narrative(mock_client_cls, raw):
     assert (narrative, feedback) == (_UNAVAILABLE, None)
 
 
+def _salvaged(mock_client_cls: MagicMock, *, headline: str, credit: float, exam: bool) -> str:
+    """The report built from a reply that names no topic."""
+    mock_client_cls.return_value = _mock_client_returning(
+        json.dumps({"headline": headline, "next_step": "Try it again."})
+    )
+    score = _topic_score()
+    topic = replace(score.topics[0], credit=credit, status="covered" if credit else "missing")
+    narrative, feedback = generate_diagnostic(
+        coverage=_COVERAGE,
+        reference_steps=[],
+        problem_text="Demo problem.",
+        rubric=_RUBRIC,
+        topic_score=replace(score, topics=(topic,)),
+        exam=exam,
+    )
+    assert feedback is None
+    return narrative
+
+
+@patch("apollo.overseer.diagnostic.bounded_client")
+def test_the_headline_of_a_salvaged_report_is_sanitized(mock_client_cls):
+    narrative = _salvaged(mock_client_cls, headline="Solid work (80%).", credit=1.0, exam=False)
+
+    assert narrative == "Solid work.\n\nNext step: Try it again."
+
+
+@pytest.mark.parametrize(
+    "exam, headline",
+    [
+        (False, "Here is what Apollo did not get from your teaching yet."),
+        (True, "Here is what your explanation did not cover yet."),
+    ],
+)
+@patch("apollo.overseer.diagnostic.bounded_client")
+def test_a_salvaged_report_uses_the_wording_of_its_stage(mock_client_cls, exam, headline):
+    narrative = _salvaged(mock_client_cls, headline="", credit=0.0, exam=exam)
+
+    assert narrative.startswith(headline)
+
+
 @patch(
     "apollo.overseer.diagnostic.build_topic_narrative_prompt",
     side_effect=RuntimeError("prompt failure"),

@@ -21,10 +21,18 @@ from config.contracts import BundleSnippet
 pytestmark = pytest.mark.unit
 
 
-class _DB:
+@pytest.fixture(autouse=True)
+def _no_lookup_database(monkeypatch):
+    """The pass opens its own session for sources; there is no database here."""
+
     @asynccontextmanager
-    async def begin_nested(self):
-        yield
+    async def lookup():
+        yield None
+
+    monkeypatch.setattr("apollo.overseer.remediation.read_only_session", lookup)
+    monkeypatch.setattr(
+        "apollo.overseer.remediation._excluded_document_ids", AsyncMock(return_value=set())
+    )
 
 
 def _topic(
@@ -355,7 +363,6 @@ def test_web_snippet_without_a_document_id_degrades_to_a_plain_pointer():
 async def test_no_weak_topics_returns_none():
     assert (
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("covered", "covered")),
             feedback=_feedback("covered"),
@@ -376,7 +383,6 @@ async def test_no_weak_topics_returns_none():
 async def test_invalid_feedback_shape_raises(feedback, message):
     with pytest.raises(ValueError, match=message):
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("weak", "missing")),
             feedback=feedback,
@@ -388,7 +394,6 @@ async def test_invalid_feedback_shape_raises(feedback, message):
 async def test_present_bundle_requires_snippets_list():
     with pytest.raises(ValueError, match="grounding bundle has no snippets list"):
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("weak", "missing")),
             feedback=_feedback("weak"),
@@ -400,7 +405,6 @@ async def test_present_bundle_requires_snippets_list():
 async def test_fresh_retrieval_requires_feedback_for_every_weak_topic():
     with pytest.raises(ValueError, match="weak topic has no structured feedback item"):
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("missing-from-feedback", "missing")),
             feedback=_feedback("another-topic"),
@@ -412,7 +416,6 @@ async def test_fresh_retrieval_requires_feedback_for_every_weak_topic():
 async def test_bundle_decoration_requires_feedback_for_every_weak_topic():
     with pytest.raises(ValueError, match="weak topic has no structured feedback item"):
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("missing-from-feedback", "missing")),
             feedback=_feedback("another-topic"),
@@ -427,7 +430,6 @@ async def test_bundle_reuse_adds_citation_only_pointers_without_fresh_retrieval(
     feedback = _feedback("covered", "weak")
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(
             _topic("covered", "covered"),
@@ -472,7 +474,6 @@ async def test_empty_present_bundle_never_falls_back_to_fresh_retrieval(monkeypa
     before = deepcopy(feedback)
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(_topic("weak", "missing")),
         feedback=feedback,
@@ -491,7 +492,6 @@ async def test_fresh_retrieval_is_capped_at_three_weak_topics(monkeypatch):
     keys = tuple(f"weak-{index}" for index in range(5))
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(*(_topic(key, "missing", display_name=key) for key in keys)),
         feedback=_feedback(*keys),
@@ -513,7 +513,6 @@ async def test_empty_retrieval_returns_no_decoration_and_preserves_feedback(monk
     before = deepcopy(feedback)
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(_topic("weak", "missing")),
         feedback=feedback,
@@ -532,7 +531,6 @@ async def test_later_empty_retrieval_discards_all_topic_decorations(monkeypatch)
     before = deepcopy(feedback)
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(
             _topic("weak-1", "missing"),
@@ -558,7 +556,6 @@ async def test_retrieval_failure_never_mutates_feedback(monkeypatch):
 
     with pytest.raises(RuntimeError, match="retrieval unavailable"):
         await add_remediation_reviews(
-            db=_DB(),  # type: ignore[arg-type]
             search_space_id=7,
             topic_score=_score(_topic("weak", "missing")),
             feedback=feedback,
@@ -571,7 +568,6 @@ async def test_retrieval_failure_never_mutates_feedback(monkeypatch):
 @pytest.mark.asyncio
 async def test_solution_documents_never_surface_in_review():
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(_topic("weak", "missing")),
         feedback=_feedback("weak"),
@@ -619,7 +615,6 @@ async def test_remediation_preserves_the_hoot_assisted_flag(monkeypatch):
     }
 
     decorated = await add_remediation_reviews(
-        db=_DB(),  # type: ignore[arg-type]
         search_space_id=7,
         topic_score=_score(_topic("weak", "missing")),
         feedback=feedback,

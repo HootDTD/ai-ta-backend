@@ -13,7 +13,7 @@ related:
   - apollo/stages/structured-llm
   - apollo/conversation/hoot-bridge-reference-answer
   - rag-pipeline/_index
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -96,7 +96,7 @@ student typed, one the problem statement places itself, and the inputs of
 
 - `find_step_sources(db, *, context, script, step_index, state) -> StepSources`:
   one lookup (`top_k=4`, 1200 tokens, 6 s). Any failure gives no sources and one
-  log line, and leaves `db`'s transaction alone.
+  log line (class, kind and frames), and leaves `db`'s transaction alone.
 - `reload_step_sources(...) -> SourceBundle`: re-reads the stored chunk ids
   through `active_document_conditions`, so week gating applies on every turn.
 - `render_sources(reply, cited, bundle) -> (content, chips)`: `[S1]` becomes the
@@ -109,7 +109,7 @@ A turn runs as `app_runtime` with the student's claims, which cannot read
 `app.provisioning_runs` or `app.uploads` (both teacher-only): the solution
 exclusion would be empty and no weekly notes or slides visible. The exclusion,
 the lookup and the reload therefore run on a read-only owner session
-(`_lookup_session`). That session bypasses row security, so the attempt's
+(`database/session.read_only_session`). That session bypasses row security, so the attempt's
 `course_id` on every query is the only wall between courses. `db` only reads the
 problem row.
 

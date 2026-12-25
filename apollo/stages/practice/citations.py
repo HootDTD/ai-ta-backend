@@ -9,17 +9,16 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any, cast
 
 from rapidfuzz import fuzz
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.hoot_bridge.reference_answer import (
     _document_id_of,
     _excluded_document_ids,
@@ -42,7 +41,7 @@ from apollo.stages.script_schema import ProblemFacts, StoredInput, StoredScript
 from citations.formatter import CITATION_MARKER_PATTERN
 from config.contracts import BundleSnippet
 from database.models import Document, DocumentChunk
-from database.session import get_async_session
+from database.session import read_only_session
 from retrieval.context_packer import pack_context
 from retrieval.document_visibility import active_document_conditions, build_chunk_metadata
 from retrieval.pipeline import retrieve_for_question
@@ -79,17 +78,6 @@ class _Filters:
     leaks: LeakContext
 
 
-@asynccontextmanager
-async def _lookup_session() -> AsyncIterator[AsyncSession]:
-    """A read-only owner session for source lookups: a student's session cannot read
-    provisioning runs or uploads, which are teacher-only. It bypasses row security,
-    so every query on it must filter by the attempt's course.
-    """
-    async with get_async_session() as lookup:
-        await lookup.execute(text("SET TRANSACTION READ ONLY"))
-        yield lookup
-
-
 async def _filters(
     db: AsyncSession,
     lookup: AsyncSession,
@@ -103,13 +91,7 @@ async def _filters(
         raise LookupError(f"no problem {problem_id}")
     facts = ProblemFacts.from_row(problem)
     own_document = cast("dict[str, Any]", problem.provenance or {}).get("document_id")
-    # No problem id: with one it reads the problem row without a course filter,
-    # and the paired solution it then adds is already in the course-wide set.
-    excluded = await _excluded_document_ids(
-        lookup,
-        course_id=context.course_id,
-        problem=cast(Any, SimpleNamespace(database_id=None)),
-    )
+    excluded = await _excluded_document_ids(lookup, course_id=context.course_id)
     if own_document is not None:
         excluded.add(int(own_document))
     leaks = leak_context(script, state, stage=context.stage, problem=facts, withhold_answer=True)
@@ -138,7 +120,7 @@ async def find_step_sources(
 ) -> StepSources:
     """Look the step's sources up once. A failure means no sources, never a failed turn."""
     try:
-        async with _lookup_session() as lookup:
+        async with read_only_session() as lookup:
             filters = await _filters(db, lookup, context, script, state)
             snippets, _ = await asyncio.wait_for(
                 retrieve_for_question(
@@ -156,12 +138,13 @@ async def find_step_sources(
             chunk_ids=[int(snippet.id) for snippet in kept],
             markers=[snippet.citation_marker for snippet in kept],
         )
-    except Exception:
+    except Exception as exc:
         _LOG.warning(
-            "apollo_practice_sources_failed stage=lookup attempt=%s step=%s",
+            "apollo_practice_sources_failed stage=lookup attempt=%s step=%s error=%s kind=%s at=%s",
             context.attempt_id,
             step_index,
-            exc_info=True,
+            *error_label(exc),
+            error_frames(exc),
         )
         return StepSources()
     _LOG.info(
@@ -190,7 +173,7 @@ async def reload_step_sources(
     if stored is None or not stored.chunk_ids:
         return SourceBundle()
     try:
-        async with _lookup_session() as lookup:
+        async with read_only_session() as lookup:
             filters = await _filters(db, lookup, context, script, state)
             result = await lookup.execute(
                 select(DocumentChunk, Document)

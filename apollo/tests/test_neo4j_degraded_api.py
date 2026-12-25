@@ -148,5 +148,4 @@ def test_kg_unavailable_503():
     body = r.json()
     assert body["error_code"] == "kg_unavailable"
     assert body["stage"] == "read_graph"
-    assert body["last_error"] == "connection reset"
-    assert "message" in body
+    assert set(body) == {"error_code", "message", "stage"}

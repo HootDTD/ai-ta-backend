@@ -24,6 +24,7 @@ from contextlib import contextmanager, redirect_stdout
 from ai.vision import vision_transcribe
 from config.settings import get_runtime_dir, set_subject_name, RequestConfig
 from ai.orchestrator import Orchestrator
+from apollo.agent.structured_llm import error_frames, error_label
 from config.weights import WEIGHT_MIN, WEIGHT_MAX, get_env_weights
 from ai.main_ai import (
     extract_keywords,
@@ -1548,8 +1549,12 @@ def _prepare_router_context_sync(
                 has_attachments=has_attachments,
             )
         )
-    except Exception:
-        log.warning("Router context preparation failed — legacy path", exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "Router context preparation failed — legacy path: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return None
 
 
@@ -1634,8 +1639,12 @@ def _persist_router_outcome_sync(
                 latency_answer_ms=answer_ms,
             )
         )
-    except Exception:
-        log.warning("Router outcome persistence failed (non-fatal)", exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "Router outcome persistence failed (non-fatal): error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
 
 
 # Intentionally sync `def` — FastAPI auto-threads sync endpoints.
@@ -1738,7 +1747,11 @@ def post_ask(payload: AskRequest, request: Request):
     except HTTPException:
         raise
     except Exception as exc:
-        log.error("Failed to load chat memory or append user turn: %s", exc)
+        log.error(
+            "Failed to load chat memory or append user turn: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         raise HTTPException(
             status_code=500,
             detail=_debug_error_detail("Failed to persist chat turn", exc),
@@ -1801,8 +1814,12 @@ def post_ask(payload: AskRequest, request: Request):
             if parse_future is not None:
                 try:
                     parsed_task = parse_future.result()
-                except Exception:
-                    log.error("Question parsing failed", exc_info=True)
+                except Exception as exc:
+                    log.error(
+                        "Question parsing failed: error=%s kind=%s at=%s",
+                        *error_label(exc),
+                        error_frames(exc),
+                    )
                     parsed_task = None
 
         if parsed_task is None:
@@ -1831,7 +1848,9 @@ def post_ask(payload: AskRequest, request: Request):
             bundle, getattr(final, "citations", [])
         )
     except Exception as e:
-        log.exception("qa ask pipeline failed")
+        log.error(
+            "qa ask pipeline failed: error=%s kind=%s at=%s", *error_label(e), error_frames(e)
+        )
         error_text = f"[error] {e}"
 
     answer_text = "".join(answer_chunks).strip()
@@ -1861,8 +1880,13 @@ def post_ask(payload: AskRequest, request: Request):
             citations=structured_citations,
             keywords=_keywords_from_bundle(bundle),  # write-only; [] if bundle has none
         )
-    except Exception:
-        log.warning("Failed to persist assistant turn for chat_id=%s", chat_id, exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "Failed to persist assistant turn for chat_id=%s error=%s kind=%s at=%s",
+            chat_id,
+            *error_label(exc),
+            error_frames(exc),
+        )
 
     if router_ctx is not None:
         _persist_router_outcome_sync(
@@ -2019,7 +2043,11 @@ async def post_ask_stream(payload: AskRequest, request: Request):
             yield _sse_event("error", {"message": exc.detail})
             return
         except Exception as exc:
-            log.error("Failed to load chat memory or append user turn", exc_info=True)
+            log.error(
+                "Failed to load chat memory or append user turn: error=%s kind=%s at=%s",
+                *error_label(exc),
+                error_frames(exc),
+            )
             yield _sse_event(
                 "error",
                 {"message": _debug_error_detail("Failed to persist chat turn", exc)},
@@ -2085,8 +2113,12 @@ async def post_ask_stream(payload: AskRequest, request: Request):
             if parse_future is not None:
                 try:
                     parsed_task = await parse_future
-                except Exception:
-                    log.error("Question parsing failed", exc_info=True)
+                except Exception as exc:
+                    log.error(
+                        "Question parsing failed: error=%s kind=%s at=%s",
+                        *error_label(exc),
+                        error_frames(exc),
+                    )
             if parsed_task is None:
                 fallback_problem = q_effective.strip() or "Question"
                 parsed_task = ParsedTask(
@@ -2160,9 +2192,12 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                         keywords=_keywords_from_bundle(bundle),
                     ),
                 )
-            except Exception:
+            except Exception as exc:
                 log.warning(
-                    "Failed to persist assistant turn for chat_id=%s", chat_id, exc_info=True
+                    "Failed to persist assistant turn for chat_id=%s error=%s kind=%s at=%s",
+                    chat_id,
+                    *error_label(exc),
+                    error_frames(exc),
                 )
 
             if router_ctx is not None:
@@ -2180,7 +2215,11 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                 )
 
         except Exception as e:
-            log.exception("SSE ask pipeline failed")
+            log.error(
+                "SSE ask pipeline failed: error=%s kind=%s at=%s",
+                *error_label(e),
+                error_frames(e),
+            )
             error_message = f"[error] {e}"
             yield _sse_event("error", {"message": error_message})
             try:
@@ -2194,9 +2233,12 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                         citations=[],
                     ),
                 )
-            except Exception:
+            except Exception as exc:
                 log.warning(
-                    "Failed to persist assistant error turn for chat_id=%s", chat_id, exc_info=True
+                    "Failed to persist assistant error turn for chat_id=%s error=%s kind=%s at=%s",
+                    chat_id,
+                    *error_label(exc),
+                    error_frames(exc),
                 )
 
     return StreamingResponse(

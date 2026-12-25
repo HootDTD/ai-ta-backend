@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import traceback
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
@@ -69,6 +70,24 @@ def error_label(exc: BaseException) -> tuple[str, str]:
     while cause is not None and not isinstance(cause, StructuredLLMError):
         cause = cause.__cause__ or cause.__context__
     return type(exc).__name__, cause.kind if cause else "none"
+
+
+def error_frames(exc: BaseException) -> str:
+    """Where a failure happened, for a log line: ``file:line function`` of each frame, causes last.
+
+    Never an exception's message, a source line or a local value.
+    """
+    frames: list[str] = []
+    seen: set[int] = set()
+    cause: BaseException | None = exc
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        frames += [
+            f"{frame.f_code.co_filename}:{line} {frame.f_code.co_name}"
+            for frame, line in traceback.walk_tb(cause.__traceback__)
+        ]
+        cause = cause.__cause__ or cause.__context__
+    return " | ".join(frames) or "none"
 
 
 def call_structured(

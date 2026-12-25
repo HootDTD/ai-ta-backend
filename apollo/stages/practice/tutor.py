@@ -61,6 +61,7 @@ from apollo.stages.practice.tutor_prompt import (
     JUDGE_SYSTEM,
     WRITER_SYSTEM,
 )
+from apollo.stages.rounding import format_value
 from apollo.stages.script_schema import (
     ProblemFacts,
     StoredCheck,
@@ -94,6 +95,7 @@ _DECLINE = "I can only help with this problem and your course material."
 _COACHED_OPENING = "How will you approach this problem? Tell me your plan before you start."
 _UNVERIFIABLE = "I can't check this step on your route; I'll check your final answer"
 _CHOOSE = "Choose the relation and the inputs, say why, and compute."
+_EXPLAIN = "Explain this step in your own words, and say why."
 _HINT_OFFER = "Use the hint button when you want a hint."
 _WRONG_VALUE = "A value you gave is not right."
 _PLAN_ASK = "Tell me your plan for reaching the answer."
@@ -444,6 +446,11 @@ def _coached_hint(
     )
 
 
+def _shown_value(check: StoredNumericCheck) -> str:
+    """The stored value carries far more figures than the writer should copy."""
+    return format_value(Decimal(check.expected_value))
+
+
 def _closed_now(
     state: PracticeState,
     script: StoredScript,
@@ -455,7 +462,7 @@ def _closed_now(
         {
             "name": clean(state.step_names[position]),
             "results": [
-                {"symbol": c.symbol, "expected_value": c.expected_value, "unit": c.unit}
+                {"symbol": c.symbol, "expected_value": _shown_value(c), "unit": c.unit}
                 for c in script.steps[position].checks
                 if isinstance(c, StoredNumericCheck)
             ],
@@ -594,7 +601,7 @@ def _revealed(
                 _present(
                     {
                         "symbol": check.symbol,
-                        "expected_value": check.expected_value,
+                        "expected_value": _shown_value(check),
                         "unit": check.unit,
                         "worked_line": clean(check.worked_line),
                     }
@@ -1169,9 +1176,12 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
         lines.append("I can't answer that just now.")
     elif transition.miss:
         lines += _miss_lines(transition)
-    lines += _ask_lines(
-        transition, _asked_step(script, transition.step if coached else state.current)
-    )
+    if coached and not closed and any(ask.what == "reason" for ask in transition.asks):
+        lines.append(_REASON_OWED)  # no step is named at Coached, so say what was accepted
+    else:
+        lines += _ask_lines(
+            transition, _asked_step(script, transition.step if coached else state.current)
+        )
 
     say_mistake = transition.say_mistake
     if coached:
@@ -1182,7 +1192,10 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
         current = transition.entered_step if opening else state.current
         if current is not None and (transition.hint_given or not transition.asks):
             lines += _step_lines(_guided_step(turn, state, current, None, clean))
-            lines.append(_REASON_OWED if state.steps[current].needs_reason else _CHOOSE)
+            checks = script.steps[current].checks
+            ideas_only = all(isinstance(check, StoredIdeaCheck) for check in checks)
+            asked = _EXPLAIN if ideas_only else _CHOOSE
+            lines.append(_REASON_OWED if state.steps[current].needs_reason else asked)
     if say_mistake is not None and (mistake := clean(script.steps[say_mistake].usual_mistake)):
         lines.append(f"A common mistake: {mistake}")
     lines.append(_offer_line(transition))

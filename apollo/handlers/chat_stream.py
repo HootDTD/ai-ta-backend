@@ -53,7 +53,7 @@ from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.agent.structured_llm import error_label
+from apollo.agent.structured_llm import error_frames, error_label
 from apollo.handlers.chat import (
     TURN_PHASE_GRADING,
     TURN_PHASE_READING,
@@ -235,15 +235,23 @@ async def _error_frame(request: Request, exc: BaseException) -> tuple[int, Any]:
         # No registered handler means a genuine bug, and this route answers 200
         # + an in-band event — so neither Starlette's ERROR log nor an HTTP 5xx
         # dashboard would ever show it. Log it at ERROR here instead.
-        _LOG.error("apollo_chat_stream_unhandled_turn_error error=%s kind=%s", *error_label(exc))
+        _LOG.error(
+            "apollo_chat_stream_unhandled_turn_error error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return 500, dict(_GENERIC_ERROR_BODY)
     try:
         response = handler(request, exc)
         if inspect.isawaitable(response):
             response = await response
         return int(response.status_code), json.loads(response.body)
-    except Exception:  # noqa: BLE001 - a broken renderer still owes the client an event
-        _LOG.warning("apollo_chat_stream_error_render_failed", exc_info=True)
+    except Exception as render_error:  # noqa: BLE001 - a broken renderer still owes the client an event
+        _LOG.warning(
+            "apollo_chat_stream_error_render_failed error=%s kind=%s at=%s",
+            *error_label(render_error),
+            error_frames(render_error),
+        )
         return 500, dict(_GENERIC_ERROR_BODY)
 
 
@@ -286,9 +294,10 @@ async def _run_turn(
         queue.put_nowait((_KIND_COMPLETE, payload))
     except Exception as exc:  # noqa: BLE001 - surfaced as an in-band error event
         _LOG.warning(
-            "apollo_chat_stream_turn_failed session_id=%s error=%s kind=%s",
+            "apollo_chat_stream_turn_failed session_id=%s error=%s kind=%s at=%s",
             session_id,
             *error_label(exc),
+            error_frames(exc),
         )
         queue.put_nowait((_KIND_ERROR, exc))
     finally:

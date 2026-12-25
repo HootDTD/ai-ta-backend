@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from copy import deepcopy
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from apollo.hoot_bridge.reference_answer import _excluded_document_ids
 from apollo.overseer.topic_score import (
     REFERENCE_TEXT_CREDIT_THRESHOLD,
     TopicCredit,
@@ -17,6 +16,7 @@ from apollo.overseer.topic_score import (
 from citations.formatter import DOC_TYPE_LABELS, clean_locator, safe_source_url
 from config.contracts import BundleSnippet
 from config.settings import get_citation_label
+from database.session import read_only_session
 from retrieval import retrieve_for_question
 
 MAX_WEAK_TOPICS = 3
@@ -71,10 +71,14 @@ def _as_mapping(snippet: BundleSnippet | dict[str, Any]) -> dict[str, Any]:
     raise TypeError("remediation snippets must be BundleSnippet values or dictionaries")
 
 
-def _is_solution_bearing(snippet: BundleSnippet | dict[str, Any]) -> bool:
+def _is_solution_bearing(
+    snippet: BundleSnippet | dict[str, Any], excluded_document_ids: Collection[int] = ()
+) -> bool:
     metadata = _as_mapping(snippet).get("metadata") or {}
     if not isinstance(metadata, dict):
         return False
+    if _positive_int(metadata.get("document_id")) in excluded_document_ids:
+        return True
 
     authored_role = str(metadata.get("authored_role") or "").strip().casefold()
     if authored_role == "solution":
@@ -158,12 +162,13 @@ def _pointer(snippet: BundleSnippet | dict[str, Any]) -> dict[str, Any]:
 
 def _citation_pointers(
     snippets: Sequence[BundleSnippet | dict[str, Any]],
+    excluded_document_ids: Collection[int] = (),
 ) -> list[dict[str, Any]]:
     pointers: list[dict[str, Any]] = []
     seen: dict[tuple[Any, str, int | None], dict[str, Any]] = {}
     for snippet in snippets:
         try:
-            if _is_solution_bearing(snippet):
+            if _is_solution_bearing(snippet, excluded_document_ids):
                 continue
             pointer = _pointer(snippet)
         except (TypeError, ValueError):
@@ -207,7 +212,6 @@ def _feedback_items_by_key(feedback: dict[str, Any]) -> dict[str, dict[str, Any]
 
 async def add_remediation_reviews(
     *,
-    db: AsyncSession,
     search_space_id: int,
     topic_score: TopicScoreResult,
     feedback: dict[str, Any],
@@ -227,17 +231,18 @@ async def add_remediation_reviews(
     feedback_by_key = _feedback_items_by_key(decorated)
     reviews: dict[str, list[dict[str, Any]]] = {}
 
-    if grounding_bundle is not None:
-        raw_snippets = grounding_bundle.get("snippets")
-        if not isinstance(raw_snippets, list):
-            raise ValueError("grounding bundle has no snippets list")
-        pointers = _citation_pointers(raw_snippets)
-        if not pointers:
-            return None
-        for topic in weak_topics:
-            reviews[topic.canonical_key] = deepcopy(pointers)
-    else:
-        async with db.begin_nested():
+    async with read_only_session() as lookup:
+        excluded = await _excluded_document_ids(lookup, course_id=search_space_id)
+        if grounding_bundle is not None:
+            raw_snippets = grounding_bundle.get("snippets")
+            if not isinstance(raw_snippets, list):
+                raise ValueError("grounding bundle has no snippets list")
+            pointers = _citation_pointers(raw_snippets, excluded)
+            if not pointers:
+                return None
+            for topic in weak_topics:
+                reviews[topic.canonical_key] = deepcopy(pointers)
+        else:
             for topic in weak_topics:
                 item = feedback_by_key.get(topic.canonical_key)
                 if item is None:
@@ -249,12 +254,12 @@ async def add_remediation_reviews(
                     query=f"{label}. {item['note']}",
                     keywords=[label],
                     search_space_id=search_space_id,
-                    db_session=db,
+                    db_session=lookup,
                     top_k=POINTERS_PER_TOPIC,
                     token_budget=REMEDIATION_TOKEN_BUDGET,
                     citation_label=get_citation_label(),
                 )
-                pointers = _citation_pointers(snippets)
+                pointers = _citation_pointers(snippets, excluded)
                 if not pointers:
                     return None
                 reviews[topic.canonical_key] = pointers

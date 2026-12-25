@@ -71,8 +71,7 @@ def test_resolution_unavailable_503():
     body = r.json()
     assert body["error_code"] == "resolution_unavailable"
     assert body["stage"] == "write_resolves_to"
-    assert body["last_error"] == "boom"
-    assert "message" in body
+    assert set(body) == {"error_code", "message", "stage"}
 
 
 def test_transcript_audit_unavailable_503():
@@ -81,7 +80,7 @@ def test_transcript_audit_unavailable_503():
     body = r.json()
     assert body["error_code"] == "transcript_audit_unavailable"
     assert body["stage"] == "transcript_audit"
-    assert body["last_error"] == "timeout"
+    assert set(body) == {"error_code", "message", "stage"}
 
 
 def test_resolution_invalid_output_500():

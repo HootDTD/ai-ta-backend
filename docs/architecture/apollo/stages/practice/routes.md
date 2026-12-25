@@ -15,7 +15,7 @@ related:
   - apollo/stages/guards
   - apollo/stages/errors
   - apollo/conversation/handlers/chat-stream
-last_verified: 2026-12-25
+last_verified: 2026-12-24
 stub: false
 ---
 
@@ -101,10 +101,9 @@ stub: false
   connection finishes server-side. One `reply` after the commit, one terminal
   frame.
 - A failed stream turn logs `apollo_practice_stream_turn_failed attempt_id,
-  error (class), kind` (`error_label`, shared with the teaching routes). The
-  traceback is dropped when a `StructuredLLMError` is
-  in the chain: its detail and the provider's text can repeat the student's
-  message. The JSON route answers 503 and logs no such text.
+  error (class), kind, at` (`error_label` and `error_frames`, shared with the
+  teaching routes): the class, kind and frames only, never a traceback's message.
+  The JSON route answers 503 and logs no such text.
 - One 45 s deadline covers all of a turn's model calls.
 
 ## Env flags

@@ -288,9 +288,9 @@ def _decode_wrongness(
     # and this decoder must be total — it runs on the grade path.
     if not isinstance(raw, str) or raw not in WRONGNESS_VALUES:
         _LOG.warning(
-            "apollo_wrongness_off_enum node_id=%s value=%r",
+            "apollo_wrongness_off_enum node_id=%s value_type=%s",
             node_id,
-            _bounded_debug_text(raw),
+            type(raw).__name__,
         )
         raw = "none"
     if status == "missing":

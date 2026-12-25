@@ -26,6 +26,7 @@ import apollo.api as apollo_api
 import apollo.auth_deps as deps
 import apollo.handlers.next as next_module
 from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID, TEST_USER_ID_2
+from apollo.errors import CoverageGradingError
 from apollo.handlers.chat_stream import get_turn_session_opener
 from apollo.handlers.done import handle_done
 from apollo.persistence.models import Problem, ProblemAttempt, TutoringSession
@@ -371,6 +372,22 @@ def test_topup_failure_never_changes_the_done_response(
 
     assert (response.status_code, response.json()) == (200, {"handler": "handle_done"})
     topup.assert_awaited_once()
+
+
+@pytest.mark.parametrize("stage", [None, 5])
+def test_a_grading_failure_is_a_503_with_its_error_code(
+    env: _Env, exam_done: AsyncMock, stage: int | None
+) -> None:
+    """Rule 19: no grade is made up, for Teach Apollo or the Exam."""
+    failure = CoverageGradingError(stage="adjudication", last_error="timeout")
+    env.mocks["handle_done"].side_effect = exam_done.side_effect = failure
+
+    response = env.call("done", env.seed(stage).session_id)
+
+    body = response.json()
+    assert (response.status_code, body["error_code"]) == (503, "coverage_grading_failed")
+    assert body["stage"] == "adjudication"
+    assert "rubric" not in body
 
 
 @pytest.mark.parametrize("stage", [1, 2, 3, 5])

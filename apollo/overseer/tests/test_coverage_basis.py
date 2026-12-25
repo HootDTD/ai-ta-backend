@@ -189,15 +189,17 @@ async def test_an_off_enum_basis_is_dropped_and_never_fails_the_grading(caplog):
     """
     payload = {
         "verdicts": [
-            _verdict("p1", credit=1.0, basis="guessed"),
+            _verdict("p1", credit=1.0, basis="zebra-marker said so"),
             _verdict("p2", credit=0.6, basis="implied"),
         ]
     }
-    with caplog.at_level("WARNING", logger="apollo.overseer.transcript_coverage"):
+    with caplog.at_level("DEBUG", logger="apollo.overseer.transcript_coverage"):
         coverage = await _coverage_for(payload, _graph("p1", "p2"))
     assert coverage["basis"] == {"p2": "implied"}
     assert coverage["procedure_scores"]["p1"] == pytest.approx(1.0)
     assert "transcript_coverage_basis_off_enum" in caplog.text
+    assert "node_id=p1 basis=off_enum" in caplog.text
+    assert payload["verdicts"][0]["basis"] not in caplog.text
 
 
 @pytest.mark.asyncio

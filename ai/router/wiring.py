@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 
 from ai.router.llm_router import LLMRouter
 from ai.router.mode import ModeDecision, decide_retrieval_mode
+from apollo.agent.structured_llm import error_frames, error_label
 from chats.bundle_cache import (
     CachedBundle,
     compute_visible_docs_hash,
@@ -147,12 +148,11 @@ async def prepare_router_context(
             )
 
         log.info(
-            "router: mode=%s llm=%s conf=%.2f latency=%dms reason=%s",
+            "router: mode=%s llm=%s conf=%.2f latency=%dms",
             decision.mode,
             decision.llm_invoked,
             decision.confidence,
             decision.latency_ms,
-            decision.reason,
         )
         return RouterTurnContext(
             chat_session_id=chat_session_id,
@@ -161,8 +161,12 @@ async def prepare_router_context(
             cached=cached,
             visible_docs_hash=visible_hash,
         )
-    except Exception:
-        log.warning("router: prepare_router_context failed — legacy path", exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "router: prepare_router_context failed — legacy path: error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
         return None
 
 
@@ -354,5 +358,9 @@ async def persist_turn_outcome(
                 )
             )
             await db_session.commit()
-    except Exception:
-        log.warning("router: persist_turn_outcome failed (non-fatal)", exc_info=True)
+    except Exception as exc:
+        log.warning(
+            "router: persist_turn_outcome failed (non-fatal): error=%s kind=%s at=%s",
+            *error_label(exc),
+            error_frames(exc),
+        )
