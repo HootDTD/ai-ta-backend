@@ -9,7 +9,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/sources-and-leaks
   - apollo/stages/structured-llm
-last_verified: 2026-12-26
+last_verified: 2026-12-24
 stub: false
 ---
 
