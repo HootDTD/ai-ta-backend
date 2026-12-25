@@ -342,3 +342,65 @@ def test_asking_why_names_no_unit() -> None:
     assert _payload(asked, script)["asks"] == [{"ask_for": "reason", "about": "v2"}]
     fallback = tutor.fallback_reply(asked, turn_context(script, message="4 m/s"))
     assert fallback == "Say why that relation and those numbers apply."
+
+
+def _owes_after_early_value() -> Transition:
+    """P2 is given on step 1, so step 2 is entered with only its reason owed."""
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=GUIDED)
+    early = _stages.say(opened.state, script, GUIDED, "P2 = 194000 Pa")
+    return _stages.say(early.state, script, GUIDED, "4 m/s by continuity of flow", _stages.why())
+
+
+def _owes_after_coached_drop() -> Transition:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=COACHED)
+    accepted = _stages.say(
+        opened.state,
+        script,
+        COACHED,
+        "v2 = 4 m/s",
+        _stages.coached_judge(matched=0, right={0: "4"}),
+    )
+    return _stages.act(accepted.state, script, COACHED, "more_help")
+
+
+@pytest.mark.parametrize(
+    ("make", "key"), [(_owes_after_early_value, "next_step"), (_owes_after_coached_drop, "step")]
+)
+def test_guided_step_that_owes_a_reason_is_told_as_accepted(make: Any, key: str) -> None:
+    """Spec: an early result is accepted when its step is reached; only the reason is asked."""
+    script = _builders.fluid_numeric()
+    transition = make()
+
+    payload = _payload(transition, script)
+    fallback = tutor.fallback_reply(transition, turn_context(script))
+
+    assert payload[key]["owes_reason"] is True
+    assert "`owes_reason`" in tutor_prompt.GUIDED_WRITER_SYSTEM
+    assert "Your result for this step is accepted. Only the reason is missing" in fallback
+    assert "Choose the relation" not in fallback
+
+
+def test_guided_step_that_owes_nothing_is_still_asked_for_its_relation() -> None:
+    script = _builders.fluid_numeric()
+    opened = _builders.opened(script, stage=GUIDED)
+
+    assert "owes_reason" not in _payload(opened, script)["step"]
+    assert "Choose the relation" in tutor.fallback_reply(opened, turn_context(script))
+
+
+@pytest.mark.parametrize("typed", [False, True])
+def test_hint_on_a_step_that_owes_a_reason_says_so_and_charges_nothing(typed: bool) -> None:
+    script = _builders.fluid_numeric()
+    owed = _owes_after_early_value().state
+    if typed:
+        asked = _stages.say(owed, script, GUIDED, "a hint?", _builders.judge("hint_request"))
+    else:
+        asked = _stages.act(owed, script, GUIDED, "hint")
+
+    reply = tutor.fallback_reply(asked, turn_context(script))
+
+    assert asked.state.hints_used == owed.hints_used
+    assert asked.state.steps[1].hints == 0 and asked.state.steps[1].misses == 0
+    assert "Only the reason is missing" in reply and "no further hint" not in reply

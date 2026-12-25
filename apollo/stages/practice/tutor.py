@@ -92,6 +92,10 @@ _COACHED_OPENING = "How will you approach this problem? Tell me your plan before
 _UNVERIFIABLE = "I can't check this step on your route; I'll check your final answer"
 _CHOOSE = "Choose the relation and the inputs, say why, and compute."
 _HINT_OFFER = "Use the hint button when you want a hint."
+_REASON_OWED = (
+    "Your result for this step is accepted. Only the reason is missing: "
+    "say why that relation and those numbers apply."
+)
 # The stage "I need more help" moves to.
 _LOWER_STAGE = {GUIDED: "Walkthrough", COACHED: "Guided"}
 _PLAN_LINES = {
@@ -355,6 +359,7 @@ def _guided_step(
             "nudge": clean(step.hints.nudge) if own.nudged else None,
             "formula_name": clean(step.formula.name) if own.formula_revealed else None,
             "usual_mistake": clean(step.usual_mistake) if say_mistake == position else None,
+            "owes_reason": own.needs_reason or None,
         }
     )
 
@@ -1007,6 +1012,10 @@ def _fixed_reply(transition: Transition) -> str | None:
     if transition.kind == "unverifiable":
         return _UNVERIFIABLE
     if transition.kind == "hint_offer":
+        current = transition.state.current
+        # No hint is left because nothing but the why is missing.
+        if current is not None and transition.state.steps[current].needs_reason:
+            return _REASON_OWED
         return _offer_line(transition)
     if transition.kind == "open" and transition.stage == COACHED:
         return _COACHED_OPENING
@@ -1126,7 +1135,7 @@ def _earned_fallback(transition: Transition, turn: TurnContext) -> str:
         current = transition.entered_step if opening else state.current
         if current is not None and (transition.hint_given or not transition.asks):
             lines += _step_lines(_guided_step(turn, state, current, None, clean))
-            lines.append(_CHOOSE)
+            lines.append(_REASON_OWED if state.steps[current].needs_reason else _CHOOSE)
     if say_mistake is not None and (mistake := clean(script.steps[say_mistake].usual_mistake)):
         lines.append(f"A common mistake: {mistake}")
     lines.append(_offer_line(transition))

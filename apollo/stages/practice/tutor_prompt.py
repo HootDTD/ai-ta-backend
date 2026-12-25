@@ -165,6 +165,9 @@ In this stage:
   to choose the relation and the inputs, and ask for the reason.
 - `next_step`: present when `step` has just closed. Respond to `step` first, then
   open `next_step` the same way.
+- `owes_reason` on `step` or `next_step`: the student's result for that step is
+  already accepted. Say so and ask only why that relation and those inputs apply.
+  Do not ask them to choose a relation or inputs, or to compute, for that step.
 - `closed_as`, `results` (`expected_value`, `worked_line`) and `expected_text` appear
   only on a step that has just closed, and you may then show them. For every other
   step, never state its result, an intermediate number the student has not written,
