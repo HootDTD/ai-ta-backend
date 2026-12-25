@@ -606,11 +606,25 @@ def test_a_number_in_no_checks_unit_ties_to_none_of_them(message: str) -> None:
     assert "m/s" not in fallback and "Pa" not in fallback
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="A reason the judge attaches to the final step from the plan sentence is kept, "
-    "so a later bare final number completes the problem. Not fixed; awaiting an owner decision.",
-)
+_REASONED_PLAN = "mass is kept so I use continuity, and the flow is steady so I use Bernoulli"
+
+
+def _reasoned_plan(script: StoredScript, *, ideas: Sequence[int] = ()) -> Transition:
+    """An accepted plan that the judge reads as saying why for every step."""
+    judged = _judged().model_copy(
+        update={
+            "plan_verdict": "reaches",
+            "plan_quote": "I use continuity",
+            "reasons": [StepReason(step=n, quote="mass is kept") for n in range(len(script.steps))],
+            "idea": [
+                IdeaJudgement(check=k, verdict="right", evidence_quote="the flow is steady")
+                for k in ideas
+            ],
+        }
+    )
+    return _say(_open(script), script, _REASONED_PLAN, verify_quotes(judged, _REASONED_PLAN))
+
+
 def test_coached_never_completes_on_a_bare_final_number_after_a_reasoned_plan() -> None:
     """A reason attached to a step by the plan sentence, then only the final number."""
     script = build.fluid_numeric()
@@ -635,3 +649,53 @@ def test_coached_never_completes_on_a_bare_final_number_after_a_reasoned_plan() 
     )
 
     assert not result.completes
+
+
+def test_reasons_given_in_the_plan_are_asked_for_again_as_each_step_is_worked() -> None:
+    script = build.fluid_numeric()
+    planned = _reasoned_plan(script)
+    assert (planned.kind, planned.plan, planned.state.plan.accepted) == ("plan", "reaches", True)
+
+    speed = _say(planned.state, script, "4 m/s", _judged(matched=0, right=[(0, "4", "m/s")]))
+    speed_why = _say(speed.state, script, "because mass is kept", _judged(reasons=[0]))
+    said = _judged(matched=1, right=[(0, "194000", "Pa")])
+    pressure = _say(speed_why.state, script, "194000 Pa", said)
+
+    assert (speed.asks, speed.closed_steps, speed.miss) == ((Ask("reason", 0),), (), False)
+    assert speed_why.closed_steps == (0,)
+    assert (pressure.asks, pressure.completes, pressure.miss) == ((Ask("reason", 0),), False, False)
+    assert all(step.misses == 0 for step in pressure.state.steps)
+
+
+def test_reasons_restated_with_the_worked_steps_complete_after_a_reasoned_plan() -> None:
+    script = build.fluid_numeric()
+    state = _reasoned_plan(script).state
+
+    said = _judged(matched=0, reasons=[0], right=[(0, "4", "m/s")])
+    speed = _say(state, script, "v2 = 4 m/s as mass is kept", said)
+    said = _judged(matched=1, reasons=[1], right=[(0, "194000", "Pa")])
+    pressure = _say(speed.state, script, "194000 Pa as the flow is steady", said)
+
+    assert speed.closed_steps == (0,) and pressure.completes
+
+
+def test_a_reason_in_a_message_that_works_no_step_does_not_count() -> None:
+    script = build.fluid_numeric()
+    state = _reasoned_plan(script).state
+
+    talk = _say(state, script, "because mass is kept", _judged(reasons=[0, 1]))
+
+    assert not any(step.reason_ok for step in talk.state.steps)
+
+
+def test_drop_to_guided_keeps_no_reason_from_the_plan() -> None:
+    """The plan sentence explains no step, not even one with an idea check."""
+    script = build.fluid()
+
+    planned = _reasoned_plan(script, ideas=[1])
+    state = _say(planned.state, script, "4 m/s", _judged(matched=0, right=[(0, "4", "m/s")])).state
+    dropped = _act(state, script, "more_help")
+
+    assert planned.kind == "plan" and planned.state.steps[1].met == []
+    assert not any(step.reason_ok for step in dropped.state.steps)
+    assert (dropped.stage, dropped.entered_step, dropped.closed_steps) == (GUIDED, 0, ())

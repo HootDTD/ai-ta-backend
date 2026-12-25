@@ -37,9 +37,20 @@ imports it only inside `read_message` and `decide`.
   or `stated` item names the check, `matched_step` is its step, the message
   writes `<symbol> =`, or it is the final answer (not for a `weak` one). So a
   repeated given closes nothing.
-- **Reason.** A step closes when its checks are met and its reason is given: a
-  verified `reasons` row, now or earlier, or a met idea check. Without it, `ask
-  reason`. Several steps may close in one message.
+- **Reason.** A step closes when its checks are met and its reason is given.
+  Without it, `ask reason`. Several steps may close in one message. A reason is
+  given by a verified `reasons` row, only when
+  - the step already owes just its reason (`needs_reason`): the message answers
+    Hoot's "why"; or
+  - the message works the step (a value or expression for it, as under **Asks**
+    below but without any `idea` item, or a result that counted) and is not a
+    plan turn.
+
+  An idea check that counts gives the reason too. A **plan turn** (the message
+  whose `plan_verdict` is taken as `reaches` or `fails`) gives no reason and
+  closes no idea check, whatever the judge found in it, so a drop to Guided
+  carries none either. A student who starts working without a plan is not on a
+  plan turn unless the judge reads that message as one.
 - **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
   words, anything else waits. No miss, and a give-up offers a hint. A credited
   result also starts the attempt. While no step is done, an unaccepted plan may

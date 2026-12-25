@@ -73,6 +73,7 @@ class _StepRead:
     marks: _Marks
     credited: frozenset[int]  # check indexes satisfied by this message
     touched: frozenset[int]  # check indexes the message gave something for
+    worked: bool  # it states a value or expression of the step, or what counted
 
 
 def open_checks(state: PracticeState, script: StoredScript) -> tuple[OpenCheck, ...]:
@@ -193,6 +194,8 @@ def _read_step(
     position: int,
     readings: Readings,
     judge: JudgeResult,
+    *,
+    plan_turn: bool,
 ) -> _StepRead:
     own_judge = _for_step(judge, open_checks(state, script), position)
     in_play = state.model_copy(update={"current": position})
@@ -211,11 +214,12 @@ def _read_step(
         weak = isinstance(check, StoredNumericCheck) and check.leak_check == "weak"
         return check.symbol == script.answer.symbol and not weak
 
-    credited = frozenset(i for i in marks.met if tied(i))
+    # A plan sentence explains no step, so it closes no idea check.
+    credited = frozenset(
+        i for i in marks.met if tied(i) and not (plan_turn and isinstance(checks[i], StoredIdeaCheck))
+    )
     # An unverified transcription has no number left and says "unclear".
     touched = {item.check for item in own_judge.stated if item.number or item.verdict != "unclear"}
-    # The judge answers for symbolic checks on any message, so only idea checks count.
-    touched |= {i.check for i in own_judge.idea if isinstance(checks[i.check], StoredIdeaCheck)}
     touched |= {i for i, v in readings.by_step[position].symbolic.items() if v != "unreadable"}
     for index, check in enumerate(checks):
         number = readings.by_step[position].numeric.get(index)
@@ -223,7 +227,10 @@ def _read_step(
             touched.add(index)
         elif isinstance(check, StoredNumericCheck) and _in_unit_of(number, check):
             touched.add(index)
-    return _StepRead(marks, credited, credited | touched)
+    worked = bool(credited or touched)
+    # The judge answers for symbolic checks on any message, so only idea checks count.
+    touched |= {i.check for i in own_judge.idea if isinstance(checks[i.check], StoredIdeaCheck)}
+    return _StepRead(marks, credited, credited | touched, worked)
 
 
 def _answers(state: PracticeState, script: StoredScript, written: str) -> set[tuple[int, int]]:
@@ -353,7 +360,17 @@ def _answer(
 ) -> Transition:
     kind = judge.kind
     turns = state.turns + 1
-    reads = {p: _read_step(state, script, p, readings, judge) for p in readings.by_step}
+    plan = state.plan
+    verdict = judge.plan_verdict
+    # Until a step is done, a plan that did not reach the answer may be restated.
+    restating = plan.stated and not plan.accepted and not state.done_steps
+    planning = not plan.stated or (restating and verdict in ("reaches", "fails"))
+    said = verdict if planning else None
+    plan_turn = said in ("reaches", "fails")
+    reads = {
+        p: _read_step(state, script, p, readings, judge, plan_turn=plan_turn)
+        for p in readings.by_step
+    }
     reasoned = {reason.step for reason in judge.reasons}
 
     steps = list(state.steps)
@@ -362,11 +379,13 @@ def _answer(
         own = steps[position]
         checks = script.steps[position].checks
         met = set(own.met) | read.credited
-        # An explanation the judge accepted for an idea check is the reason too.
+        # A reason counts from a message that works the step, or that answers Hoot's
+        # "why"; an accepted idea check is one too.
+        explained = position in reasoned and (own.needs_reason or (read.worked and not plan_turn))
         reason_ok = (
             own.reason_ok
-            or position in reasoned
-            or any(isinstance(checks[i], StoredIdeaCheck) for i in met)
+            or explained
+            or any(isinstance(checks[i], StoredIdeaCheck) for i in read.credited)
         )
         steps[position] = own.model_copy(update={"reason_ok": reason_ok})
         if len(met) == len(checks) and reason_ok:
@@ -382,12 +401,6 @@ def _answer(
             state=same, stage=COACHED, kind="question" if kind == "question" else "decline"
         )
 
-    plan = state.plan
-    verdict = judge.plan_verdict
-    # Until a step is done, a plan that did not reach the answer may be restated.
-    restating = plan.stated and not plan.accepted and not state.done_steps
-    planning = not plan.stated or (restating and verdict in ("reaches", "fails"))
-    said = verdict if planning else None
     quote = judge.plan_failing_quote if said == "fails" else None
     if planning and not progress:
         if kind == "give_up":
