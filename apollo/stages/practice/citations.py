@@ -34,6 +34,7 @@ from apollo.stages.practice.leak_checks import (
     SOURCE_REFERENCE,
     LeakContext,
     leak_context,
+    names_withheld,
     states_open_value,
 )
 from apollo.stages.practice.state import PracticeState, StepSources
@@ -180,7 +181,11 @@ async def reload_step_sources(
     step_index: int,
     state: PracticeState,
 ) -> SourceBundle:
-    """The stored sources that may still be shown, in their stored order."""
+    """The stored sources that may still be shown, in their stored order.
+
+    One that names a formula not yet revealed is left out here and not at lookup,
+    so it comes back once the formula may be said.
+    """
     stored = state.steps[step_index].sources
     if stored is None or not stored.chunk_ids:
         return SourceBundle()
@@ -210,7 +215,14 @@ async def reload_step_sources(
             [chunks[chunk_id] for chunk_id in stored.chunk_ids if chunk_id in chunks],
             token_budget=_TOKEN_BUDGET,
         )
-        kept = _survivors(packed, filters)
+        kept = [
+            snippet
+            for snippet in _survivors(packed, filters)
+            if not any(
+                names_withheld(part, filters.leaks)
+                for part in (snippet.doc_title or "", snippet.section_path, snippet.text)
+            )
+        ]
     except Exception:
         _LOG.warning(
             "apollo_practice_sources_failed stage=reload attempt=%s step=%s",

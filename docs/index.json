@@ -230,8 +230,11 @@
     "apollo/stages/picker.py": "apollo/stages/picker",
     "apollo/stages/practice/__init__.py": "apollo/stages/practice/_index",
     "apollo/stages/practice/citations.py": "apollo/stages/practice/sources-and-leaks",
+    "apollo/stages/practice/coached.py": "apollo/stages/practice/coached",
+    "apollo/stages/practice/draft_check.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/engine.py": "apollo/stages/practice/engine",
     "apollo/stages/practice/finish.py": "apollo/stages/practice/turn-store",
+    "apollo/stages/practice/formula_names.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/leak_checks.py": "apollo/stages/practice/sources-and-leaks",
     "apollo/stages/practice/routes.py": "apollo/stages/practice/routes",
     "apollo/stages/practice/snapshot.py": "apollo/stages/practice/routes",
@@ -1649,10 +1652,18 @@
         "apollo/stages/practice/__init__.py"
       ]
     },
+    "apollo/stages/practice/coached": {
+      "path": "docs/architecture/apollo/stages/practice/coached.md",
+      "kind": "leaf",
+      "description": "Stage 3, Coached - the plan, steps worked in the student's own order, three hints, and what it takes to charge a miss when the step is only the judge's guess.",
+      "owns": [
+        "apollo/stages/practice/coached.py"
+      ]
+    },
     "apollo/stages/practice/engine": {
       "path": "docs/architecture/apollo/stages/practice/engine.md",
       "kind": "leaf",
-      "description": "The stored practice state, the code that decides what one Walkthrough turn does, and the practice view sent to the client.",
+      "description": "The stored practice state, the code that decides what one turn does at Walkthrough and Guided (and dropping down), and the practice view sent to the client.",
       "owns": [
         "apollo/stages/practice/state.py",
         "apollo/stages/practice/engine.py",
@@ -1673,10 +1684,12 @@
     "apollo/stages/practice/sources-and-leaks": {
       "path": "docs/architecture/apollo/stages/practice/sources-and-leaks.md",
       "kind": "leaf",
-      "description": "The code checks that stop Hoot's text giving away an open step's value, and a step's course sources with their filters and citation chips.",
+      "description": "The checks that stop Hoot's text giving away an open step's value, formula or the next step (code, and one small model check), a step's course sources with their filters and citation chips, and the formula-name match.",
       "owns": [
         "apollo/stages/practice/leak_checks.py",
-        "apollo/stages/practice/citations.py"
+        "apollo/stages/practice/citations.py",
+        "apollo/stages/practice/formula_names.py",
+        "apollo/stages/practice/draft_check.py"
       ]
     },
     "apollo/stages/practice/turn-store": {
@@ -2769,6 +2782,7 @@
     "apollo/stages/practice/_index": {
       "path": "docs/architecture/apollo/stages/practice/_index.md",
       "children": [
+        "apollo/stages/practice/coached",
         "apollo/stages/practice/engine",
         "apollo/stages/practice/routes",
         "apollo/stages/practice/sources-and-leaks",

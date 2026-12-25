@@ -28,6 +28,8 @@ from apollo.stages.selection import load_stage_pool
 _LOG = logging.getLogger(__name__)
 
 _BASE_XP = {WALKTHROUGH: 10, GUIDED: 20, COACHED: 30}
+# Coached: the final answer closed these without the student going through them.
+_OWN_ROUTE = "Your own route"
 
 
 async def is_repeat(
@@ -67,19 +69,30 @@ def build_recap(
     return {
         "stage": stage,
         "started_stage": started_stage,
-        "steps": [
-            {"index": position + 1, "name": name, "outcome": step.outcome}
-            for position, (name, step) in enumerate(zip(state.step_names, state.steps, strict=True))
-        ],
+        "steps": _recap_steps(state),
         "mistakes": [
             written.usual_mistake
             for written, step in zip(script.steps, state.steps, strict=True)
-            if step.misses
+            if step.misses or step.retried  # a drop resets the misses
         ],
         "next": asdict(recommend(latest, available)),
         "xp_earned": xp,
         "repeat": repeat,
     }
+
+
+def _recap_steps(state: PracticeState) -> list[dict[str, Any]]:
+    """One row a step, with those of the student's own route as a single row."""
+    first = next((i for i, step in enumerate(state.steps) if step.own_route), None)
+    rows = [
+        (_OWN_ROUTE, "own") if position == first else (name, step.outcome)
+        for position, (name, step) in enumerate(zip(state.step_names, state.steps, strict=True))
+        if position == first or not step.own_route
+    ]
+    return [
+        {"index": number, "name": name, "outcome": outcome}
+        for number, (name, outcome) in enumerate(rows, start=1)
+    ]
 
 
 async def serve_recap(

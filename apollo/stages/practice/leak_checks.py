@@ -1,4 +1,5 @@
-"""Whether text about to reach the student gives away a value of an open step (contracts 6.7).
+"""Whether text about to reach the student gives away a value of an open step, or names
+a formula before it is earned (contracts 6.7).
 
 Pure code. It reads number by number and never asks ``judge_numeric`` about a
 whole reply: a half-read number is no miss for a student, yet still shows the value.
@@ -14,7 +15,7 @@ from decimal import Decimal, localcontext
 from typing import Any
 
 from apollo.stages.exprread import read_constant
-from apollo.stages.model import WALKTHROUGH
+from apollo.stages.model import COACHED, GUIDED, WALKTHROUGH
 from apollo.stages.numeric_verdict import judge_symbolic
 from apollo.stages.numparse import (
     MAX_TEXT_CHARS,
@@ -23,6 +24,7 @@ from apollo.stages.numparse import (
     prepare,
     spelled,
 )
+from apollo.stages.practice.formula_names import formula_names, mentions
 from apollo.stages.practice.state import PracticeState
 from apollo.stages.rounding import accept, is_too_coarse
 from apollo.stages.safe_expr import as_decimal
@@ -77,6 +79,18 @@ class OpenCheck:
 
 
 @dataclass(frozen=True)
+class WithheldFormula:
+    name: str
+    display: str | None
+
+
+@dataclass(frozen=True)
+class UnearnedStep:
+    name: str
+    instruction: str
+
+
+@dataclass(frozen=True)
 class LeakContext:
     """``writer_text`` is the plain text sent to the reply writer this turn."""
 
@@ -86,6 +100,10 @@ class LeakContext:
     problem_text: str
     student_text: str = ""
     writer_text: str = ""
+    # Guided and Coached only; empty at Walkthrough.
+    withheld_names: tuple[str, ...] = ()
+    withheld_formulas: tuple[WithheldFormula, ...] = ()
+    unearned_steps: tuple[UnearnedStep, ...] = ()  # Coached without a hint this turn
 
 
 def leak_context(
@@ -97,10 +115,16 @@ def leak_context(
     student_text: str = "",
     writer_text: str = "",
     withhold_answer: bool = False,
+    hinted_step: int | None = None,
 ) -> LeakContext:
     """What is withheld and what may be said, given ``state`` after this turn's transition.
 
     ``withhold_answer`` keeps the final answer withheld even once its step is closed.
+    ``hinted_step`` is the step a hint of this turn names.
+
+    ``student_text`` is the caller's choice and exempts what it holds: in Guided the
+    student's messages of the current step, in Coached every message of the attempt,
+    so there a name the student wrote anywhere in this attempt may be said.
     """
     done = set(state.done_steps)
     revealed = set(done)
@@ -125,6 +149,18 @@ def leak_context(
     for text in (problem.problem_text, student_text):
         given |= {value for number in find_numbers(text) for value, _ in number.readings}
 
+    names: tuple[str, ...] = ()
+    formulas: tuple[WithheldFormula, ...] = ()
+    unearned: tuple[UnearnedStep, ...] = ()
+    if stage in (GUIDED, COACHED):
+        names, formulas = _withheld_formulas(script, state, (problem.problem_text, student_text))
+    if stage == COACHED and hinted_step is None:
+        unearned = tuple(
+            UnearnedStep(step.name, step.instruction)
+            for position, step in enumerate(script.steps)
+            if position not in done
+        )
+
     return LeakContext(
         open_checks=tuple(open_checks),
         given=frozenset(given),
@@ -132,7 +168,42 @@ def leak_context(
         problem_text=problem.problem_text,
         student_text=student_text,
         writer_text=writer_text,
+        withheld_names=names,
+        withheld_formulas=formulas,
+        unearned_steps=unearned,
     )
+
+
+def _withheld_formulas(
+    script: StoredScript, state: PracticeState, visible: Sequence[str]
+) -> tuple[tuple[str, ...], tuple[WithheldFormula, ...]]:
+    """The names, and the formulas, of the steps still to do that may not be said yet.
+
+    A closed step frees nothing: a later step on the same formula still withholds it.
+    """
+    undone = [
+        (step, own.formula_revealed)
+        for position, (step, own) in enumerate(zip(script.steps, state.steps, strict=True))
+        if position not in state.done_steps
+    ]
+    told = {
+        name.casefold() for step, revealed in undone if revealed for name in formula_names(step)
+    }
+    names: list[str] = []
+    formulas = []
+    for step, revealed in undone:
+        if revealed:
+            continue
+        every = formula_names(step)
+        hidden = [
+            name
+            for name in every
+            if name.casefold() not in told and not any(mentions(text, name) for text in visible)
+        ]
+        names += hidden
+        if len(hidden) == len(every):
+            formulas.append(WithheldFormula(step.formula.name, step.formula.display))
+    return tuple(dict.fromkeys(names)), tuple(formulas)
 
 
 def check_draft(
@@ -141,19 +212,23 @@ def check_draft(
     context: LeakContext,
     stage: int,
     offered_ids: Sequence[str],
-    gives_next_step: bool,
 ) -> list[str]:
     """The violation codes of a draft reply; empty when it may be sent."""
     excerpts = [text for chip in citations for text in chip.get("excerpts") or []]
+    headings = [
+        str(chip[key])
+        for chip in citations
+        for key in ("label", "file", "section")
+        if chip.get(key)
+    ]
     found = {
         "number": any(_states_open_number(text, context) for text in (reply, *excerpts)),
         "symbolic": _states_open_expression(reply, context),
         "token_run": _copies_withheld_text(reply, context),
         "citation": _names_unknown_source(reply, offered_ids),
+        "formula": any(names_withheld(text, context) for text in (reply, *excerpts, *headings)),
     }
     violations = [code for code, hit in found.items() if hit]
-    violations += _formula_violations(reply, context, stage)
-    violations += _next_step_violations(gives_next_step, stage)
     _LOG.info(
         "apollo_practice_leak_check stage=%s open_checks=%s excerpts=%s violations=%s",
         stage,
@@ -169,23 +244,18 @@ def scrub_script_text(text: str, context: LeakContext) -> str | None:
     return None if _states_open_number(text, context) else text
 
 
+def scrub_for_student(text: str, context: LeakContext) -> str | None:
+    """Script text for the writer or the student: also ``None`` when it names a withheld formula."""
+    return None if names_withheld(text, context) else scrub_script_text(text, context)
+
+
+def names_withheld(text: str, context: LeakContext) -> bool:
+    return any(mentions(text, name) for name in context.withheld_names)
+
+
 def states_open_value(text: str, context: LeakContext) -> bool:
     """Whether ``text`` holds a number or an expression that answers an open check."""
     return _states_open_number(text, context) or _states_open_expression(text, context)
-
-
-def _formula_violations(reply: str, context: LeakContext, stage: int) -> list[str]:
-    """Contracts 6.7 check 2 (Guided, before the formula is revealed): module C's."""
-    if stage != WALKTHROUGH:
-        raise NotImplementedError("the formula check of Guided is not built yet")
-    return []
-
-
-def _next_step_violations(gives_next_step: bool, stage: int) -> list[str]:
-    """Contracts 6.7 check 3 (Coached without a hint): module C's."""
-    if stage != WALKTHROUGH:
-        raise NotImplementedError("the next-step check of Coached is not built yet")
-    return []
 
 
 @dataclass(frozen=True)

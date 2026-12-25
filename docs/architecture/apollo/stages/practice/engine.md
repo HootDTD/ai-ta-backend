@@ -1,16 +1,17 @@
 ---
 doc: apollo/stages/practice/engine
-description: The stored practice state, the code that decides what one Walkthrough turn does, and the practice view sent to the client.
+description: The stored practice state, the code that decides what one turn does at Walkthrough and Guided (and dropping down), and the practice view sent to the client.
 owns:
   - apollo/stages/practice/state.py
   - apollo/stages/practice/engine.py
   - apollo/stages/practice/view.py
 related:
   - apollo/stages/practice/_index
+  - apollo/stages/practice/coached
   - apollo/stages/rounding
   - apollo/stages/script_schema
   - apollo/persistence/stage-models
-last_verified: 2026-12-24
+last_verified: 2026-12-25
 stub: false
 ---
 
@@ -22,26 +23,33 @@ Pure code: no database, no model call, no SymPy.
 
 - `state`: `PracticeState` and its parts (the `app.stage_attempts.practice_state`
   shape), `new_state`, `load_state` (empty object gives `None`), `dump_state`,
-  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2,
+  `build_summary`; `TURN_LIMIT` 60, `MISS_LIMIT` 2, `HINT_LIMIT` 3,
   `MAX_REASKS` 2. Indexes are 0-based here and
   1-based on the wire.
 - `engine.refuse(action, *, stage, opened, turns, pending)`: error code or
   `None`.
 - `engine.read_message(state, script, message) -> Readings`.
 - `engine.needs_judge(state, script, stage, readings)`.
-- `engine.verify_quotes(judge, message) -> JudgeResult`: quotes are compared
-  with case, apostrophes, dashes, spacing and thousands separators levelled. A
-  `stated` item keeps its `number` and verdict when its quote is in the message,
-  its number is a plain one that does not contradict the quote's digits, and a
-  non-empty unit is backed by text in the quote (a quote need hold no digits:
-  number words). That text is looked for with a plain `number` taken out; a
-  number given in the student's words may hold the unit, so it stays. Otherwise `number` is empty and the verdict `unclear`. Only
-  such an item can cost a try. A `same` item also keeps its number in `claimed`,
-  which can only accept, and keeps its `quote` only when the quote is in the
-  message and backs the unit.
+- `engine.verify_quotes(judge, message) -> JudgeResult`: a verdict stands only
+  on the student's own words, compared with case, apostrophes, dashes, spacing
+  and thousands separators levelled. A `stated` item keeps its `number` and
+  verdict when its quote is in the message, its number is a plain one that does
+  not contradict the quote's digits, and a non-empty unit is backed by text in
+  the quote (a quote need hold no digits: number words). That text is looked for
+  with a plain `number` taken out; a number given in the student's words may hold
+  the unit, so it stays. Otherwise `number` is empty and the verdict `unclear`.
+  Only such an item can cost a try. A `same` item also keeps its number in
+  `claimed`, which can only accept, and keeps its `quote` only when the quote is
+  in the message and backs the unit. A failed idea quote makes the item
+  `unclear`. A `reasons` row needs its words too, `reaches` without a verbatim
+  `plan_quote` becomes `unclear`, and an invented `plan_failing_quote` is
+  cleared.
 - `engine.numeric_cell(reading, said) -> accept | charge | digits | reask`.
 - `engine.decide(state, script, stage, action, readings, judge) -> Transition`
-  for `open` and `answer`. A `retry` is decided as the action it re-runs.
+  for `open`, `answer`, `hint` (Guided and Coached) and `more_help`. A `retry`
+  is decided as the action it re-runs. Stage 3 goes to [coached](coached.md).
+  `Ask.check` is `None` for an ask about no particular check (Coached).
+- `engine.next_hint(step)`: `nudge`, `formula` or `None`.
 - `view.practice_view(...)`: names and statuses only, plus `in_flight`.
 
 ## Rules (Walkthrough)
@@ -103,7 +111,7 @@ writes reaches the reply writer or the student.
   third closes the step as `shown` with `misses` unchanged. Progress or a charged
   miss clears the count; other kinds of message leave it.
 - A number that answers another check is credited to it and is no miss on the
-  check being read; the message's other numbers are then tried for that check,
+  check being read, even when the judge transcribes it as this check's value; the message's other numbers are then tried for that check,
   for acceptance only.
 - A result of a later step is kept in `early` and satisfies its check when the
   step is reached; a step covered that way closes as `own` in the same turn. It
@@ -122,12 +130,43 @@ writes reaches the reply writer or the student.
   the transition is logged by `turn` per numeric check. No student text and no
   value.
 
-## Plug points for Guided and Coached
+## Rules (Guided)
 
-`_needs_judge_guided`, `_needs_judge_coached`, `_decide_guided` and
-`_decide_coached` raise `NotImplementedError`. Also theirs: the stage branch of
-`refuse`, and `view`'s `steps`, `hints` and `awaiting`, which are Walkthrough's
-for every stage today.
+Walkthrough's answer path (`_answer_in_order`), with these differences.
+
+- Numbers go through the same table. A reason newly given counts as an answer, so
+  that turn is no re-ask; after two free re-asks the step is `shown` here too.
+- A step closes only when every check is met and its reason is given: the judge's
+  verified `gave_reason`, or a met idea check, on this or an earlier turn. Checks
+  met without one set `needs_reason` and ask `reason`; no miss. The judge is asked
+  until the reason is given.
+- No usual mistake at step entry; it is said on the step's first miss.
+- A first miss that leaves the step open gives the next hint: the nudge, then the
+  formula name. `action: hint` gives the same with no miss; with none left, or
+  when only a reason is owed, the turn is a `hint_offer` for `more_help` and
+  nothing is spent. A typed hint request is a `hint_offer`.
+- The formula name is revealed by the second hint, or when the student's message
+  writes it (`Readings.names_formula`, whole words). The judge's `named_formula`
+  only sets `Transition.chose_formula`.
+- Early values covering a step enter it with `needs_reason`, unless its reason
+  is already given.
+- The view lists every step (`todo` when not reached). `state.step_names` are
+  `safe_step_names`, set at the open.
+
+## Dropping down (`more_help`)
+
+One stage lower, never below 1, recorded in `dropped` with the first step not
+done, which becomes the step in play. Every undone step's misses and re-asks
+reset to 0, and a step that had a miss stays `retried`. In Walkthrough a step with all checks met
+closes, which can complete the problem. A drop leaves at least 10 turns under
+`TURN_LIMIT`.
+
+## Coached
+
+At stage 3 `read_message` (with `current` null), `needs_judge` (always true) and
+`decide` hand over to [coached](coached.md). The view then lists only done
+steps, numbered in the order they were done, awaits `plan` until one is stated,
+and has `hints.limit` 3 and `next_hint` `step`, `formula` or null.
 
 ## Tests
 

@@ -155,6 +155,9 @@ async def finish_turn(
     the recap, the XP and the session phase then land in the same commit. On any
     error the caller calls ``release_turn``, which rolls back first.
     """
+    # Rule 21: XP is paid by the recorded stage, which only ever drops, one at a time.
+    if not accepted.stage - 1 <= stage <= accepted.stage:
+        raise ValueError(f"a turn at stage {accepted.stage} cannot be recorded at stage {stage}")
     return await _retrying(
         db,
         lambda: _finish_once(
