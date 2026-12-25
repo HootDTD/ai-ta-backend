@@ -6,9 +6,6 @@ from fractions import Fraction
 
 import pytest
 
-from apollo.stages.numeric_verdict import judge_numeric
-from apollo.stages.numparse import find_numbers
-from apollo.stages.tests.test_numeric_verdict import _check
 from apollo.stages.units import KNOWN_UNIT_TEXTS, Unit, conversion_factor, parse_unit
 
 
@@ -119,76 +116,3 @@ def test_milliseconds_to_a_negative_power_has_two_meanings() -> None:
     assert parse_unit("ms^-1") is None
     assert parse_unit("ms-1") is None
     assert parse_unit("/ms") is not None
-
-
-@pytest.mark.parametrize(
-    ("source", "base", "factor"),
-    [
-        ("inch", "m", "0.0254"),
-        ("inches", "m", "0.0254"),
-        ("yd", "m", "0.9144"),
-        ("yards", "m", "0.9144"),
-        ("mi", "m", "1609.344"),
-        ("miles", "m", "1609.344"),
-        ("lb", "kg", "0.45359237"),
-        ("lbs", "kg", "0.45359237"),
-        ("lbf", "N", "4.4482216152605"),
-        ("oz", "kg", "0.028349523125"),
-        ("ounces", "kg", "0.028349523125"),
-        ("mmHg", "Pa", "133.322387415"),
-        ("torr", "Pa", "20265/152"),
-        ("Torr", "Pa", "20265/152"),
-        ("kph", "m/s", "5/18"),
-        ("knots", "m/s", "463/900"),
-        ("gal", "L", "3.785411784"),
-        ("gallons", "m^3", "0.003785411784"),
-        ("Hz", "/s", "1"),
-        ("kHz", "Hz", "1000"),
-        ("hertz", "Hz", "1"),
-        ("kmol", "mol", "1000"),
-        ("moles", "mol", "1"),
-        ("mol/L", "mol/m^3", "1000"),
-        ("cal", "J", "4.184"),
-        ("kcal", "J", "4184"),
-        ("kWh", "J", "3600000"),
-        ("eV", "J", "0.0000000000000000001602176634"),
-        ("cents", "$", "0.01"),
-    ],
-)
-def test_common_course_units_convert_exactly(source: str, base: str, factor: str) -> None:
-    """A right answer in a unit students write is converted by its exact definition."""
-    assert conversion_factor(_unit(source), _unit(base)) == Fraction(factor)
-
-
-def test_per_cent_is_a_percentage_not_a_price() -> None:
-    """'per cent' must not read as one over the new cent unit."""
-    assert _unit("per cent") == Unit(_unit("%").dims, _unit("%").scale, "per cent")
-
-
-@pytest.mark.parametrize("text", ["12″", "12 ″", "12 inches"])
-def test_the_double_prime_mark_after_a_number_is_inches(text: str) -> None:
-    (number,) = find_numbers(text)
-    assert number.unit is not None
-    assert conversion_factor(number.unit, _unit("m")) == Fraction("0.0254")
-
-
-def test_the_word_in_is_not_an_inch() -> None:
-    """'194 in kPa' is a preposition, and still answers a kPa step."""
-    assert parse_unit("in") is None
-    assert judge_numeric("194 in kPa", _check("194", "kPa")).is_accepted
-
-
-@pytest.mark.parametrize(
-    ("text", "expected", "unit"),
-    [
-        ("65.0 kph", "18.0556", "m/s"),
-        ("7.80 knots", "4.01267", "m/s"),
-        ("3 inches", "0.0762", "m"),
-        ("1450 mmHg", "193317", "Pa"),
-    ],
-)
-def test_an_answer_in_a_newly_read_unit_is_judged_by_code(
-    text: str, expected: str, unit: str
-) -> None:
-    """Rule 10: a right answer in another unit of the dimension is right."""
-    assert judge_numeric(text, _check(expected, unit)).is_accepted

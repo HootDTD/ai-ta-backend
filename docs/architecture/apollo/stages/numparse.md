@@ -79,18 +79,6 @@ unit_unknown, unit_open)`. `unit_open`: the message goes on after the unit
   `v2 = 4 m/s (twice v1 = 2 m/s)` answers 4.
 - `deg` and `rad` are both dimensionless with scale 1, so no conversion between
   them happens.
-- The units table is closed: an answer in a unit outside it is the judge's to
-  read, and code never charges a try for it. Deliberately outside it: `in`
-  (a preposition; `inch`, `inches` and `″` after a number are read); `ft`,
-  `feet`, `psi` and `mph` (held for an owner decision, because existing tests use
-  them as the examples of an unreadable unit); `rpm` (the table holds `rad` at
-  scale 1, so it cannot express the 2π between rpm and rad/s); euro and pound
-  marks (one currency dimension, no exchange rate); the words `pound(s)` (mass,
-  force or money) and `calorie(s)` (often a kilocalorie).
-- `lb`/`lbs` are mass, `lbf` is force, `gal` is the US gallon, `cal` is the
-  thermochemical 4.184 J. `Hz` is 1/s.
-- A unit is a vector over (m, kg, s, currency, K, mol). `per cent` is `%`.
-- `″` is read as `inch` only directly after a number.
 - `units.parse_unit` imports `numparse.normalise` inside the function to break
   the import cycle.
 
