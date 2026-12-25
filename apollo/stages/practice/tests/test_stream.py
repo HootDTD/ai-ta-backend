@@ -175,5 +175,5 @@ def test_a_failure_without_a_model_call_keeps_its_traceback(
     env.turn(seeded.session_id, "open", 0, stream=True)
 
     (record,) = [r for r in caplog.records if r.name == stream.__name__]
-    assert record.exc_info is not None
+    assert record.exc_info and record.exc_info[0] is RuntimeError
     assert "error=RuntimeError kind=none" in record.getMessage()

@@ -32,8 +32,8 @@ Both reads take `internal.problem_step_scripts` rows with status `usable` and
 keep those whose stored fingerprint equals the problem's current one and that
 have no unconfirmed course-material input.
 `stages/selection` calls `usable_script_problem_ids`. `script_store` asks
-`load_usable_script` before it replaces a script; no request handler calls
-`load_usable_script` yet.
+`load_usable_script` before it replaces a script. During a student request,
+`practice/turn` and `number_note` call it.
 
 ## Invariants & gotchas
 
