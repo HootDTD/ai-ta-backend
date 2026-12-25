@@ -8,7 +8,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/turn-store
   - apollo/stages/script_schema
-last_verified: 2026-12-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -55,8 +55,9 @@ imports it only inside `read_message` and `decide`.
   plan is not on a plan turn unless the judge reads that message as one.
 - **Plan.** Until stated: `reaches` accepts, `fails` keeps the student's failing
   words, anything else waits. No miss, and a give-up offers a hint. A credited
-  result also starts the attempt. While no step is done, an unaccepted plan may
-  be restated.
+  result also starts the attempt, and an unclear plan is then left out of the
+  transition so no reply asks for one. While no step is done, an unaccepted plan
+  may be restated.
 - **A judge-accepted value is progress** (owner decision, 2026-12-24), exactly as
   one code could read: before a plan the other step's wrong value can then cost a
   try, and a give-up that newly accepts another step's value is not charged.

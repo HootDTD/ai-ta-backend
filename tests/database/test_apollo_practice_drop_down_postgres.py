@@ -254,6 +254,13 @@ async def test_repeat_rule_uses_recorded_stage(
         assert (await _stored(db, guided))[:3] == (GUIDED, GUIDED, 10)
         assert done.recap is not None and done.recap["repeat"] is True
 
+        # Before any Coached finish: Guided is done, so this drop is a repeat.
+        dropped = await _another_attempt(db, seeded, COACHED)
+        rev = await _guided_at_last_step(db, dropped)
+        done = await _turn(db, dropped, "answer", rev, _PRESSURE)
+        assert (await _stored(db, dropped))[:3] == (GUIDED, COACHED, 10)
+        assert done.recap is not None and done.recap["repeat"] is True
+
         coached = await _another_attempt(db, seeded, COACHED)
         rev = (await _turn(db, coached, "open", 0)).rev
         done = await _turn(db, coached, "answer", rev, _PRESSURE)

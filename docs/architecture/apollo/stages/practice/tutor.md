@@ -9,7 +9,7 @@ related:
   - apollo/stages/practice/engine
   - apollo/stages/practice/sources-and-leaks
   - apollo/stages/structured-llm
-last_verified: 2026-12-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -69,8 +69,8 @@ idea text; all script text for the writer also loses withheld formula names
 ## Invariants
 
 - The writer is sent only what may be revealed. `expected_value` appears only for
-  a step this turn closed, as do `worked_line` and `expected_text` (never at
-  Coached). A wrong idea is sent as `unmet` with no accept id or text; a partly
+  a step this turn closed (to six significant figures, `rounding.format_value`),
+  as do `worked_line` and `expected_text` (never at Coached). A wrong idea is sent as `unmet` with no accept id or text; a partly
   right one carries the text of the missing accept part (not at Coached), for the
   writer to draw out and not state. An ask about a check names it (a value ask with its unit), and nothing
   the judge wrote is sent.
@@ -101,7 +101,8 @@ idea text; all script text for the writer also loses withheld formula names
   owed (the step in play; at Coached, every undone step) says so instead of
   saying there is no further hint.
 - The Guided and Coached fallback holds no instruction or input, and a formula
-  name only once earned.
+  name only once earned. A Guided step with only idea checks is asked to be
+  explained, not computed. A Coached reason ask also says the result is accepted.
 - Both fallbacks wrap a shown worked line in `$...$` (it is stored as bare
   LaTeX) unless it already has an unescaped `$`.
 - `usage` sums the calls that returned usage; `cost_usd` is a string.
