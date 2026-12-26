@@ -23,8 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from apollo.agent._llm import bounded_client  # noqa: E402
-from apollo.agent.structured_llm import call_structured  # noqa: E402
 from config import models  # noqa: E402
+from inputs.live.observe import observe  # noqa: E402
+from inputs.live.schema import ObserveRequest  # noqa: E402
 from inputs.speech.secret import mint_transcription_secret  # noqa: E402
 from inputs.work.fuse import fuse  # noqa: E402
 from inputs.work.limits import PNG_DATA_URL_PREFIX  # noqa: E402
@@ -40,8 +41,8 @@ def sketch_url() -> str:
     return PNG_DATA_URL_PREFIX + base64.b64encode(page.get_pixmap().tobytes("png")).decode()
 
 
-def check_work_reader() -> None:
-    work = WorkIn.model_validate(
+def sketched_work() -> WorkIn:
+    return WorkIn.model_validate(
         {
             "sketch": {"data_url": sketch_url(), "width": WIDTH, "height": HEIGHT},
             "speech": [{"id": "s1", "t0": 0, "t1": 2000, "text": "the water speeds up"}],
@@ -49,22 +50,23 @@ def check_work_reader() -> None:
             "confirmed_reading": None,
         }
     )
+
+
+def check_work_reader() -> None:
+    work = sketched_work()
     asyncio.run(read_work(work, [], fuse(work)))
 
 
 def check_live_observer() -> None:
-    call_structured(
-        purpose="live_observer",
-        system="Copy the text in the image.",
-        payload={},
-        images=[sketch_url()],
-        schema_name="copy",
-        schema={
-            "type": "object",
-            "properties": {"text": {"type": "string"}},
-            "required": ["text"],
-            "additionalProperties": False,
-        },
+    observe(
+        ObserveRequest(
+            search_space_id=1,
+            seq=1,
+            asked=True,
+            impasse=False,
+            work=sketched_work(),
+            recent_reactions=[],
+        )
     )
 
 

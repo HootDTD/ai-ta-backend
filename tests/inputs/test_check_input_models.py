@@ -23,9 +23,11 @@ def client_secrets(respx_mock: respx.MockRouter) -> respx.Route:
 
 
 def _reply(request: dict[str, Any]) -> dict[str, Any]:
-    if "messages" in request and request["response_format"]["json_schema"]["name"] == "reading":
-        return READING
-    return {"text": "v2 > v1"}
+    if "messages" not in request:
+        return {"steps": "v2 > v1"}
+    if request["response_format"]["json_schema"]["name"] == "observation":
+        return {"action": "hint", "text": "Where does it speed up?", "target": None}
+    return READING
 
 
 @pytest.mark.respx(assert_all_called=False)

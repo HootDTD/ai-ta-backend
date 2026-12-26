@@ -14,6 +14,7 @@ related:
   - apollo/provisioning/authored-sets/graph-derivation
   - inputs/work-reading
   - inputs/speech
+  - inputs/live-observe
 last_verified: 2026-12-26
 stub: false
 ---
@@ -27,8 +28,8 @@ checkout `.env` and never modifies it.
 ## Interface
 
 - **`check_input_models.py`** — one small call for each way the whiteboard and speech
-  inputs use a model: with an image, the real `read_work`, `live_observer`, and the
-  solver model through the Responses API; and the real `mint_transcription_secret`
+  inputs use a model: with an image, the real `read_work`, the real `observe`, and
+  the solver model through the Responses API; and the real `mint_transcription_secret`
   (no audio is sent). Prints `ok` or `FAILED` per call and exits
   1 on any failure. Its logic is tested in `tests/inputs/test_check_input_models.py`.
 - **`dag4_granularity_eval.py`** — compares legacy vs KC-grained
