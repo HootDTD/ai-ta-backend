@@ -2619,7 +2619,7 @@
     "rag-pipeline/streaming": {
       "path": "docs/architecture/rag-pipeline/streaming.md",
       "kind": "leaf",
-      "description": "JsonStringFieldStreamer \u2014 incremental extraction of one top-level JSON string field for SSE.",
+      "description": "The SSE frame of /ask/stream and /live/observe, and JsonStringFieldStreamer \u2014 incremental extraction of one top-level JSON string field.",
       "owns": [
         "ai/streaming.py"
       ]

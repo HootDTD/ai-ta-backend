@@ -41,7 +41,7 @@ imported but never instantiated — see [orchestrator](orchestrator.md)).
 | [orchestrator](orchestrator.md) | legacy/eval state machine, NOT live · `ai/orchestrator.py` |
 | [vision](vision.md) | image transcription, fail-open · `ai/vision.py` |
 | [solver](solver.md) | run_python sandbox, dormant · `ai/solver.py` |
-| [streaming](streaming.md) | JsonStringFieldStreamer for SSE · `ai/streaming.py` |
+| [streaming](streaming.md) | the SSE frame + JsonStringFieldStreamer · `ai/streaming.py` |
 
 ## Prompts
 | Doc | One-liner · owns |

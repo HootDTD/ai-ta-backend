@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable, Iterator
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from ai.streaming import sse_event
 from apollo.agent.structured_llm import error_frames, error_label
 from auth import AuthContext
 from inputs.live import limits
@@ -43,12 +42,12 @@ def _events(request: ObserveRequest) -> Iterator[str]:
             *error_label(exc),
             error_frames(exc),
         )
-        yield _sse_event("error", {"seq": request.seq, "code": "observation_failed"})
+        yield sse_event("error", {"seq": request.seq, "code": "observation_failed"})
         return
     if observation.action == "quiet":
-        yield _sse_event("quiet", {"seq": request.seq})
+        yield sse_event("quiet", {"seq": request.seq})
         return
-    yield _sse_event(
+    yield sse_event(
         "reaction",
         {
             "seq": request.seq,
@@ -57,7 +56,3 @@ def _events(request: ObserveRequest) -> Iterator[str]:
             "target": observation.target,
         },
     )
-
-
-def _sse_event(event: str, data: dict[str, Any]) -> str:
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"

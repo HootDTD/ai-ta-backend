@@ -16,13 +16,13 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query, Reque
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
-import json as _json
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, redirect_stdout
 
+from ai.streaming import sse_event as _sse_event
 from ai.vision import vision_transcribe
 from config.settings import get_runtime_dir, set_subject_name, RequestConfig
 from ai.orchestrator import Orchestrator
@@ -1955,11 +1955,6 @@ def post_ask(payload: AskRequest, request: Request):
 # SSE streaming variant — same pipeline, but streams progress events so the
 # frontend can show real-time status updates instead of a blank wait.
 # ---------------------------------------------------------------------------
-
-
-def _sse_event(event: str, data: dict) -> str:
-    """Format a single Server-Sent Event."""
-    return f"event: {event}\ndata: {_json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 async def _aiter_in_thread(make_gen, loop):
