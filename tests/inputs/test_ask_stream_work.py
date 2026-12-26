@@ -15,9 +15,9 @@ from inputs.work.fuse import fuse
 from inputs.work.prompts import TUTOR_PROMPT
 from inputs.work.reading import Reading
 from inputs.work.schema import WorkIn
-from tests.inputs.contract import load_fixture
+from tests.inputs.contract import FIXTURES, load_fixture
 from tests.inputs.model_client import READING, ModelClient, install
-from tests.inputs.pipeline import ANSWER, MARKER, MEMORY, Pipeline, events, names
+from tests.inputs.pipeline import ANSWER, MARKER, MEMORY, Pipeline, events, names, parse_events
 
 SECRET = "zebra-quartz-4417"
 BODY = load_fixture("ask.work-turn.json")
@@ -74,6 +74,36 @@ def test_the_work_is_read_then_stored_then_answered(
     assert stored["user_content"] == BODY["question"]
     assert stored["work_turn"].reading == Reading.model_validate(READING)
     assert pipeline.assistant_turns[0]["assistant_content"] == events(response)[-1][1]["answer"]
+
+
+def _shape(parsed: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, str | None, set[str]]]:
+    return [(event, data.get("stage"), set(data)) for event, data in parsed if event != "token"]
+
+
+@pytest.mark.parametrize(
+    ("body", "readable", "transcript"),
+    [
+        (BODY, True, "steps.work-turn.sse"),
+        (BODY, False, "steps.sketch-unreadable.sse"),
+        (load_fixture("ask.typed.json"), True, "steps.no-interpretation.sse"),
+    ],
+)
+def test_streams_the_events_the_client_expects(
+    pipeline: Pipeline, reader: ModelClient, body: dict[str, Any], readable: bool, transcript: str
+) -> None:
+    reader.reply = lambda _: {**READING, "readable": readable}
+    streamed = events(pipeline.post(body))
+    expected = parse_events((FIXTURES / transcript).read_text(encoding="utf-8"))
+    assert _shape(streamed) == _shape(expected)
+
+
+def test_the_answer_has_the_fields_the_client_expects(
+    pipeline: Pipeline, reader: ModelClient
+) -> None:
+    answer = events(pipeline.post(BODY))[-1][1]
+    expected = load_fixture("event.answer.json")
+    assert set(answer) == set(expected)
+    assert set(answer["citations"][0]) >= set(expected["citations"][0])
 
 
 def test_the_solver_gets_the_work_beside_the_usual_payload(

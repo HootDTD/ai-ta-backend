@@ -132,8 +132,12 @@ class Pipeline(ScriptedModels):
 
 def events(response: httpx.Response) -> list[tuple[str, dict[str, Any]]]:
     assert response.status_code == 200, response.text
+    return parse_events(response.text)
+
+
+def parse_events(stream: str) -> list[tuple[str, dict[str, Any]]]:
     parsed = []
-    for block in response.text.strip().split("\n\n"):
+    for block in stream.strip().split("\n\n"):
         event, data = block.split("\n", 1)
         parsed.append((event.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
     return parsed
