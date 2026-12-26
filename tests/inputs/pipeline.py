@@ -50,33 +50,22 @@ def bundle_for(query: str) -> ResearchBundle:
     )
 
 
-class Pipeline:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+class ScriptedModels:
+    """Retrieval, the solver and scoring of ``/ask/stream``, answered without a model."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, runtime_dir: Path) -> None:
         self.steps: list[str] = []
         self.queries: list[str] = []
         self.routed: list[dict[str, Any]] = []
-        self.stored: list[dict[str, Any]] = []
-        self.assistant_turns: list[dict[str, Any]] = []
         self.solver_requests: list[dict[str, Any]] = []
         self.solver_text = json.dumps(ANSWER)
-        self.memory = ""
-        self.saved = True
-        self._http = TestClient(server.app)
 
-        workspace = SimpleNamespace(
-            class_name="Fluids", subject_name="Fluids", weight_overrides={}, materials=[]
-        )
         replaced: dict[str, Callable[..., Any]] = {
-            "_require_course_membership": lambda *_, **__: AuthContext("student", "token"),
-            "_get_workspace_manager": lambda: SimpleNamespace(get=lambda _: workspace),
-            "_get_teacher_storage": lambda: None,
-            "_load_memory_and_append_user_turn": self._store,
             "_prepare_router_context_sync": lambda **turn: self.routed.append(turn),
             "_ask_pgvector": self._retrieve,
             "parse_question": lambda text, **_: ParsedTask(text, ["answer"], ["answer"]),
             "vision_transcribe": self._transcribe,
             "extract_keywords": lambda _: "nozzle pressure",
-            "_append_assistant_turn_and_refresh": lambda **turn: self.assistant_turns.append(turn),
         }
         for name, replacement in replaced.items():
             monkeypatch.setattr(server, name, replacement)
@@ -86,18 +75,7 @@ class Pipeline:
         )
         monkeypatch.setattr(main_ai, "_client", lambda: client)
         for module in (server, main_ai):
-            monkeypatch.setattr(module, "get_runtime_dir", lambda: tmp_path)
-
-    def post(self, body: dict[str, Any], path: str = "/ask/stream") -> httpx.Response:
-        return self._http.post(path, json=body)
-
-    def _store(self, **turn: Any) -> str:
-        self.steps.append("store")
-        self.stored.append(turn)
-        return self.memory
-
-    def store_work(self, **turn: Any) -> tuple[str, bool]:
-        return self._store(**turn), self.saved
+            monkeypatch.setattr(module, "get_runtime_dir", lambda: runtime_dir)
 
     def _transcribe(self, _: list[str]) -> str:
         self.steps.append("transcribe")
@@ -114,6 +92,42 @@ class Pipeline:
     def _score(self, **_: Any) -> SimpleNamespace:
         message = SimpleNamespace(content='{"score": 0.9, "answer": "It falls."}')
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+class Pipeline(ScriptedModels):
+    """``ScriptedModels`` with sign-in, the course and the chat store replaced too."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        super().__init__(monkeypatch, tmp_path)
+        self.stored: list[dict[str, Any]] = []
+        self.assistant_turns: list[dict[str, Any]] = []
+        self.memory = ""
+        self.saved = True
+        self._http = TestClient(server.app)
+
+        workspace = SimpleNamespace(
+            class_name="Fluids", subject_name="Fluids", weight_overrides={}, materials=[]
+        )
+        replaced: dict[str, Callable[..., Any]] = {
+            "_require_course_membership": lambda *_, **__: AuthContext("student", "token"),
+            "_get_workspace_manager": lambda: SimpleNamespace(get=lambda _: workspace),
+            "_get_teacher_storage": lambda: None,
+            "_load_memory_and_append_user_turn": self._store,
+            "_append_assistant_turn_and_refresh": lambda **turn: self.assistant_turns.append(turn),
+        }
+        for name, replacement in replaced.items():
+            monkeypatch.setattr(server, name, replacement)
+
+    def post(self, body: dict[str, Any], path: str = "/ask/stream") -> httpx.Response:
+        return self._http.post(path, json=body)
+
+    def _store(self, **turn: Any) -> str:
+        self.steps.append("store")
+        self.stored.append(turn)
+        return self.memory
+
+    def store_work(self, **turn: Any) -> tuple[str, bool]:
+        return self._store(**turn), self.saved
 
 
 def events(response: httpx.Response) -> list[tuple[str, dict[str, Any]]]:

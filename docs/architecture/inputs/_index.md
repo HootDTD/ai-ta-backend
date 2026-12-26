@@ -43,6 +43,20 @@ one clock. The top-level package `inputs/` holds everything specific to it.
   only there: `work.sketch-too-large.json` is over this repository's 1 MB file
   limit, so `tests/inputs/test_limits.py` builds the same case in memory.
 
+## Full-stack test server
+`tests/e2e_server/app.py` is the real app for the full-stack specs of
+`ai-ta-student-ui`. Sign-in, retrieval and every model call are scripted; membership,
+chats and stored work run on the local Supabase database. No key is needed.
+
+```bash
+supabase db start && supabase db reset --local    # pinned CLI, port 57322
+uvicorn tests.e2e_server.app:app --port 8010
+```
+
+It also serves `POST /auth/v1/token` (any email signs in, as a student of one course),
+so the UI's Supabase URL is the same address, and `GET /e2e/model-requests` returns
+what the models were sent. It is not part of CI.
+
 ## Related domains
 [chats/_index](../chats/_index.md) (the turns this hangs off),
 [database/models](../database/models.md),
