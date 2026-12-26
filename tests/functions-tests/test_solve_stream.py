@@ -93,6 +93,31 @@ def test_stream_sets_prompt_cache_key(monkeypatch):
     assert captured.get("prompt_cache_key") == "aita-solver:gpt-5"
 
 
+def test_images_follow_the_payload_and_the_override_reaches_the_prompt(monkeypatch):
+    captured: dict = {}
+    prepared: dict = {}
+    monkeypatch.setattr(mai, "_client", lambda: _fake_responses_stream(_minimal_events(), captured))
+    monkeypatch.setattr(
+        mai, "_prepare_solve_prompt", lambda *a, **k: prepared.update(k) or ("SYS", "USER", "gpt-5")
+    )
+    list(mai.solve_with_bundle_stream(object(), object(), images=["a", "b"]))
+    assert prepared == {"system_prompt_override": None}
+    assert captured["input"] == [
+        {
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": "USER"},
+                {"type": "input_image", "image_url": "a"},
+                {"type": "input_image", "image_url": "b"},
+            ],
+        }
+    ]
+
+    list(mai.solve_with_bundle_stream(object(), object(), system_prompt_override="OVERRIDE"))
+    assert prepared == {"system_prompt_override": "OVERRIDE"}
+    assert captured["input"] == "USER"
+
+
 def test_stream_service_tier_only_when_env_set(monkeypatch):
     captured: dict = {}
     monkeypatch.delenv("OPENAI_SERVICE_TIER", raising=False)

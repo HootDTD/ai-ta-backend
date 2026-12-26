@@ -15,13 +15,14 @@ related:
   - rag-pipeline/orchestrator
   - platform/config-model-pins
   - platform/config-contracts
-last_verified: 2026-12-24
+  - inputs/work-prompts
+last_verified: 2026-12-26
 stub: false
 ---
 
 # main-ai — the LLM brain of /ask
 
-Known monolith (~1868 lines, ~25 functions). server.py is the sole production
+Known monolith (~1980 lines, ~25 functions). server.py is the sole production
 importer. `ai/__init__.py` is an EMPTY namespace package (not a re-export
 facade). Documented by pipeline stage since it cannot be split at doc-write time.
 
@@ -51,8 +52,10 @@ when missing) instead of an empty excerpt list; normal solves are unchanged.
 The keyword-only `system_prompt_override` (threaded through `_prepare_solve_prompt`)
 swaps the tutor system prompt for a caller-supplied one — the Apollo "Ask Hoot"
 aside passes `apollo_aside_prompt()` (`prompts-answer`); `None` keeps
-`tutor_prompt()` byte-identical, so the standalone-chat and streaming solve paths
-are unchanged. The override ALSO reshapes one user-payload line: the `steps`
+`tutor_prompt()` byte-identical, so typed and photo chat turns are unchanged. The
+streaming twin takes it too, with `images` (data URLs, sent as `input_image` parts after
+the payload; without them the input is a plain string): that is how a whiteboard or
+speech turn reaches the solver ([inputs/work-prompts](../inputs/work-prompts.md)). The override ALSO reshapes one user-payload line: the `steps`
 instruction hardcodes the tutor three-section structure (`## Answer` /
 `## Key Takeaway` / `## Check Your Understanding`) only when
 `system_prompt_override is None`; with an override it defers `steps` shaping to the
