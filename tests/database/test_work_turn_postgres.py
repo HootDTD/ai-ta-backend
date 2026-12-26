@@ -18,10 +18,13 @@ from inputs.work.fuse import fuse
 from inputs.work.reading import Reading
 from inputs.work.schema import WorkIn
 from inputs.work.turn import WorkTurn
+from tests.database import _stages_runtime_db
 from tests.inputs.contract import load_fixture
 from tests.inputs.model_client import READING
 
 pytestmark = pytest.mark.integration
+
+migrated_stages_db = _stages_runtime_db.migrated_stages_db
 
 STUDENT = "00000000-0000-0000-0000-0000000000c1"
 WORK = load_fixture("ask.work-turn.json")["work"]
@@ -62,8 +65,7 @@ class Chat:
         return build_memory_context(session.memory_summary or "", turns)
 
 
-@pytest.fixture
-async def chat(db_session, monkeypatch: pytest.MonkeyPatch) -> Chat:
+async def open_chat(db_session: Any, monkeypatch: pytest.MonkeyPatch) -> Chat:
     @asynccontextmanager
     async def session():
         yield db_session
@@ -74,6 +76,11 @@ async def chat(db_session, monkeypatch: pytest.MonkeyPatch) -> Chat:
     db_session.add(course)
     await db_session.flush()
     return Chat(db_session, course.id)
+
+
+@pytest.fixture
+async def chat(db_session, monkeypatch: pytest.MonkeyPatch) -> Chat:
+    return await open_chat(db_session, monkeypatch)
 
 
 async def test_a_work_turn_is_stored_with_what_was_read(db_session, chat: Chat) -> None:
@@ -123,3 +130,15 @@ async def test_without_the_table_turns_are_still_stored_and_remembered(
     await db_session.execute(text("DROP TABLE app.chat_message_work"))
     assert await chat.work("Is this right?") == ("", False)
     assert await chat.typed("Why?") == "Recent conversation turns:\nUser: Is this right?"
+
+
+async def test_the_constraints_of_the_migrated_schema_accept_a_chat_turn(
+    migrated_stages_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with _stages_runtime_db.stages_session(migrated_stages_db) as db_session:
+        chat = await open_chat(db_session, monkeypatch)
+        await _stages_runtime_db.add_user(
+            db_session, STUDENT, chat.turn["search_space_id"], "student"
+        )
+        assert await chat.typed("What is a nozzle?") == ""
+        assert await chat.typed("Why?") == "Recent conversation turns:\nUser: What is a nozzle?"

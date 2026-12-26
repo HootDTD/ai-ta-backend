@@ -71,6 +71,10 @@ Per-model compact table (class → `schema.table` → notable columns):
   (polymorphic) + `app.chat_messages` (`ChatMessage`, NOT `ChatTurn`).
 - The ORM declares CHECK constraints on `Course` only; the active migration SQL
   is the DDL authority (see [supabase-migrations](supabase-migrations.md)).
+- **`ChatMessage.tool_inputs` needs `none_as_null=True`**: without it an explicit
+  `None` is written as JSON `null`, which the column's object CHECK refuses, and no
+  chat turn can be stored. A `create_all` test database has no such CHECK;
+  `tests/database/test_work_turn_postgres.py` covers it on the migrated chain.
 - `database/__init__.py` is empty (glue).
 
 ## Related
