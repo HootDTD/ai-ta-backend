@@ -18,6 +18,7 @@ related:
   - knowledge/teacher-weekly
   - inputs/work-turn
   - inputs/validation
+  - inputs/speech
 last_verified: 2026-12-26
 stub: false
 ---
@@ -42,6 +43,8 @@ doc must own the whole file today (bijection); a route-group code-split into
 | `GET /materials/section` | M | `?doc_id=` → the stored text of one web-sourced textbook section (`knowledge/web-textbook-ingestion.load_web_section_view`): title, section number, `source_url`, ordered chunks with sub-heading and graph link. 404 unless the document is a visible web document; membership is checked on the document's own course. The caller is authenticated before any database read, so an anonymous request gets 401 whether or not the document exists; `doc_id` is bounded (1..2^31-1) |
 | `GET /materials/file-url` | M | `?upload_id=` (citations' `teacher_upload_id`) or `?doc_id=` (review pointers) → 5-min signed URL for the private-bucket source PDF; 404 when the material has no `storage_key`, 502 on sign failure |
 | `POST /ask`, `POST /ask/stream` | M | `/ask` is **sync `def` by design**; auto-enrolls student. `/ask/stream` also takes `work` (`AskStreamRequest`): a whiteboard or speech turn |
+| `GET /speech/status` | A | owned by [inputs/speech](../inputs/speech.md) |
+| `POST /speech/token` | M | same owner; auto-enrolls student |
 | `GET /classes` | P | catalog list |
 | `POST /classes`, `GET /my-classes` | A | |
 | `GET /teacher/weeks`, `POST /teacher/weeks/current` | T | week config |
@@ -93,7 +96,8 @@ same memory text as before.
   `_require_course_membership`/`resolve_auth_context` itself.
 - **`search_space_id` is the canonical course key**; a request carrying legacy
   `class`/`doc_sets` is rejected (400).
-- **Router mounts it does NOT own:** `apollo_router` is always mounted;
+- **Router mounts it does NOT own:** `apollo_router` and the speech router are always
+  mounted (`create_speech_router` is given `_require_course_membership`);
   `reports_router` and `chats_router` are mounted inside `try/except` so a broken
   optional import can't kill boot. Each router is owned by its domain doc.
 - A 422 on a route that carries student work names the field only
@@ -116,5 +120,5 @@ same memory text as before.
 ## Related
 
 `store-bias` + `config-weights` complete the retrieval-weights recipe (§4.0.15);
-`apollo/conversation/routing/router`, `reports/ai-use-routes`, `chats/routes` own
-the three mounted routers.
+`apollo/conversation/routing/router`, `inputs/speech`, `reports/ai-use-routes`,
+`chats/routes` own the four mounted routers.

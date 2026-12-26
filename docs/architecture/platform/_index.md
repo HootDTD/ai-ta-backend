@@ -27,7 +27,7 @@ auth + vendors but owns its own routes/models.
   [config-weights](config-weights.md).
   The live teacher-tuning seam `server.py::_build_retrieval_weight_overrides`
   lives in [http-server](http-server.md) (§4.0.15 disambiguation).
-- `server.py` **mounts three routers it does NOT own** (apollo, reports, chats);
+- `server.py` **mounts four routers it does NOT own** (apollo, inputs/speech, reports, chats);
   each router is owned by its own domain doc.
 
 ## HTTP surface

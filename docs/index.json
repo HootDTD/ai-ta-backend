@@ -375,6 +375,11 @@
     "indexing/indexing_service.py": "indexing/indexing-service",
     "indexing/text_sanitization.py": "indexing/connector-document",
     "inputs/__init__.py": "inputs/work-schema",
+    "inputs/limiter.py": "inputs/limiter",
+    "inputs/speech/__init__.py": "inputs/speech",
+    "inputs/speech/limits.py": "inputs/speech",
+    "inputs/speech/routes.py": "inputs/speech",
+    "inputs/speech/secret.py": "inputs/speech",
     "inputs/validation.py": "inputs/validation",
     "inputs/work/__init__.py": "inputs/work-schema",
     "inputs/work/context.py": "inputs/work-prompts",
@@ -2146,8 +2151,27 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "kind": "router",
-      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored.",
+      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored, and how the browser gets speech-to-text.",
       "owns": []
+    },
+    "inputs/limiter": {
+      "path": "docs/architecture/inputs/limiter.md",
+      "kind": "leaf",
+      "description": "The in-process sliding-window limit on the input endpoints that spend the provider key.",
+      "owns": [
+        "inputs/limiter.py"
+      ]
+    },
+    "inputs/speech": {
+      "path": "docs/architecture/inputs/speech.md",
+      "kind": "leaf",
+      "description": "GET /speech/status and POST /speech/token \u2014 whether speech-to-text is available, and the short-lived secret the browser opens a transcription session with.",
+      "owns": [
+        "inputs/speech/__init__.py",
+        "inputs/speech/routes.py",
+        "inputs/speech/secret.py",
+        "inputs/speech/limits.py"
+      ]
     },
     "inputs/validation": {
       "path": "docs/architecture/inputs/validation.md",
@@ -2935,6 +2959,8 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "children": [
+        "inputs/limiter",
+        "inputs/speech",
         "inputs/validation",
         "inputs/work-fuse",
         "inputs/work-prompts",

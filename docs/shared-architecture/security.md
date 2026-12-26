@@ -260,6 +260,15 @@ step. Recommended staging sequence:
 - Token-validation cache means a revoked Supabase session stays valid backend-side for up
   to 60s.
 
+## The browser's one direct provider connection
+
+Speech-to-text is the only place a browser talks to a model provider itself. The page
+gets a secret from `POST /speech/token` (course members only, 20 per student per 10
+minutes and web process) and opens a socket to `api.openai.com` with it. The secret can
+open transcription sessions for 60 seconds; the server's own key never leaves the backend.
+Audio goes to OpenAI and never to our servers. The secret is never logged or stored. See
+`ai-ta-backend/docs/architecture/inputs/speech.md`.
+
 ## Service-role key & secrets rules
 
 - `SUPABASE_SERVICE_ROLE_KEY` is used **only** by `vendors/supabase_storage.py` (Supabase

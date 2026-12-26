@@ -5,6 +5,7 @@ owns:
   - inputs/validation.py
 related:
   - inputs/work-schema
+  - inputs/speech
   - platform/http-server
 last_verified: 2026-12-26
 stub: false
