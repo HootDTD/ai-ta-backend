@@ -416,6 +416,7 @@
     "ruff.toml": "platform/ci-workflows",
     "scripts/apollo_stage_problems.py": "platform/ops-seed-scripts",
     "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
+    "scripts/check_input_models.py": "platform/ops-eval-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
     "scripts/db/check-migration-drift.mjs": "platform/ops-db-tooling",
@@ -2327,8 +2328,9 @@
     "platform/ops-eval-scripts": {
       "path": "docs/architecture/platform/ops-eval-scripts.md",
       "kind": "leaf",
-      "description": "The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) \u2014 DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, and the RQ3 edge-extraction spike",
+      "description": "The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) \u2014 DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, the input-model check, and the RQ3 edge-extraction spike",
       "owns": [
+        "scripts/check_input_models.py",
         "scripts/dag4_granularity_eval.py",
         "scripts/eval_iterative_scan_recall.py",
         "scripts/test_search.py",

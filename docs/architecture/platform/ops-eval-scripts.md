@@ -1,7 +1,8 @@
 ---
 doc: platform/ops-eval-scripts
-description: The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) — DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, and the RQ3 edge-extraction spike
+description: The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) — DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, the input-model check, and the RQ3 edge-extraction spike
 owns:
+  - scripts/check_input_models.py
   - scripts/dag4_granularity_eval.py
   - scripts/eval_iterative_scan_recall.py
   - scripts/test_search.py
@@ -11,7 +12,8 @@ owns:
 related:
   - rag-pipeline/hybrid-search
   - apollo/provisioning/authored-sets/graph-derivation
-last_verified: 2026-07-25
+  - inputs/work-reading
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -23,6 +25,10 @@ checkout `.env` and never modifies it.
 
 ## Interface
 
+- **`check_input_models.py`** — one small call with an image for each way the
+  whiteboard and speech inputs use a model: the real `read_work`, `live_observer`, and
+  the solver model through the Responses API. Prints `ok` or `FAILED` per call and exits
+  1 on any failure. Its logic is tested in `tests/inputs/test_check_input_models.py`.
 - **`dag4_granularity_eval.py`** — compares legacy vs KC-grained
   `derive_reference_graph` with `APOLLO_KC_GRANULARITY` off/on over six inline
   fixtures (three calculus, three qualitative management); reports node

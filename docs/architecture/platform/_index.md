@@ -3,7 +3,7 @@ doc: platform/_index
 description: Router for the HTTP composition root, auth, request config, vendor clients, course workspaces, CI/CD, and one-shot ops scripts
 owns: []
 related: []
-last_verified: 2026-12-19
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -57,6 +57,6 @@ auth + vendors but owns its own routes/models.
 | Leaf | Role · owns |
 |---|---|
 | [ops-seed-scripts](ops-seed-scripts.md) | idempotent Apollo/data seeder CLIs + web-textbook ingest CLI · scripts/seed_*.py, scripts/ingest_web_textbook.py |
-| [ops-eval-scripts](ops-eval-scripts.md) | live-LLM eval/smoke/spike (never CI) · scripts/{eval,dag4,test_search,wave1}*, spikes/* |
+| [ops-eval-scripts](ops-eval-scripts.md) | live-LLM eval/smoke/spike (never CI) · scripts/{eval,dag4,test_search,wave1,check_input_models}*, spikes/* |
 | [ops-db-tooling](ops-db-tooling.md) | 4 Node DB dev/CI tools · scripts/db/*.mjs |
 | [ops-db-sql](ops-db-sql.md) | 5 one-off #194-redesign SQL · scripts/db/*.sql |
