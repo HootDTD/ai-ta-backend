@@ -13,11 +13,13 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Iterator, Iterable, Tuple, Union, Dict, Any
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
 import json as _json
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, redirect_stdout
 
@@ -49,7 +51,13 @@ from auth import (
     resolve_auth_context,
     validate_required_env,
 )
+from database.models import ChatMessage
 from database.session import get_async_session, run_async
+from inputs.validation import validation_error_response
+from inputs.work.context import earlier_reading
+from inputs.work.schema import WorkIn
+from inputs.work.store import latest_reading
+from inputs.work.turn import WorkTurn, error_event, read_turn, save_turn
 from chats.service import (
     append_turn,
     build_memory_context,
@@ -163,6 +171,10 @@ class AskRequest(BaseModel):
 
     class Config:
         allow_population_by_field_name = True
+
+
+class AskStreamRequest(AskRequest):
+    work: Optional[WorkIn] = None
 
 
 class UploadOut(BaseModel):
@@ -402,7 +414,8 @@ def _build_retrieval_weight_overrides(
     return weight_overrides
 
 
-async def _load_memory_and_append_user_turn_async(
+async def _append_user_turn(
+    db_session: AsyncSession,
     *,
     auth: AuthContext,
     chat_id: str,
@@ -410,47 +423,61 @@ async def _load_memory_and_append_user_turn_async(
     user_content: str,
     attachments: Sequence[AttachmentIn],
     meta: Optional[Dict[str, Any]] = None,
-) -> str:
+) -> Tuple[str, ChatMessage]:
+    """Add the user turn; return the memory from before it and the uncommitted turn."""
+    existing = await get_chat_session_for_user(
+        db_session,
+        chat_id=chat_id,
+        user_id=auth.user_id,
+    )
+    if existing is not None and int(existing.course_id) != int(search_space_id):
+        raise HTTPException(status_code=400, detail="search_space_id mismatch for chat_id")
+
+    session = existing or await get_or_create_chat_session_for_user(
+        db_session,
+        chat_id=chat_id,
+        user_id=auth.user_id,
+        search_space_id=int(search_space_id),
+        meta=meta or {},
+    )
+    if meta:
+        # Merge, don't replace: meta also carries orchestrator state
+        # (bundle_cache fingerprint) written by persist_turn_outcome —
+        # a blind overwrite here invalidated the session cache every turn.
+        session.metadata_ = {**(session.metadata_ or {}), **meta}
+
+    recent_turns = await list_recent_turns(
+        db_session,
+        chat_session_id=int(session.id),
+        user_id=auth.user_id,
+        course_id=int(session.course_id),
+    )
+    memory_context = build_memory_context(session.memory_summary or "", recent_turns)
+    reading = await latest_reading(
+        db_session,
+        chat_session_id=int(session.id),
+        user_id=auth.user_id,
+        course_id=int(session.course_id),
+    )
+    if reading is not None:
+        memory_context = f"{memory_context}\n\n{earlier_reading(reading)}"
+
+    message = await append_turn(
+        db_session,
+        chat_session_id=int(session.id),
+        user_id=auth.user_id,
+        course_id=int(session.course_id),
+        role="user",
+        content=user_content,
+        attachments=_attachments_for_chat_turn(attachments),
+    )
+    session.updated_at = datetime.now(UTC)
+    return memory_context, message
+
+
+async def _load_memory_and_append_user_turn_async(**user_turn: Any) -> str:
     async with get_async_session() as db_session:
-        existing = await get_chat_session_for_user(
-            db_session,
-            chat_id=chat_id,
-            user_id=auth.user_id,
-        )
-        if existing is not None and int(existing.course_id) != int(search_space_id):
-            raise HTTPException(status_code=400, detail="search_space_id mismatch for chat_id")
-
-        session = existing or await get_or_create_chat_session_for_user(
-            db_session,
-            chat_id=chat_id,
-            user_id=auth.user_id,
-            search_space_id=int(search_space_id),
-            meta=meta or {},
-        )
-        if meta:
-            # Merge, don't replace: meta also carries orchestrator state
-            # (bundle_cache fingerprint) written by persist_turn_outcome —
-            # a blind overwrite here invalidated the session cache every turn.
-            session.metadata_ = {**(session.metadata_ or {}), **meta}
-
-        recent_turns = await list_recent_turns(
-            db_session,
-            chat_session_id=int(session.id),
-            user_id=auth.user_id,
-            course_id=int(session.course_id),
-        )
-        memory_context = build_memory_context(session.memory_summary or "", recent_turns)
-
-        await append_turn(
-            db_session,
-            chat_session_id=int(session.id),
-            user_id=auth.user_id,
-            course_id=int(session.course_id),
-            role="user",
-            content=user_content,
-            attachments=_attachments_for_chat_turn(attachments),
-        )
-        session.updated_at = datetime.now(UTC)
+        memory_context, _ = await _append_user_turn(db_session, **user_turn)
         await db_session.commit()
         return memory_context
 
@@ -474,6 +501,23 @@ def _load_memory_and_append_user_turn(
             meta=meta,
         )
     )
+
+
+async def _load_memory_and_append_work_turn_async(
+    *, work_turn: WorkTurn, **user_turn: Any
+) -> Tuple[str, bool]:
+    async with get_async_session() as db_session:
+        memory_context, message = await _append_user_turn(db_session, **user_turn)
+        saved = await save_turn(db_session, message=message, turn=work_turn)
+        await db_session.commit()
+        return memory_context, saved
+
+
+def _load_memory_and_append_work_turn(
+    *, work_turn: WorkTurn, **user_turn: Any
+) -> Tuple[str, bool]:
+    """Returns the memory context and whether the drawing and transcript were stored."""
+    return run_async(_load_memory_and_append_work_turn_async(work_turn=work_turn, **user_turn))
 
 
 def _debug_error_detail(prefix: str, exc: Exception) -> str:
@@ -678,6 +722,7 @@ def _structured_citations_from_bundle(
 app = FastAPI(title="AI-TA HTTP Server", version="0.1.0")
 app.include_router(apollo_router)
 _register_apollo_exception_handlers(app)
+app.add_exception_handler(RequestValidationError, validation_error_response)
 
 
 @app.on_event("startup")
@@ -1943,13 +1988,13 @@ async def _aiter_in_thread(make_gen, loop):
 
 
 @app.post("/ask/stream")
-async def post_ask_stream(payload: AskRequest, request: Request):
+async def post_ask_stream(payload: AskStreamRequest, request: Request):
     """Streaming variant of /ask — returns SSE events with progress + final answer."""
 
     # --- Validation (identical to /ask) ------------------------------------
     q = (payload.question or "").strip()
     atts = payload.attachments or []
-    if not q and not atts:
+    if not q and not atts and payload.work is None:
         raise HTTPException(status_code=400, detail="Provide a question or image attachments")
 
     chat_id = (payload.chat_id or "").strip()
@@ -1990,8 +2035,24 @@ async def post_ask_stream(payload: AskRequest, request: Request):
         except Exception:
             log.warning("Failed to load teacher weekly storage")
 
+        turn: Optional[WorkTurn] = None
+        if payload.work is not None:
+            yield _sse_event(
+                "status", {"stage": "understanding", "message": "Reading your work..."}
+            )
+            try:
+                turn = await read_turn(q, payload.work, [att.data_url for att in atts])
+            except Exception as exc:
+                log.error(
+                    "Reading the work failed: error=%s kind=%s at=%s",
+                    *error_label(exc),
+                    error_frames(exc),
+                )
+                yield _sse_event("error", error_event(exc))
+                return
+
         try:
-            image_paths = _save_attachments(atts)
+            image_paths = [] if turn else _save_attachments(atts)
         except Exception as e:
             log.exception("Attachment decode failed")
             yield _sse_event("error", {"message": f"Invalid attachments: {e}"})
@@ -2026,21 +2087,28 @@ async def post_ask_stream(payload: AskRequest, request: Request):
             "class_name": workspace.class_name,
             "subject_name": subject_name,
         }
-        user_content = _user_turn_content(q_effective or q, atts)
+        user_content = turn.content if turn else _user_turn_content(q_effective or q, atts)
+        user_turn = {
+            "auth": auth,
+            "chat_id": chat_id,
+            "search_space_id": search_space_id,
+            "user_content": user_content,
+            "attachments": atts,
+            "meta": chat_meta,
+        }
+        saved = False
         try:
-            memory_context = await stream_loop.run_in_executor(
-                None,
-                lambda: _load_memory_and_append_user_turn(
-                    auth=auth,
-                    chat_id=chat_id,
-                    search_space_id=search_space_id,
-                    user_content=user_content,
-                    attachments=atts,
-                    meta=chat_meta,
-                ),
-            )
+            if turn:
+                memory_context, saved = await stream_loop.run_in_executor(
+                    None,
+                    lambda: _load_memory_and_append_work_turn(work_turn=turn, **user_turn),
+                )
+            else:
+                memory_context = await stream_loop.run_in_executor(
+                    None, lambda: _load_memory_and_append_user_turn(**user_turn)
+                )
         except HTTPException as exc:
-            yield _sse_event("error", {"message": exc.detail})
+            yield _sse_event("error", error_event(exc) if turn else {"message": exc.detail})
             return
         except Exception as exc:
             log.error(
@@ -2050,23 +2118,31 @@ async def post_ask_stream(payload: AskRequest, request: Request):
             )
             yield _sse_event(
                 "error",
-                {"message": _debug_error_detail("Failed to persist chat turn", exc)},
+                error_event(exc)
+                if turn
+                else {"message": _debug_error_detail("Failed to persist chat turn", exc)},
             )
             return
 
-        if memory_context:
+        if turn:
+            yield _sse_event(
+                "interpretation", {**turn.reading.interpretation(), "saved": saved}
+            )
+            q_effective = turn.query
+        elif memory_context:
             current_prompt = q_effective.strip() or user_content
             q_effective = f"{memory_context}\n\nCurrent question:\n{current_prompt}".strip()
 
         # Retrieval-mode orchestrator: decide NONE/AUGMENT/FRESH from the RAW
         # question (memory prefix would drown the routing evidence).
+        router_question = turn.query if turn else q
         router_ctx = await stream_loop.run_in_executor(
             None,
             lambda: _prepare_router_context_sync(
                 auth=auth,
                 chat_id=chat_id,
                 search_space_id=search_space_id,
-                question=q,
+                question=router_question,
                 has_attachments=bool(atts),
             ),
         )
@@ -2139,8 +2215,11 @@ async def post_ask_stream(payload: AskRequest, request: Request):
 
             _t_answer = time.perf_counter()
             solution = None
+            work_arguments = turn.solver_arguments(memory_context) if turn else {}
             async for kind, value in _aiter_in_thread(
-                lambda: solve_with_bundle_stream(parsed_task, bundle, subject=cfg.subject_name),
+                lambda: solve_with_bundle_stream(
+                    parsed_task, bundle, subject=cfg.subject_name, **work_arguments
+                ),
                 stream_loop,
             ):
                 if kind == "reasoning":
@@ -2149,6 +2228,8 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                     yield _sse_event("token", {"text": value})
                 elif kind == "solution":
                     solution = value
+            if turn and not (solution and solution.steps.strip()):
+                raise RuntimeError("the solver gave no answer to a work turn")
             if solution is None:
                 # Defensive: stream produced no solution; fall back to blocking solve.
                 solution = await stream_loop.run_in_executor(
@@ -2208,7 +2289,7 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                         chat_id=chat_id,
                         router_ctx=router_ctx,
                         bundle=bundle,
-                        question=q,
+                        question=router_question,
                         retrieval_ms=retrieval_ms,
                         answer_ms=answer_ms,
                     ),
@@ -2220,8 +2301,9 @@ async def post_ask_stream(payload: AskRequest, request: Request):
                 *error_label(e),
                 error_frames(e),
             )
-            error_message = f"[error] {e}"
-            yield _sse_event("error", {"message": error_message})
+            error = error_event(e) if turn else {"message": f"[error] {e}"}
+            error_message = error["message"]
+            yield _sse_event("error", error)
             try:
                 await stream_loop.run_in_executor(
                     None,

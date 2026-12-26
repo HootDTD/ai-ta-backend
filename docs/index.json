@@ -375,6 +375,7 @@
     "indexing/indexing_service.py": "indexing/indexing-service",
     "indexing/text_sanitization.py": "indexing/connector-document",
     "inputs/__init__.py": "inputs/work-schema",
+    "inputs/validation.py": "inputs/validation",
     "inputs/work/__init__.py": "inputs/work-schema",
     "inputs/work/context.py": "inputs/work-prompts",
     "inputs/work/fuse.py": "inputs/work-fuse",
@@ -384,6 +385,7 @@
     "inputs/work/reading.py": "inputs/work-reading",
     "inputs/work/schema.py": "inputs/work-schema",
     "inputs/work/store.py": "inputs/work-store",
+    "inputs/work/turn.py": "inputs/work-turn",
     "knowledge/__init__.py": "knowledge/teacher-weekly",
     "knowledge/teacher_pdf_ingestion.py": "knowledge/teacher-pdf-ingestion",
     "knowledge/teacher_weekly.py": "knowledge/teacher-weekly",
@@ -2147,6 +2149,14 @@
       "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored.",
       "owns": []
     },
+    "inputs/validation": {
+      "path": "docs/architecture/inputs/validation.md",
+      "kind": "leaf",
+      "description": "The 422 body of the routes that carry student work, which names the bad field but never repeats its value.",
+      "owns": [
+        "inputs/validation.py"
+      ]
+    },
     "inputs/work-fuse": {
       "path": "docs/architecture/inputs/work-fuse.md",
       "kind": "leaf",
@@ -2190,6 +2200,14 @@
       "description": "The only code that reads or writes app.chat_message_work, the drawing and transcript of a chat turn.",
       "owns": [
         "inputs/work/store.py"
+      ]
+    },
+    "inputs/work-turn": {
+      "path": "docs/architecture/inputs/work-turn.md",
+      "kind": "leaf",
+      "description": "A work turn inside /ask/stream \u2014 read before it is stored, stored before it is answered, with fixed error texts.",
+      "owns": [
+        "inputs/work/turn.py"
       ]
     },
     "knowledge/_index": {
@@ -2917,11 +2935,13 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "children": [
+        "inputs/validation",
         "inputs/work-fuse",
         "inputs/work-prompts",
         "inputs/work-reading",
         "inputs/work-schema",
-        "inputs/work-store"
+        "inputs/work-store",
+        "inputs/work-turn"
       ]
     },
     "knowledge/_index": {

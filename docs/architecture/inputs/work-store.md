@@ -5,6 +5,7 @@ owns:
   - inputs/work/store.py
 related:
   - inputs/work-schema
+  - inputs/work-turn
   - chats/service
   - chats/routes
   - database/models
@@ -47,6 +48,6 @@ ink timeline, sketch PNG with its size, and Hoot's reading.
 
 ## Related
 
-[work-schema](work-schema.md), [chats/service](../chats/service.md) and
+[work-schema](work-schema.md), [work-turn](work-turn.md) (the writer), [chats/service](../chats/service.md) and
 [chats/routes](../chats/routes.md) (consumers), [database/models](../database/models.md),
 [database/supabase-migrations](../database/supabase-migrations.md) (DDL authority).

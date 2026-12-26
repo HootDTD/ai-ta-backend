@@ -23,6 +23,8 @@ stub: false
 - `tutor_hint(*, question, memory_context, fused_lines, reading) -> str` — the solver's
   `hint`: one line of JSON with `question`, `earlier_conversation`, `timeline`, `reading`.
   The payload's own `Question:` line holds only the short search text.
+- `earlier_reading(reading) -> str` — a stored reading as one line of the next turn's
+  chat memory.
 - `work_images(work, photos) -> list[str]` — the sketch, then the photos. Both prompts
   state this order.
 

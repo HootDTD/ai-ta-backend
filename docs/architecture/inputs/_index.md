@@ -20,7 +20,9 @@ one clock. The top-level package `inputs/` holds everything specific to it.
 | [work-fuse](work-fuse.md) | speech and ink as one text timeline · `inputs/work/fuse.py` |
 | [work-reading](work-reading.md) | the reading call and what it returns · `inputs/work/read.py`, `reading.py` |
 | [work-prompts](work-prompts.md) | the two system prompts, the solver hint, the image order · `inputs/work/prompts.py`, `context.py` |
+| [work-turn](work-turn.md) | the work branch of `/ask/stream`: order, errors, solver arguments · `inputs/work/turn.py` |
 | [work-store](work-store.md) | reads and writes of `app.chat_message_work` · `inputs/work/store.py` |
+| [validation](validation.md) | 422 bodies that do not repeat student work · `inputs/validation.py` |
 
 ## Cross-cutting invariants
 - **Raw audio is never stored and nothing here accepts it.** Speech arrives as text.

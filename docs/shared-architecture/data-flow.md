@@ -3,7 +3,7 @@ doc: shared/data-flow
 description: Thin cross-repo router for the two end-to-end runtime data flows — the Hoot QA path and the Apollo teaching path
 owns: []
 related: []
-last_verified: 2026-07-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -32,6 +32,10 @@ A `/ask` question → hybrid retrieval → packed context → cited tutor answer
    that produces the answer.
 7. [`rag-pipeline/citations-formatter`](../architecture/rag-pipeline/citations-formatter.md)
    — renders citation-disciplined output.
+
+A whiteboard or speech question enters at step 2 through `/ask/stream`. It is read and
+stored first ([`inputs/work-turn`](../architecture/inputs/work-turn.md)), then follows
+the same steps.
 
 ## Apollo teaching path — student teaches the confused learner, then grades
 

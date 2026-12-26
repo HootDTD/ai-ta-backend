@@ -1,0 +1,28 @@
+---
+doc: inputs/validation
+description: The 422 body of the routes that carry student work, which names the bad field but never repeats its value.
+owns:
+  - inputs/validation.py
+related:
+  - inputs/work-schema
+  - platform/http-server
+last_verified: 2026-12-26
+stub: false
+---
+
+# inputs/validation — 422 without the rejected input
+
+FastAPI's default 422 repeats the rejected value, which here can be a whole sketch or
+transcript.
+
+## Interface
+
+- `validation_error_response(request, error)` — registered in `server.py` for
+  `RequestValidationError`. On `STUDENT_WORK_PATHS` it answers
+  `{"detail": [{"loc", "type"}]}`; every other route keeps FastAPI's default body.
+- `STUDENT_WORK_PATHS` — `/ask/stream`, `/speech/token` and `/live/observe`. Paths are
+  compared exactly. **A new route that takes student work must be added here.**
+
+## Related
+
+[work-schema](work-schema.md) (the error types), [http-server](../platform/http-server.md).

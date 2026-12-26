@@ -3,7 +3,7 @@ doc: rag-pipeline/_index
 description: Router for the Hoot /ask QA answer pipeline — retrieval, answer generation, prompts, retrieval-mode router.
 owns: []
 related: []
-last_verified: 2026-07-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -12,7 +12,9 @@ stub: false
 Canonical sequence: auth + workspace → vision transcription → chat memory →
 retrieval-mode decision (NONE/AUGMENT/FRESH) → parse + keyword extraction →
 hybrid RRF retrieval → rerank → store bias → context packing (citation markers) →
-per-snippet scoring → tutor answer → citation formatting. **server.py is the only
+per-snippet scoring → tutor answer → citation formatting. A **work turn** (whiteboard or
+speech, `/ask/stream` only) replaces the vision step with one reading call and runs the
+rest on a short query; see [inputs/work-turn](../inputs/work-turn.md). **server.py is the only
 production consumer; `_ask_pgvector` is the live handler** (the `Orchestrator` is
 imported but never instantiated — see [orchestrator](orchestrator.md)).
 
