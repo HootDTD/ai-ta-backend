@@ -1,7 +1,7 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-24",
+  "generated_at": "2026-12-26",
   "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
@@ -374,6 +374,10 @@
     "indexing/document_persistence.py": "indexing/persistence-hashing",
     "indexing/indexing_service.py": "indexing/indexing-service",
     "indexing/text_sanitization.py": "indexing/connector-document",
+    "inputs/__init__.py": "inputs/work-schema",
+    "inputs/work/__init__.py": "inputs/work-schema",
+    "inputs/work/limits.py": "inputs/work-schema",
+    "inputs/work/schema.py": "inputs/work-schema",
     "knowledge/__init__.py": "knowledge/teacher-weekly",
     "knowledge/teacher_pdf_ingestion.py": "knowledge/teacher-pdf-ingestion",
     "knowledge/teacher_weekly.py": "knowledge/teacher-weekly",
@@ -456,7 +460,7 @@
     "ai-ta-backend/_overview": {
       "path": "docs/architecture/_overview.md",
       "kind": "router",
-      "description": "Thin root router for the ai-ta-backend architecture tree \u2014 routes to the nine domain indexes.",
+      "description": "Thin root router for the ai-ta-backend architecture tree \u2014 routes to the ten domain indexes.",
       "owns": []
     },
     "apollo/_index": {
@@ -2128,6 +2132,23 @@
         "indexing/document_persistence.py"
       ]
     },
+    "inputs/_index": {
+      "path": "docs/architecture/inputs/_index.md",
+      "kind": "router",
+      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain and where it is stored.",
+      "owns": []
+    },
+    "inputs/work-schema": {
+      "path": "docs/architecture/inputs/work-schema.md",
+      "kind": "leaf",
+      "description": "The pydantic shape of a work turn (sketch, speech, ink, confirmed reading) and its limits.",
+      "owns": [
+        "inputs/__init__.py",
+        "inputs/work/__init__.py",
+        "inputs/work/schema.py",
+        "inputs/work/limits.py"
+      ]
+    },
     "knowledge/_index": {
       "path": "docs/architecture/knowledge/_index.md",
       "kind": "router",
@@ -2847,6 +2868,12 @@
         "indexing/ocr-core",
         "indexing/ocr-providers",
         "indexing/persistence-hashing"
+      ]
+    },
+    "inputs/_index": {
+      "path": "docs/architecture/inputs/_index.md",
+      "children": [
+        "inputs/work-schema"
       ]
     },
     "knowledge/_index": {

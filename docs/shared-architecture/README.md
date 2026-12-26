@@ -3,7 +3,7 @@ doc: shared/README
 description: Master router for the Hoot AI-TA architecture doc tree across all three repos.
 owns: []
 related: []
-last_verified: 2026-07-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -23,6 +23,7 @@ Root router: `_overview.md` → domain indexes:
 | apollo | `apollo/_index.md` | teaching loop, KG, grading, provisioning, persistence (365 files, sub-indexed) |
 | rag-pipeline | `rag-pipeline/_index.md` | /ask QA: `ai/` + `retrieval/` + `citations/` |
 | chats | `chats/_index.md` | chat persistence, memory, bundle cache |
+| inputs | `inputs/_index.md` | whiteboard and speech inputs of the chat |
 | knowledge | `knowledge/_index.md` | teacher upload + PDF ingestion |
 | platform | `platform/_index.md` | server, auth, config, vendors, workspaces, ops scripts, CI |
 | reports | `reports/_index.md` | AI-use report feature |

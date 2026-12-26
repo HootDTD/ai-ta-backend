@@ -1,0 +1,15 @@
+{
+  "answer": "Your blue arrow puts the inlet on the left, and you are right that the flow speeds up in the narrow part [Textbook, p. 112]. Along a streamline, what must happen to the pressure when the speed rises?",
+  "citations": [
+    {
+      "doc_type": "Textbook",
+      "file": "fluid-mechanics.pdf",
+      "page": 112,
+      "bbox": null,
+      "ocr_conf": null,
+      "verified": true,
+      "label": "[Textbook, p. 112]"
+    }
+  ],
+  "logs": []
+}

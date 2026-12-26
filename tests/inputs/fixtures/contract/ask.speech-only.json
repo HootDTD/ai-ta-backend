@@ -1,0 +1,25 @@
+{
+  "chat_id": "chat-1a2b3c4d",
+  "search_space_id": 102,
+  "question": "",
+  "attachments": [],
+  "work": {
+    "sketch": null,
+    "speech": [
+      {
+        "id": "s1",
+        "t0": 1200,
+        "t1": 5400,
+        "text": "water enters here"
+      },
+      {
+        "id": "s2",
+        "t0": 6900,
+        "t1": 11800,
+        "text": "and it speeds up in the narrow part so the pressure goes up"
+      }
+    ],
+    "ink": [],
+    "confirmed_reading": null
+  }
+}

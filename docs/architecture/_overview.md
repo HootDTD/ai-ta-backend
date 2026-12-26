@@ -1,9 +1,9 @@
 ---
 doc: ai-ta-backend/_overview
-description: Thin root router for the ai-ta-backend architecture tree — routes to the nine domain indexes.
+description: Thin root router for the ai-ta-backend architecture tree — routes to the ten domain indexes.
 owns: []
 related: []
-last_verified: 2026-07-25
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -19,6 +19,7 @@ This is the top of the backend durable-doc tree. It only routes. Reading protoco
 | apollo | [apollo/_index](apollo/_index.md) | teach-a-confused-AI mode: teaching loop, KG, grading, provisioning, persistence (365 files, two-tier index) |
 | rag-pipeline | [rag-pipeline/_index](rag-pipeline/_index.md) | the /ask QA pipeline — `ai/` + `retrieval/` + `citations/` |
 | chats | [chats/_index](chats/_index.md) | chat session/turn persistence, rolling memory, bundle cache |
+| inputs | [inputs/_index](inputs/_index.md) | whiteboard and speech inputs: the work-turn shape and its storage |
 | knowledge | [knowledge/_index](knowledge/_index.md) | teacher weekly upload + PDF ingestion |
 | platform | [platform/_index](platform/_index.md) | server, auth, config, vendors, workspaces, ops scripts, CI |
 | reports | [reports/_index](reports/_index.md) | the AI-use report feature |

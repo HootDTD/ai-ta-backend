@@ -1,0 +1,21 @@
+{
+  "summary": "You drew a converging nozzle with flow entering from the left and said the pressure rises in the narrow part.",
+  "lines": [
+    {
+      "text": "$v_2 > v_1$",
+      "confidence": "high"
+    },
+    {
+      "text": "$p_2 > p_1$",
+      "confidence": "low"
+    }
+  ],
+  "diagram": [
+    "A converging nozzle",
+    "A blue arrow entering from the left"
+  ],
+  "conflicts": [
+    "You said the speed goes up and the pressure goes up."
+  ],
+  "saved": true
+}
