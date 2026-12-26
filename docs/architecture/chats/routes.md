@@ -8,7 +8,8 @@ related:
   - platform/http-server
   - platform/auth
   - database/models
-last_verified: 2026-07-25
+  - inputs/work-store
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -22,6 +23,9 @@ An `APIRouter` mounted in server.py. Sync endpoints bridge to async via
 - `GET /chats` — `list_chats`: sessions for the user (title preview + turn_count),
   optionally filtered by `search_space_id`.
 - `GET /chats/{chat_id}` — `get_chat`: full transcript (404 on miss).
+- `GET /chats/{chat_id}/turns/{turn_id}/sketch` — `get_turn_sketch`: the turn's
+  drawing as `image/png`. 404 for another user's chat, an unknown turn, or a turn
+  without a drawing.
 - `POST /chats/{chat_id}` — `save_chat`: **DESTRUCTIVE upsert** — lock the session
   `FOR UPDATE`, DELETE all `ChatMessage` rows, re-append each payload turn, then
   `refresh_memory_summary`. 400 on `search_space_id` mismatch / missing for new chats.
@@ -34,7 +38,8 @@ An `APIRouter` mounted in server.py. Sync endpoints bridge to async via
   authorization is app-layer owner-scoping (every query filters `user_id` +
   `course_id`).
 - `save_chat` re-appends turns via `chats/service.append_turn` (attachments
-  forwarded; keywords/citations are not re-imported).
+  forwarded; keywords/citations are not re-imported). Deleting the messages also
+  deletes their drawings and transcripts by cascade.
 
 ## Related
 

@@ -6,7 +6,8 @@ owns:
   - inputs/work/__init__.py
   - inputs/work/schema.py
   - inputs/work/limits.py
-related: []
+related:
+  - inputs/work-store
 last_verified: 2026-12-26
 stub: false
 ---
@@ -46,3 +47,6 @@ Both `__init__.py` files are empty package markers.
 - Default pydantic errors echo the rejected input, which can be a whole sketch. A
   route that takes `WorkIn` must not return them unfiltered.
 
+## Related
+
+[work-store](work-store.md).

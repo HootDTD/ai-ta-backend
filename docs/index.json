@@ -378,6 +378,7 @@
     "inputs/work/__init__.py": "inputs/work-schema",
     "inputs/work/limits.py": "inputs/work-schema",
     "inputs/work/schema.py": "inputs/work-schema",
+    "inputs/work/store.py": "inputs/work-store",
     "knowledge/__init__.py": "knowledge/teacher-weekly",
     "knowledge/teacher_pdf_ingestion.py": "knowledge/teacher-pdf-ingestion",
     "knowledge/teacher_weekly.py": "knowledge/teacher-weekly",
@@ -447,6 +448,7 @@
     "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql": "database/supabase-migrations",
     "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql": "database/supabase-migrations",
     "supabase/migrations/20261223120000_apollo_stages.sql": "database/supabase-migrations",
+    "supabase/migrations/20261226120000_chat_message_work.sql": "database/supabase-migrations",
     "supabase/seed.sql": "database/supabase-migrations",
     "teacher_upload_worker.py": "platform/worker-and-procfile",
     "vendors/__init__.py": "platform/vendor-openai-client",
@@ -2049,6 +2051,7 @@
         "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql",
         "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql",
         "supabase/migrations/20261223120000_apollo_stages.sql",
+        "supabase/migrations/20261226120000_chat_message_work.sql",
         "supabase/config.toml",
         "supabase/seed.sql",
         "supabase/.gitignore"
@@ -2147,6 +2150,14 @@
         "inputs/work/__init__.py",
         "inputs/work/schema.py",
         "inputs/work/limits.py"
+      ]
+    },
+    "inputs/work-store": {
+      "path": "docs/architecture/inputs/work-store.md",
+      "kind": "leaf",
+      "description": "The only code that reads or writes app.chat_message_work, the drawing and transcript of a chat turn.",
+      "owns": [
+        "inputs/work/store.py"
       ]
     },
     "knowledge/_index": {
@@ -2873,7 +2884,8 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "children": [
-        "inputs/work-schema"
+        "inputs/work-schema",
+        "inputs/work-store"
       ]
     },
     "knowledge/_index": {

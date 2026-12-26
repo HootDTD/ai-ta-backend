@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     String,
     Text,
@@ -27,7 +28,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.orm import DeclarativeBase, declared_attr, relationship
+from sqlalchemy.orm import DeclarativeBase, declared_attr, deferred, relationship
 
 EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "3072"))
 
@@ -535,6 +536,41 @@ class ChatMessage(Base):
     )
 
     session = relationship("ChatSession", back_populates="messages")
+
+
+class ChatMessageWork(Base):
+    """What a user turn made with the whiteboard or the microphone consisted of."""
+
+    __tablename__ = "chat_message_work"
+    __table_args__ = {"schema": "app"}
+
+    message_id = Column(
+        BigInteger,
+        ForeignKey("app.chat_messages.id", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    course_id = Column(
+        BigInteger,
+        ForeignKey("app.courses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    chat_session_id = Column(
+        "learning_activity_id",
+        BigInteger,
+        ForeignKey("app.learning_activities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    speech = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    ink = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    # Up to 1.5 MB, so it is loaded only when a query names it.
+    sketch_png = deferred(Column(LargeBinary, nullable=True))
+    sketch_width = Column(Integer, nullable=True)
+    sketch_height = Column(Integer, nullable=True)
+    reading = Column(JSONB, nullable=False)
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
 
 
 class ChatSessionSnippet(Base):

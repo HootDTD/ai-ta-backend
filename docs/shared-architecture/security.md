@@ -6,7 +6,7 @@ related:
   - ai-ta-backend/_overview
   - ai-ta-backend/domain-data
   - shared/supabase
-last_verified: 2026-07-31
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -167,6 +167,12 @@ step. Recommended staging sequence:
   ever talks to `app` tables directly (see "Tenant isolation model" above and
   "Enforced route families" for which request paths this write coverage actually
   protects).
+- **`app.chat_message_work`** (`20261226120000_chat_message_work`, one of the `app` tables
+  added after that count) holds a student's drawings, timed transcripts and Hoot's reading
+  of them. Forced RLS with two policies, owner SELECT and owner INSERT, both bound to the
+  caller's own user message: its primary key is another table's id, so without that tie a
+  student could claim a classmate's message. No UPDATE or DELETE, no teacher access, and
+  `authenticated` holds no grant (`app_runtime` only). Raw audio is never stored.
 - **`internal` schema (10 tables)**: service-only. All privileges revoked from `PUBLIC`,
   `anon`, and `authenticated` (including default privileges for future objects);
   `authenticated`/`app_runtime` get schema USAGE and EXECUTE on

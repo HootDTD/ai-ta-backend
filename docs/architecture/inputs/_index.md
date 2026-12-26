@@ -17,6 +17,7 @@ one clock. The top-level package `inputs/` holds everything specific to it.
 | Doc | One-liner · owns |
 |---|---|
 | [work-schema](work-schema.md) | the `work` request shape and its limits (+package markers) · `inputs/work/schema.py`, `limits.py`, `inputs/__init__.py`, `inputs/work/__init__.py` |
+| [work-store](work-store.md) | reads and writes of `app.chat_message_work` · `inputs/work/store.py` |
 
 ## Cross-cutting invariants
 - **Raw audio is never stored and nothing here accepts it.** Speech arrives as text.

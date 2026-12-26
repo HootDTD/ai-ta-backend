@@ -9,10 +9,11 @@ related:
   - database/transforms
   - database/supabase-migrations
   - chats/service
+  - inputs/work-store
   - knowledge/teacher-weekly
   - indexing/indexing-service
   - rag-pipeline/hybrid-search
-last_verified: 2026-07-31
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -49,6 +50,7 @@ Per-model compact table (class → `schema.table` → notable columns):
 | `LearningActivity` | `app.learning_activities` | polymorphic base (`polymorphic_on=modality`, abstract) |
 | `ChatSession` | (LearningActivity) | `polymorphic_identity="chat"`; `messages` relationship |
 | `ChatMessage` | `app.chat_messages` | `turn_index`, `role`, `content`, `citations` JSONB, `keywords` ARRAY(Text) write-only; uniq (`learning_activity_id`,`turn_index`) |
+| `ChatMessageWork` | `app.chat_message_work` | PK `message_id` (a `ChatMessage`); `speech`/`ink`/`reading` JSONB, `sketch_png` **deferred** — only a query naming it loads the image; `chat_session_id` maps `learning_activity_id` |
 | `ChatSessionSnippet` | `internal.chat_session_snippets` | bundle/citation cache, composite PK |
 | `ChatRouterDecision` | `internal.chat_routing_decisions` | per-`/ask` router telemetry |
 
@@ -76,6 +78,7 @@ Per-model compact table (class → `schema.table` → notable columns):
 - [session](session.md), [transforms](transforms.md) (column coercion),
   [supabase-migrations](supabase-migrations.md) (DDL authority).
 - Behavior narrated elsewhere: [chats/service](../chats/service.md),
+  [inputs/work-store](../inputs/work-store.md),
   [knowledge/teacher-weekly](../knowledge/teacher-weekly.md),
   [indexing/indexing-service](../indexing/indexing-service.md),
   [rag-pipeline/hybrid-search](../rag-pipeline/hybrid-search.md) (consumer of

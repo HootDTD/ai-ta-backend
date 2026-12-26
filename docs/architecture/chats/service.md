@@ -10,7 +10,8 @@ related:
   - rag-pipeline/router-wiring
   - reports/ai-use-routes
   - database/models
-last_verified: 2026-07-25
+  - inputs/work-store
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -30,7 +31,9 @@ Thin async persistence primitives on a request-scoped `AsyncSession`.
   ascending).
 - `append_turn(..., role, content, ..., keywords=None) -> ChatMessage`.
 - `refresh_memory_summary(...)`, `_summarize_turns_for_memory`,
-  `serialize_chat_session -> dict`.
+  `serialize_chat_session -> dict`. A user turn made with the whiteboard or the
+  microphone also has `work` ([inputs/work-store](../inputs/work-store.md)); every
+  other turn has no such key.
 
 ## Data flow
 
@@ -47,7 +50,8 @@ LLM call**.
   it does not re-filter.
 - Consumers: server.py (/ask memory), `chats/routes`, `router-wiring`
   (`get_chat_session_for_user`, `list_recent_turns`), and `reports/ai-use-routes`
-  (`get_chat_session_for_user`, `serialize_chat_session` — cross-domain).
+  (`get_chat_session_for_user`, `serialize_chat_session` — cross-domain; its evidence
+  pack picks named fields, so `work` does not reach a report).
 
 ## Env flags
 
