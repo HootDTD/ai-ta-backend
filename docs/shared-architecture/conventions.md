@@ -5,7 +5,7 @@ owns: []
 related:
   - ai-ta-backend/_overview
   - shared/security
-last_verified: 2026-12-23
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -53,7 +53,7 @@ A nightly workflow (`ai-ta-backend/.github/workflows/nightly.yml`) exists for of
 
 - Next.js 15 (App Router) + React 19 + Tailwind CSS 4 + TypeScript 5, ESLint 9 flat config extending `next/core-web-vitals` + `next/typescript` (`ai-ta-student-ui/eslint.config.mjs`, identical in teacher UI).
 - `tsconfig.json`: `strict: true`, `@/*` path alias to repo root.
-- Scripts: `npm run dev` (Turbopack; student UI on port **3001**, teacher UI on port **3002**), `npm run build`, `npm run lint`. No test runner is configured in either UI yet.
+- Scripts: `npm run dev` (Turbopack; student UI on port **3001**, teacher UI on port **3002**), `npm run build`, `npm run lint`. The student UI also has `npm test` (vitest) and `npm run e2e` (Playwright), both run by its CI; the teacher UI has no test runner yet.
 - Backend access is always through **Next.js API route proxies** (`app/api/*/route.ts`) targeting `AI_TA_API_BASE_URL` — the browser never calls FastAPI directly. Proxies forward the `Authorization: Bearer` header and set `Cache-Control: no-store`.
 - Component naming: PascalCase, feature-prefixed (e.g. `ApolloChat`, `ApolloKGPanel`, `ApolloPageClient` in `ai-ta-student-ui/components/apollo/`); server `page.tsx` wraps a `"use client"` page-client component in `Suspense`.
 - Secrets: only `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` are client-visible; everything else stays server-side in the proxy layer.
