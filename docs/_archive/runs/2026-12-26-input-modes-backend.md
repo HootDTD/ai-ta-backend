@@ -32,8 +32,8 @@ looked at.
 | ruff check and format, 49 added files | clean |
 | mypy, 24 added files | clean |
 | ruff, mypy on modified files (advisory in CI) | 298 findings, 38 errors: legacy |
-| `pytest -m "not integration" -n 2` | 7842 passed, 26 skipped |
-| `pytest --cov` (all, containers) | 8682 passed, 26 skipped |
+| `pytest -m "not integration" -n auto` | 7846 passed, 26 skipped |
+| `pytest --cov` (all, containers) | 8686 passed, 26 skipped |
 | `diff-cover --fail-under=95` against staging | 99% |
 | docs ownership, size, `last_verified` | 0 errors, 37 soft size warnings |
 | migration drift | valid |
