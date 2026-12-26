@@ -13,6 +13,7 @@ related:
   - rag-pipeline/hybrid-search
   - apollo/provisioning/authored-sets/graph-derivation
   - inputs/work-reading
+  - inputs/speech
 last_verified: 2026-12-26
 stub: false
 ---
@@ -25,9 +26,10 @@ checkout `.env` and never modifies it.
 
 ## Interface
 
-- **`check_input_models.py`** — one small call with an image for each way the
-  whiteboard and speech inputs use a model: the real `read_work`, `live_observer`, and
-  the solver model through the Responses API. Prints `ok` or `FAILED` per call and exits
+- **`check_input_models.py`** — one small call for each way the whiteboard and speech
+  inputs use a model: with an image, the real `read_work`, `live_observer`, and the
+  solver model through the Responses API; and the real `mint_transcription_secret`
+  (no audio is sent). Prints `ok` or `FAILED` per call and exits
   1 on any failure. Its logic is tested in `tests/inputs/test_check_input_models.py`.
 - **`dag4_granularity_eval.py`** — compares legacy vs KC-grained
   `derive_reference_graph` with `APOLLO_KC_GRANULARITY` off/on over six inline

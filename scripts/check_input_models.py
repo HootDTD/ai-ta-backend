@@ -1,7 +1,8 @@
 """One small live call for each way the whiteboard and speech inputs use a model.
 
 Run it by hand after setting a key or changing a pin; it costs a few cents.
-Reads OPENAI_API_KEY from the environment or the checkout's .env.
+Reads OPENAI_API_KEY and the optional OPENAI_SPEECH_API_KEY from the environment or the
+checkout's .env.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from apollo.agent._llm import bounded_client  # noqa: E402
 from apollo.agent.structured_llm import call_structured  # noqa: E402
 from config import models  # noqa: E402
+from inputs.speech.secret import mint_transcription_secret  # noqa: E402
 from inputs.work.fuse import fuse  # noqa: E402
 from inputs.work.limits import PNG_DATA_URL_PREFIX  # noqa: E402
 from inputs.work.read import read_work  # noqa: E402
@@ -85,10 +87,15 @@ def check_solver() -> None:
     json.loads(reply.output_text)
 
 
+def check_transcription_session() -> None:
+    mint_transcription_secret("check-input-models")
+
+
 CHECKS: dict[str, Callable[[], None]] = {
     "work_reader": check_work_reader,
     "live_observer": check_live_observer,
     "solver with a sketch": check_solver,
+    "transcription session": check_transcription_session,
 }
 
 
