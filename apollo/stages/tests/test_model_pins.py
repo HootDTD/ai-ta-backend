@@ -108,6 +108,8 @@ def test_stage_calls_within_ceiling() -> None:
         "idea_compare",
         "leak_judge",
         "number_reader",
+        "work_reader",
+        "live_observer",
     }
     for purpose, (model, effort, max_tokens, timeout_s) in models.STAGE_CALLS.items():
         assert (model, effort) in models.STAGE_CALL_CEILING, purpose

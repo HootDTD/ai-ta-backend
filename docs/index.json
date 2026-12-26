@@ -376,7 +376,12 @@
     "indexing/text_sanitization.py": "indexing/connector-document",
     "inputs/__init__.py": "inputs/work-schema",
     "inputs/work/__init__.py": "inputs/work-schema",
+    "inputs/work/context.py": "inputs/work-prompts",
+    "inputs/work/fuse.py": "inputs/work-fuse",
     "inputs/work/limits.py": "inputs/work-schema",
+    "inputs/work/prompts.py": "inputs/work-prompts",
+    "inputs/work/read.py": "inputs/work-reading",
+    "inputs/work/reading.py": "inputs/work-reading",
     "inputs/work/schema.py": "inputs/work-schema",
     "inputs/work/store.py": "inputs/work-store",
     "knowledge/__init__.py": "knowledge/teacher-weekly",
@@ -2138,8 +2143,34 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "kind": "router",
-      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain and where it is stored.",
+      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored.",
       "owns": []
+    },
+    "inputs/work-fuse": {
+      "path": "docs/architecture/inputs/work-fuse.md",
+      "kind": "leaf",
+      "description": "Turns the speech and ink of a work turn into at most 60 time-ordered lines of text. No model is involved.",
+      "owns": [
+        "inputs/work/fuse.py"
+      ]
+    },
+    "inputs/work-prompts": {
+      "path": "docs/architecture/inputs/work-prompts.md",
+      "kind": "leaf",
+      "description": "The reading and work-tutor system prompts, and the hint and image order that carry a work turn to the solver.",
+      "owns": [
+        "inputs/work/prompts.py",
+        "inputs/work/context.py"
+      ]
+    },
+    "inputs/work-reading": {
+      "path": "docs/architecture/inputs/work-reading.md",
+      "kind": "leaf",
+      "description": "The one model call that reads a sketch, photos and timeline, the Reading it returns, and the search text made from it.",
+      "owns": [
+        "inputs/work/read.py",
+        "inputs/work/reading.py"
+      ]
     },
     "inputs/work-schema": {
       "path": "docs/architecture/inputs/work-schema.md",
@@ -2240,7 +2271,7 @@
     "platform/config-model-pins": {
       "path": "docs/architecture/platform/config-model-pins.md",
       "kind": "leaf",
-      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the Apollo stages call, ceiling and price tables",
+      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the call, ceiling and price tables of the Apollo stages and the whiteboard and speech inputs",
       "owns": [
         "config/models.py"
       ]
@@ -2884,6 +2915,9 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "children": [
+        "inputs/work-fuse",
+        "inputs/work-prompts",
+        "inputs/work-reading",
         "inputs/work-schema",
         "inputs/work-store"
       ]

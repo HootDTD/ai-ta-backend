@@ -14,13 +14,14 @@ from decimal import Decimal
 MAIN_MODEL: str = "gpt-5.1"
 MAIN_REASONING_EFFORT: str = "low"
 
-# Model calls of the Apollo stages, made only through
+# Model calls of the Apollo stages and of the whiteboard and speech inputs, made only through
 # apollo/agent/structured_llm.py. Code constants, no env override.
 # purpose: (model, reasoning_effort, max_completion_tokens, timeout_s)
 # script_writer is three times the worst of 44 live calls (5,490 tokens, 62 s).
 # The authoring rows come from the writer comparison (12 problems): three times
 # the largest sol reply (9,023 tokens, 101 s) and cold solve (578, 7 s), never
 # under 1,000 tokens or 30 s for a check, whose measured replies are tiny.
+# work_reader and live_observer are not measured yet.
 STAGE_CALLS: dict[str, tuple[str, str, int, float]] = {
     "tutor_writer": ("gpt-6.2-sol", "medium", 1500, 20.0),
     "tutor_judge": ("gpt-6.2-sol", "low", 800, 15.0),
@@ -30,6 +31,8 @@ STAGE_CALLS: dict[str, tuple[str, str, int, float]] = {
     "idea_compare": ("gpt-6.2-sol", "low", 1000, 30.0),
     "leak_judge": ("gpt-6.2-sol", "low", 1000, 30.0),
     "number_reader": ("gpt-6.2-sol", "low", 1000, 8.0),
+    "work_reader": ("gpt-6.2-sol", "low", 4000, 30.0),
+    "live_observer": ("gpt-6.2-sol", "low", 1000, 15.0),
 }
 
 STAGE_CALL_CEILING: frozenset[tuple[str, str]] = frozenset(

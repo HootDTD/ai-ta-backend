@@ -1,6 +1,6 @@
 ---
 doc: inputs/_index
-description: Router for the whiteboard and speech inputs — what a work turn may contain and where it is stored.
+description: Router for the whiteboard and speech inputs — what a work turn may contain, how Hoot reads it and where it is stored.
 owns: []
 related: []
 last_verified: 2026-12-26
@@ -17,12 +17,17 @@ one clock. The top-level package `inputs/` holds everything specific to it.
 | Doc | One-liner · owns |
 |---|---|
 | [work-schema](work-schema.md) | the `work` request shape and its limits (+package markers) · `inputs/work/schema.py`, `limits.py`, `inputs/__init__.py`, `inputs/work/__init__.py` |
+| [work-fuse](work-fuse.md) | speech and ink as one text timeline · `inputs/work/fuse.py` |
+| [work-reading](work-reading.md) | the reading call and what it returns · `inputs/work/read.py`, `reading.py` |
+| [work-prompts](work-prompts.md) | the two system prompts, the solver hint, the image order · `inputs/work/prompts.py`, `context.py` |
 | [work-store](work-store.md) | reads and writes of `app.chat_message_work` · `inputs/work/store.py` |
 
 ## Cross-cutting invariants
 - **Raw audio is never stored and nothing here accepts it.** Speech arrives as text.
 - **A student's drawing, transcript and reading are the student's own**: only the
   chat's owner reads them back. Teachers and the AI-use report do not.
+- **Work that cannot be read is not answered**, and scope and citation rules apply to a
+  work turn as to a typed one.
 - Never log a question, transcript, ink, data URL or database parameter: log the
   exception class only.
 - The wire contract is pinned by `tests/inputs/fixtures/contract/`, which must
