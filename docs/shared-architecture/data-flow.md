@@ -35,7 +35,9 @@ A `/ask` question → hybrid retrieval → packed context → cited tutor answer
 
 A whiteboard or speech question enters at step 2 through `/ask/stream`. It is read and
 stored first ([`inputs/work-turn`](../architecture/inputs/work-turn.md)), then follows
-the same steps.
+the same steps. While the student is still working, the page may ask
+[`inputs/live-routes`](../architecture/inputs/live-routes.md) for a short reaction; that
+call retrieves and stores nothing.
 
 ## Apollo teaching path — student teaches the confused learner, then grades
 

@@ -1,6 +1,6 @@
 ---
 doc: inputs/_index
-description: Router for the whiteboard and speech inputs — what a work turn may contain, how Hoot reads it and where it is stored, and how the browser gets speech-to-text.
+description: Router for the whiteboard and speech inputs — what a work turn may contain, how Hoot reads it and where it is stored, how the browser gets speech-to-text, and how Hoot follows along live.
 owns: []
 related: []
 last_verified: 2026-12-26
@@ -23,6 +23,8 @@ one clock. The top-level package `inputs/` holds everything specific to it.
 | [work-turn](work-turn.md) | the work branch of `/ask/stream`: order, errors, solver arguments · `inputs/work/turn.py` |
 | [work-store](work-store.md) | reads and writes of `app.chat_message_work` · `inputs/work/store.py` |
 | [speech](speech.md) | speech availability and the short-lived transcription secret · `inputs/speech/{__init__,routes,secret,limits}.py` |
+| [live-routes](live-routes.md) | `POST /live/observe`: request, limits, the one event it answers · `inputs/live/{__init__,routes,schema,limits}.py` |
+| [live-observe](live-observe.md) | what Hoot says while the student works, and when · `inputs/live/{observe,prompts}.py` |
 | [limiter](limiter.md) | requests per student, per process · `inputs/limiter.py` |
 | [validation](validation.md) | 422 bodies that do not repeat student work · `inputs/validation.py` |
 
@@ -33,6 +35,7 @@ one clock. The top-level package `inputs/` holds everything specific to it.
   chat's owner reads them back. Teachers and the AI-use report do not.
 - **Work that cannot be read is not answered**, and scope and citation rules apply to a
   work turn as to a typed one.
+- **Live following states no course fact, gives no solution and stores nothing.**
 - Never log a question, transcript, ink, data URL or database parameter: log the
   exception class only.
 - The wire contract is pinned by `tests/inputs/fixtures/contract/`, which must

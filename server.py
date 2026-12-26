@@ -53,6 +53,7 @@ from auth import (
 )
 from database.models import ChatMessage
 from database.session import get_async_session, run_async
+from inputs.live.routes import create_live_router
 from inputs.speech.routes import create_speech_router
 from inputs.validation import validation_error_response
 from inputs.work.context import earlier_reading
@@ -723,6 +724,7 @@ def _structured_citations_from_bundle(
 app = FastAPI(title="AI-TA HTTP Server", version="0.1.0")
 app.include_router(apollo_router)
 app.include_router(create_speech_router(_require_course_membership))
+app.include_router(create_live_router(_require_course_membership))
 _register_apollo_exception_handlers(app)
 app.add_exception_handler(RequestValidationError, validation_error_response)
 

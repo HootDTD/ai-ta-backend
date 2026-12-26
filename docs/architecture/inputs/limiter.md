@@ -5,6 +5,7 @@ owns:
   - inputs/limiter.py
 related:
   - inputs/speech
+  - inputs/live-routes
   - platform/worker-and-procfile
 last_verified: 2026-12-26
 stub: false
@@ -29,4 +30,4 @@ stub: false
 
 ## Related
 
-[speech](speech.md), [worker-and-procfile](../platform/worker-and-procfile.md).
+[speech](speech.md), [live-routes](live-routes.md), [worker-and-procfile](../platform/worker-and-procfile.md).

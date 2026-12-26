@@ -376,6 +376,12 @@
     "indexing/text_sanitization.py": "indexing/connector-document",
     "inputs/__init__.py": "inputs/work-schema",
     "inputs/limiter.py": "inputs/limiter",
+    "inputs/live/__init__.py": "inputs/live-routes",
+    "inputs/live/limits.py": "inputs/live-routes",
+    "inputs/live/observe.py": "inputs/live-observe",
+    "inputs/live/prompts.py": "inputs/live-observe",
+    "inputs/live/routes.py": "inputs/live-routes",
+    "inputs/live/schema.py": "inputs/live-routes",
     "inputs/speech/__init__.py": "inputs/speech",
     "inputs/speech/limits.py": "inputs/speech",
     "inputs/speech/routes.py": "inputs/speech",
@@ -2151,7 +2157,7 @@
     "inputs/_index": {
       "path": "docs/architecture/inputs/_index.md",
       "kind": "router",
-      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored, and how the browser gets speech-to-text.",
+      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored, how the browser gets speech-to-text, and how Hoot follows along live.",
       "owns": []
     },
     "inputs/limiter": {
@@ -2160,6 +2166,26 @@
       "description": "The in-process sliding-window limit on the input endpoints that spend the provider key.",
       "owns": [
         "inputs/limiter.py"
+      ]
+    },
+    "inputs/live-observe": {
+      "path": "docs/architecture/inputs/live-observe.md",
+      "kind": "leaf",
+      "description": "The model call of Live following \u2014 what it is shown of the last minute, when a hint is allowed, and what it must never say.",
+      "owns": [
+        "inputs/live/observe.py",
+        "inputs/live/prompts.py"
+      ]
+    },
+    "inputs/live-routes": {
+      "path": "docs/architecture/inputs/live-routes.md",
+      "kind": "leaf",
+      "description": "POST /live/observe \u2014 the one endpoint of Live following; who may call it, its limits, and the single SSE event it answers with.",
+      "owns": [
+        "inputs/live/__init__.py",
+        "inputs/live/routes.py",
+        "inputs/live/schema.py",
+        "inputs/live/limits.py"
       ]
     },
     "inputs/speech": {
@@ -2960,6 +2986,8 @@
       "path": "docs/architecture/inputs/_index.md",
       "children": [
         "inputs/limiter",
+        "inputs/live-observe",
+        "inputs/live-routes",
         "inputs/speech",
         "inputs/validation",
         "inputs/work-fuse",
