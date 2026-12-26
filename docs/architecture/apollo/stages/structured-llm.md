@@ -7,7 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/conversation/agent/llm-client
   - platform/config-model-pins
-last_verified: 2026-12-24
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -16,8 +16,8 @@ stub: false
 ## Interface
 
 - `call_structured(*, purpose, system, payload, schema_name, schema,
-  max_retries=0, client=None) -> StructuredResult`. Synchronous; async callers
-  use `asyncio.to_thread`.
+  images=(), max_retries=0, client=None) -> StructuredResult`. Synchronous; async callers
+  use `asyncio.to_thread`. `images` are image URLs or data URLs.
 - `error_label(exc) -> (class name, kind)`, what a log line says of a failure
   anywhere on a model-call path; `kind` is `none` without a `StructuredLLMError`
   in the chain.
@@ -36,8 +36,9 @@ stub: false
 effort, completion cap and timeout. The client is `client`, else
 `_llm.bounded_client()` with `max_retries`. One `chat.completions.create` sends
 the system text, the payload as a JSON user message and the strict
-`json_schema`. The reply is checked for refusal, `finish_reason`, JSON object
-and schema, in that order. Cost comes from
+`json_schema`. With `images` that message is a list instead: the JSON as a text
+part, then one `image_url` part per image, in order. The reply is checked for
+refusal, `finish_reason`, JSON object and schema, in that order. Cost comes from
 `config.models.STAGE_MODEL_PRICES_USD_PER_MTOK`, cached input priced apart.
 
 ## Invariants & gotchas
