@@ -13,5 +13,9 @@ async def validation_error_response(request: Request, error: Exception) -> JSONR
     assert isinstance(error, RequestValidationError)
     if request.url.path not in STUDENT_WORK_PATHS:
         return await request_validation_exception_handler(request, error)
-    detail = [{"loc": item["loc"], "type": item["type"]} for item in error.errors()]
-    return JSONResponse({"detail": detail}, status_code=422)
+    without_input = [
+        {key: value for key, value in item.items() if key != "input"} for item in error.errors()
+    ]
+    return await request_validation_exception_handler(
+        request, RequestValidationError(without_input)
+    )

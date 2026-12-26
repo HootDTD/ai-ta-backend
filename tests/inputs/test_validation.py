@@ -24,10 +24,12 @@ def test_a_rejected_sketch_is_not_echoed() -> None:
     data_url = f"data:image/png;base64,{base64.b64encode(SECRET.encode()).decode()}"
     body["work"]["sketch"]["data_url"] = data_url
     response = TestClient(server.app).post("/ask/stream", json=body)
-    assert (response.status_code, response.json()) == (
-        422,
-        {"detail": [{"loc": ["body", "work", "sketch", "data_url"], "type": "sketch_not_png"}]},
-    )
+    error = {
+        "loc": ["body", "work", "sketch", "data_url"],
+        "type": "sketch_not_png",
+        "msg": "The sketch is not a PNG",
+    }
+    assert (response.status_code, response.json()) == (422, {"detail": [error]})
 
 
 def test_malformed_json_is_not_echoed() -> None:
@@ -53,8 +55,13 @@ def _with_the_handler(path: str) -> TestClient:
 
 @pytest.mark.parametrize("path", sorted(STUDENT_WORK_PATHS))
 def test_every_route_that_takes_student_work_is_covered(path: str) -> None:
-    response = _with_the_handler(path).post(path, json={"number": SECRET})
-    assert response.json() == {"detail": [{"loc": ["body", "number"], "type": "int_parsing"}]}
+    [error] = _with_the_handler(path).post(path, json={"number": SECRET}).json()["detail"]
+    assert (error["loc"], error["type"], error["msg"][:5]) == (
+        ["body", "number"],
+        "int_parsing",
+        "Input",
+    )
+    assert "input" not in error
 
 
 def test_other_routes_keep_the_default_body() -> None:

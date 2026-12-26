@@ -21,7 +21,7 @@ transcript.
 
 - `validation_error_response(request, error)` — registered in `server.py` for
   `RequestValidationError`. On `STUDENT_WORK_PATHS` it answers
-  `{"detail": [{"loc", "type"}]}`; every other route keeps FastAPI's default body.
+  FastAPI's default body without each error's `input`; every other route is unchanged.
 - `STUDENT_WORK_PATHS` — `/ask/stream`, `/speech/token` and `/live/observe`. Paths are
   compared exactly. **A new route that takes student work must be added here.**
 
