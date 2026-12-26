@@ -3,7 +3,6 @@ from __future__ import annotations
 import inspect
 import logging
 from hashlib import sha256
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -11,40 +10,22 @@ import pytest
 import respx
 from fastapi.testclient import TestClient
 
-import auth
 import server
 from inputs.limiter import SlidingWindow
 from inputs.speech import limits
 from inputs.speech.secret import CLIENT_SECRETS_URL
 from tests.inputs.contract import load_fixture
+from tests.inputs.identity import OUTSIDER, STUDENT, assert_refused, bearer
 
 REQUEST = load_fixture("speech.token-request.json")
 SECRET = load_fixture("speech.token.json")
 SPEECH_KEY = "sk-speech-4417"
-STUDENT, OUTSIDER = "student-2209", "outsider-3310"
 client = TestClient(server.app)
 pytestmark = pytest.mark.respx(assert_all_called=False)
 
 
 @pytest.fixture(autouse=True)
-def _identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    """GoTrue knows every bearer token as a user id except "expired"; the outsider has no course."""
-
-    def get_user(_: str, *, headers: dict[str, str], **__: Any) -> SimpleNamespace:
-        token = headers["Authorization"].removeprefix("Bearer ")
-        status = 401 if token == "expired" else 200
-        return SimpleNamespace(status_code=status, content=b"{}", json=lambda: {"id": token})
-
-    async def has_membership(_: Any, *, user_id: str, search_space_id: int, **__: Any) -> bool:
-        return user_id != OUTSIDER and search_space_id == REQUEST["search_space_id"]
-
-    async def no_enrolment(*_: Any, **__: Any) -> bool:
-        return False
-
-    monkeypatch.setattr(auth, "_TOKEN_CACHE", {})
-    monkeypatch.setattr(auth.requests, "get", get_user)
-    monkeypatch.setattr(server, "has_membership", has_membership)
-    monkeypatch.setattr(server, "auto_enroll_student_membership", no_enrolment)
+def _speech(identity: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(limits, "token_window", SlidingWindow(20, 600, clock=lambda: 0))
     monkeypatch.setenv("OPENAI_SPEECH_API_KEY", SPEECH_KEY)
 
@@ -56,20 +37,12 @@ def provider(respx_mock: respx.MockRouter) -> respx.Route:
     )
 
 
-def bearer(user: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {user}"}
-
-
 def ask_for_token(user: str = STUDENT, **changes: Any) -> httpx.Response:
     return client.post("/speech/token", json={**REQUEST, **changes}, headers=bearer(user))
 
 
 def status_for(user: str) -> httpx.Response:
     return client.get("/speech/status", headers=bearer(user))
-
-
-def assert_refused(response: httpx.Response, status: int, detail: str) -> None:
-    assert (response.status_code, response.json()) == (status, {"detail": detail})
 
 
 def test_a_student_gets_a_secret_that_is_not_cached(provider: respx.Route) -> None:

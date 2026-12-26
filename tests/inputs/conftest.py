@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.inputs import identity as fake_identity
 from tests.inputs.pipeline import Pipeline
+
+
+@pytest.fixture
+def identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_identity.install(monkeypatch)
 
 
 @pytest.fixture
