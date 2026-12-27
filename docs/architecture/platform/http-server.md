@@ -20,7 +20,8 @@ related:
   - inputs/validation
   - inputs/speech
   - inputs/live-routes
-last_verified: 2026-12-26
+  - inputs/work-routes
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -47,6 +48,7 @@ doc must own the whole file today (bijection); a route-group code-split into
 | `GET /speech/status` | A | owned by [inputs/speech](../inputs/speech.md) |
 | `POST /speech/token` | M | same owner; auto-enrolls student |
 | `POST /live/observe` | M | owned by [inputs/live-routes](../inputs/live-routes.md); auto-enrolls student |
+| `POST /work/read` | M | owned by [inputs/work-routes](../inputs/work-routes.md); auto-enrolls student |
 | `GET /classes` | P | catalog list |
 | `POST /classes`, `GET /my-classes` | A | |
 | `GET /teacher/weeks`, `POST /teacher/weeks/current` | T | week config |
@@ -98,8 +100,8 @@ same memory text as before.
   `_require_course_membership`/`resolve_auth_context` itself.
 - **`search_space_id` is the canonical course key**; a request carrying legacy
   `class`/`doc_sets` is rejected (400).
-- **Router mounts it does NOT own:** `apollo_router` and the speech and live routers are always
-  mounted (the last two are given `_require_course_membership`);
+- **Router mounts it does NOT own:** `apollo_router` and the speech, live and work routers are always
+  mounted (the last three are given `_require_course_membership`);
   `reports_router` and `chats_router` are mounted inside `try/except` so a broken
   optional import can't kill boot. Each router is owned by its domain doc.
 - A 422 on a route that carries student work names the field only
@@ -123,4 +125,4 @@ same memory text as before.
 
 `store-bias` + `config-weights` complete the retrieval-weights recipe (§4.0.15);
 `apollo/conversation/routing/router`, `inputs/speech`, `inputs/live-routes`,
-`reports/ai-use-routes`, `chats/routes` own the five mounted routers.
+`inputs/work-routes`, `reports/ai-use-routes`, `chats/routes` own the six mounted routers.

@@ -10,15 +10,24 @@ from inputs.work.schema import WorkIn
 
 
 class UnreadableWorkError(Exception):
-    """The work was not read, so the turn must not be answered."""
+    """The work was not read, so the turn must not be answered.
+
+    ``call_failed`` tells a call that failed from work the model could not make out.
+    """
+
+    def __init__(self, message: str, *, call_failed: bool = False) -> None:
+        super().__init__(message)
+        self.call_failed = call_failed
 
 
-async def read_work(work: WorkIn, photos: list[str], fused_lines: list[str]) -> Reading:
+async def read_work(
+    work: WorkIn, photos: list[str], fused_lines: list[str], *, system: str = READING_PROMPT
+) -> Reading:
     try:
         result = await asyncio.to_thread(
             call_structured,
             purpose="work_reader",
-            system=READING_PROMPT,
+            system=system,
             payload={
                 "ink_colours": list(dict.fromkeys(item.color for item in work.ink)),
                 "timeline": fused_lines,
@@ -29,7 +38,7 @@ async def read_work(work: WorkIn, photos: list[str], fused_lines: list[str]) -> 
             max_retries=1,
         )
     except StructuredLLMError as error:
-        raise UnreadableWorkError("the reading call failed") from error
+        raise UnreadableWorkError("the reading call failed", call_failed=True) from error
     reading = Reading.model_validate(result.data)
     if not reading.readable:
         raise UnreadableWorkError("the model could not read the work")

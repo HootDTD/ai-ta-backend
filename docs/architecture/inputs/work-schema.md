@@ -8,7 +8,7 @@ owns:
   - inputs/work/limits.py
 related:
   - inputs/work-store
-last_verified: 2026-12-26
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -27,6 +27,8 @@ Both `__init__.py` files are empty package markers.
   image), `text`, `removed_at` (set when erased), `carried` (drawn before this turn).
 - `ConfirmedReading` — `lines`, `diagram`: Hoot's reading as the student corrected it.
 - `limits.check_sketch(data_url)` — returns the URL or raises a typed pydantic error.
+- `limits.read_window` — 30 reads per student in 10 minutes, for
+  [work-routes](work-routes.md).
 
 | Limit | Value | Error type |
 |---|---|---|

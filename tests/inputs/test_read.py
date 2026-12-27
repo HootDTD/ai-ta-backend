@@ -86,3 +86,18 @@ async def test_work_that_cannot_be_read_raises_without_quoting_it(
         await read_work(WORK, [], fuse(WORK))
     assert error_label(raised.value) == ("UnreadableWorkError", kind)
     assert "zebra-quartz-4417" not in str(raised.value) + caplog.text
+
+
+async def test_a_failed_call_is_told_from_work_nobody_could_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = install(monkeypatch, lambda _: {**READING, "readable": False})
+    with pytest.raises(UnreadableWorkError) as unreadable:
+        await read_work(WORK, [], fuse(WORK), system="typed")
+    assert not unreadable.value.call_failed
+    assert client.sent[0]["messages"][0]["content"] == "typed"
+
+    client.reply = _provider_failure
+    with pytest.raises(UnreadableWorkError) as failed:
+        await read_work(WORK, [], fuse(WORK))
+    assert failed.value.call_failed

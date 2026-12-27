@@ -1,4 +1,4 @@
-"""The two system prompts of a work turn."""
+"""The system prompts of a work turn, and of a sketch read into typed text."""
 
 READING_PROMPT = """You read a student's handwritten and spoken work so that a tutor can respond to it.
 
@@ -54,3 +54,13 @@ FORMATTING:
 - Plain language, short paragraphs, at most about 150 words unless a full solution was asked for.
 - No section headings.
 - Put all mathematics in LaTeX, $...$ inline and $$...$$ on its own line."""
+
+LATEX_MATHS = "with mathematics as LaTeX inside $...$"
+TYPED_MATHS = (
+    "with mathematics as the student would type it in a plain text box "
+    "(2/5, x^2, sqrt(x), MUx/MUy): no LaTeX, and a $ only where the student wrote one "
+    "as a currency sign"
+)
+
+# For a reading that goes into a text box and is then checked as a typed answer.
+TYPED_READING_PROMPT = READING_PROMPT.replace(LATEX_MATHS, TYPED_MATHS)
