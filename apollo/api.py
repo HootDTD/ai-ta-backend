@@ -88,7 +88,7 @@ from apollo.stages.guards import (
     guard_teach_route,
     load_stage_context,
     refuse,
-    refuse_graded_work,
+    refuse_withdrawn,
 )
 from apollo.stages.model import EXAM, TEACH_APOLLO
 from apollo.stages.number_note import with_number_note
@@ -246,7 +246,7 @@ async def chat(
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
 ) -> Any:
-    await guard_teach_route(db, session_id=session_id, check_practised=True, check_withdrawn=True)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=True)
     try:
         return await handle_chat(
             db=db,
@@ -292,7 +292,7 @@ async def chat_stream(
     its headers are already on the wire by then.
     """
     # Before the stream opens, so that a refusal is a real status.
-    await guard_teach_route(db, session_id=session_id, check_practised=True, check_withdrawn=True)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=True)
     # The gates above are the ONLY use of the request-scoped session here — the
     # turn runs on its own detached session. Release this one's pooled
     # connection now rather than pinning it for the 10-17s the stream stays
@@ -338,12 +338,10 @@ async def _done_by_stage(
     else:
         if ctx.stage != TEACH_APOLLO:
             refuse(WrongStageRouteError(), session_id=session_id, stage=ctx.stage)
-        # A graded attempt only replays, so later practice does not take it back.
+        # A graded attempt only replays, so a later withdrawal does not take it back.
         graded = ctx.attempt_result == "graded"
         if not graded:
-            refuse_graded_work(
-                ctx, session_id=session_id, check_practised=True, check_withdrawn=True
-            )
+            refuse_withdrawn(ctx, session_id=session_id)
         if graded and ctx.problem_withdrawn:
             assert ctx.attempt_id is not None  # a result is read from an attempt
             payload = await replay_stored_grade(
@@ -383,7 +381,7 @@ async def retry(
     db: AsyncSession = Depends(get_db_session),
     auth: AuthContext = Depends(require_session_owner),
 ) -> dict:
-    await guard_teach_route(db, session_id=session_id, check_practised=True, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_retry(db=db, session_id=session_id)
 
 
@@ -396,7 +394,7 @@ async def next_problem(
 ) -> dict:
     from apollo.handlers.next import handle_next
 
-    await guard_teach_route(db, session_id=session_id, check_practised=False, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_next(db=db, session_id=session_id, difficulty=body.difficulty)
 
 
@@ -409,7 +407,7 @@ async def restart_problem(
 ) -> dict:
     from apollo.handlers.restart_problem import handle_restart_problem
 
-    await guard_teach_route(db, session_id=session_id, check_practised=True, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_restart_problem(db=db, neo=neo, session_id=session_id)
 
 
@@ -488,7 +486,7 @@ async def negotiate_challenge(
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
 ) -> dict:
-    await guard_teach_route(db, session_id=session_id, check_practised=False, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_challenge(
         db=db,
         neo=neo,
@@ -507,7 +505,7 @@ async def negotiate_paraphrase(
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
 ) -> dict:
-    await guard_teach_route(db, session_id=session_id, check_practised=False, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_paraphrase(
         db=db,
         neo=neo,
@@ -525,7 +523,7 @@ async def negotiate_skip(
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
 ) -> dict:
-    await guard_teach_route(db, session_id=session_id, check_practised=False, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_skip(
         db=db,
         neo=neo,
@@ -542,7 +540,7 @@ async def negotiate_trace(
     neo: Neo4jClient | None = Depends(get_neo4j_client),
     auth: AuthContext = Depends(require_session_owner),
 ) -> dict:
-    await guard_teach_route(db, session_id=session_id, check_practised=False, check_withdrawn=False)
+    await guard_teach_route(db, session_id=session_id, check_withdrawn=False)
     return await handle_get_trace(
         db=db,
         neo=neo,

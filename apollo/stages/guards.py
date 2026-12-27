@@ -7,21 +7,19 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import NoReturn
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from apollo.persistence.models import Problem, ProblemAttempt, SessionStatus, TutoringSession
 from apollo.persistence.stage_models import StageAttempt
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemWithdrawnError,
     SessionClosedError,
     StageError,
     StagesNotEnabledError,
     WrongStageRouteError,
 )
-from apollo.stages.model import PRACTICE_STAGES, TEACH_APOLLO
+from apollo.stages.model import TEACH_APOLLO
 from config.settings import apollo_stages_tables_ready
 
 _LOG = logging.getLogger(__name__)
@@ -35,8 +33,6 @@ class StageContext:
     attempt_result: str | None
     session_status: str
     problem_withdrawn: bool  # the current problem has quarantined_at set
-    # This user has another opened stage 1 to 3 attempt on this problem.
-    practised_elsewhere: bool
     course_id: int
     concept_id: int | None
     difficulty: str | None
@@ -55,27 +51,14 @@ async def load_stage_context(db: AsyncSession, *, session_id: int) -> StageConte
         .correlate(TutoringSession)
         .scalar_subquery()
     )
-    other = aliased(StageAttempt)
-    practised_elsewhere = (
-        exists()
-        .where(
-            other.user_id == TutoringSession.user_id,
-            other.problem_id == TutoringSession.current_problem_id,
-            other.stage.in_(PRACTICE_STAGES),
-            other.opened_at.is_not(None),
-            other.attempt_id.is_distinct_from(ProblemAttempt.id),
-        )
-        .correlate(TutoringSession, ProblemAttempt)
-    )
     query = (
-        select(
+        select(  # type: ignore[var-annotated]  # the ORM columns are untyped
             StageAttempt.stage,
             ProblemAttempt.id.label("attempt_id"),
             TutoringSession.current_problem_id,
             ProblemAttempt.result,
             TutoringSession.status,
             Problem.quarantined_at,
-            practised_elsewhere.label("practised_elsewhere"),
             TutoringSession.course_id,
             TutoringSession.concept_id,
             ProblemAttempt.difficulty,
@@ -94,7 +77,6 @@ async def load_stage_context(db: AsyncSession, *, session_id: int) -> StageConte
         attempt_result=row.result,
         session_status=row.status,
         problem_withdrawn=row.quarantined_at is not None,
-        practised_elsewhere=bool(row.practised_elsewhere),
         course_id=row.course_id,
         concept_id=row.concept_id,
         difficulty=row.difficulty,
@@ -108,18 +90,14 @@ def refuse(error: StageError, *, session_id: int, stage: int) -> NoReturn:
     raise error
 
 
-def refuse_graded_work(
-    ctx: StageContext, *, session_id: int, check_practised: bool, check_withdrawn: bool
-) -> None:
-    """Rule 16 and withdrawal, for a Teach Apollo route that leads to a grade."""
-    if check_practised and ctx.practised_elsewhere:
-        refuse(ProblemAlreadyPracticedError(), session_id=session_id, stage=ctx.stage)
-    if check_withdrawn and ctx.problem_withdrawn:
+def refuse_withdrawn(ctx: StageContext, *, session_id: int) -> None:
+    """For a Teach Apollo route that leads to a grade."""
+    if ctx.problem_withdrawn:
         refuse(ProblemWithdrawnError(), session_id=session_id, stage=ctx.stage)
 
 
 async def guard_teach_route(
-    db: AsyncSession, *, session_id: int, check_practised: bool, check_withdrawn: bool
+    db: AsyncSession, *, session_id: int, check_withdrawn: bool
 ) -> StageContext | None:
     """The guard of a Teach Apollo route. ``None``, without a query, while the
     latch is off. The course list plays no part."""
@@ -128,12 +106,8 @@ async def guard_teach_route(
     ctx = await load_stage_context(db, session_id=session_id)
     if ctx.stage != TEACH_APOLLO:
         refuse(WrongStageRouteError(), session_id=session_id, stage=ctx.stage)
-    refuse_graded_work(
-        ctx,
-        session_id=session_id,
-        check_practised=check_practised,
-        check_withdrawn=check_withdrawn,
-    )
+    if check_withdrawn:
+        refuse_withdrawn(ctx, session_id=session_id)
     return ctx
 
 

@@ -13,14 +13,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.errors import InvalidPhaseError, SessionFrozenError
-from apollo.overseer.problem_selector import select_problem_personalized
 from apollo.persistence.models import (
     ProblemAttempt,
     SessionPhase,
     SessionStatus,
     TutoringSession,
 )
-from apollo.stages.selection import teach_exclusions
+from apollo.stages.selection import select_teach_problem
 
 _ABANDON_PHASES = {SessionPhase.TEACHING.value, SessionPhase.PROBLEM_REVEAL.value}
 _ADVANCE_PHASES = {SessionPhase.REPORT.value}
@@ -70,20 +69,19 @@ async def handle_next(
     attempted_ids = list(
         (
             await db.execute(
-                select(ProblemAttempt.problem_id).where(ProblemAttempt.session_id == session_id)
+                select(ProblemAttempt.problem_id)
+                .where(ProblemAttempt.session_id == session_id)
+                .order_by(ProblemAttempt.id)
             )
         )
         .scalars()
         .all()
     )
-    attempted_ids += await teach_exclusions(
-        db, user_id=sess.user_id, course_id=sess.search_space_id, concept_id=sess.concept_id
-    )
 
-    problem = await select_problem_personalized(
+    problem = await select_teach_problem(
         db,
         user_id=sess.user_id,
-        search_space_id=sess.search_space_id,
+        course_id=sess.search_space_id,
         concept_id=sess.concept_id,
         difficulty=difficulty,
         attempted_ids=attempted_ids,

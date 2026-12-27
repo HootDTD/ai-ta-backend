@@ -14,7 +14,7 @@ related:
   - apollo/stages/errors
   - apollo/stages/guards
   - apollo/stages/number-note
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -74,14 +74,14 @@ Session-scoped routes inject the auth dep for its gate side-effect (401/403/404)
 
 Each runs after the owner gate and before the handler, adding one query
 (`apollo/stages/guards`). "Stage" means a session whose current attempt has a
-stage row; "practised" and "withdrawn" are refusals of a stage 4 session.
+stage row; "withdrawn" is a refusal of a stage 4 session. Earlier practice is
+refused nowhere.
 
 | Route | Stage 1 to 3 | Stage 5 | Stage 4 refuses |
 |---|---|---|---|
-| `chat`, `chat/stream` | 409 `wrong_stage_route` | 409 | practised, withdrawn |
-| `done` | 409 | `handle_exam_done` | practised, withdrawn, unless already graded |
-| `retry`, `restart_problem` | 409 | 409 | practised |
-| `next`, the four `kg` routes | 409 | 409 | nothing (`next` selection skips practised) |
+| `chat`, `chat/stream` | 409 `wrong_stage_route` | 409 | withdrawn |
+| `done` | 409 | `handle_exam_done` | withdrawn, unless already graded |
+| `retry`, `restart_problem`, `next`, the four `kg` routes | 409 | 409 | nothing |
 | `end`, GET snapshot | unguarded | unguarded | unguarded |
 
 With the latch on, `done` goes through `_done_by_stage`: a graded attempt on a

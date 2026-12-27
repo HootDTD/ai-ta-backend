@@ -14,7 +14,6 @@ from apollo.persistence.models import SessionStatus
 from apollo.persistence.neo4j_client import Neo4jClient
 from apollo.persistence.stage_models import StageAttempt
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemWithdrawnError,
     SessionClosedError,
     StageError,
@@ -52,8 +51,6 @@ async def handle_exam_done(
             refuse(SessionClosedError(), session_id=session_id, stage=ctx.stage)
         if ctx.problem_withdrawn:
             refuse(ProblemWithdrawnError(), session_id=session_id, stage=ctx.stage)
-        if ctx.practised_elsewhere:
-            refuse(ProblemAlreadyPracticedError(), session_id=session_id, stage=ctx.stage)
 
     if graded and ctx.problem_withdrawn:
         assert ctx.attempt_id is not None  # a result is read from an attempt

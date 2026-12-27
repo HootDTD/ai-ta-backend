@@ -25,7 +25,6 @@ _CONTEXT = StageContext(
     attempt_result=None,
     session_status="active",
     problem_withdrawn=False,
-    practised_elsewhere=False,
     course_id=3,
     concept_id=1,
     difficulty="intro",

@@ -54,11 +54,6 @@ class WrongStageRouteError(StageError):
     message = "That action doesn't belong to this session."
 
 
-class ProblemAlreadyPracticedError(StageError):
-    error_code = "problem_already_practiced"
-    message = "Hoot already walked you through this problem, so it can't be graded."
-
-
 class ProblemRequiredError(StageError):
     error_code = "problem_required"
     status_code = 400

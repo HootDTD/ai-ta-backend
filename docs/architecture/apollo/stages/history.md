@@ -8,7 +8,7 @@ related:
   - apollo/stages/recommendation
   - apollo/persistence/stage-models
   - apollo/persistence/models
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -29,7 +29,8 @@ stub: false
 ## Data flow
 
 `app.problem_attempts` left joined to the stage row, the problem and the
-session. Read by `selection`, and `practised_problem_ids` also by session start.
+session. Read by `selection`: the history for the stage pool,
+`practised_problem_ids` for the automatic Teach Apollo pick.
 
 ## Invariants & gotchas
 

@@ -22,12 +22,12 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
         for user_id in (_STUDENT, _OTHER):
             await _stages_runtime_db.add_user(db, user_id, course_id, "student")
         concept = await factories.make_concept(db, course_id)
-        walked = await factories.make_problem(db, concept, "p01")
-        await factories.make_usable_script(db, walked)
+        practised = await factories.make_problem(db, concept, "p01")
+        await factories.make_usable_script(db, practised)
         fresh = await factories.make_problem(db, concept, "p02")
         await factories.make_usable_script(db, fresh)
 
-        for user_id, problem in ((_STUDENT, walked), (_OTHER, fresh)):
+        for user_id, problem in ((_STUDENT, practised), (_OTHER, fresh)):
             session = await factories.make_session(
                 db, user_id=user_id, course_id=course_id, concept_id=int(concept.id)
             )
@@ -53,7 +53,7 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
         stages = listing["stages"]
         # Only stage 4 is served here; the other student's row is unseen.
         assert stages["available"] == [4]
-        assert stages["offered"] == {"4": ["p02"]}
+        assert stages["offered"] == {"4": ["p01", "p02"]}
         assert stages["started"] == {"p01": [1]}
         assert stages["resume"] == {
             "session_id": mine,

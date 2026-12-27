@@ -113,7 +113,7 @@ async def test_next_pool_exhausted_uses_concept_id(db_session, monkeypatch):
     async def _boom(db, *, user_id, search_space_id, concept_id, difficulty, attempted_ids):
         raise PoolExhaustedError(concept_cluster_id=str(concept_id), difficulty=difficulty)
 
-    monkeypatch.setattr("apollo.handlers.next.select_problem_personalized", _boom)
+    monkeypatch.setattr("apollo.stages.selection.select_problem_personalized", _boom)
 
     with pytest.raises(PoolExhaustedError) as exc:
         await handle_next(db=db_session, session_id=session_id, difficulty="hard")

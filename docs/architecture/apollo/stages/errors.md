@@ -7,7 +7,7 @@ related:
   - apollo/stages/_index
   - apollo/conversation/routing/router
   - apollo/conversation/routing/errors
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -22,7 +22,7 @@ stub: false
 | Code | Status | Extras |
 |---|---|---|
 | `stages_not_enabled`, `stage_not_available`, `wrong_stage_route` | 409 | |
-| `problem_already_practiced`, `problem_withdrawn`, `session_closed` | 409 | |
+| `problem_withdrawn`, `session_closed` | 409 | |
 | `problem_required` | 400 | |
 | `step_script_unavailable`, `step_script_changed` | 409 | |
 | `practice_turn_in_progress`, `empty_message`, `message_too_long` | 409 | |

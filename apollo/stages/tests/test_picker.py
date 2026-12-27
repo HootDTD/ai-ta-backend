@@ -148,8 +148,8 @@ async def test_payload_matches_the_contract_shape(env: _Env) -> None:
             "1": ["p01", "p03"],
             "2": ["p01", "p03"],
             "3": ["p01", "p03"],
-            "4": ["p02", "p03"],
-            "5": ["p02", "p03"],
+            "4": ["p01", "p02", "p03"],
+            "5": ["p01", "p02", "p03"],
         },
         "done": {"p01": [1], "p02": [4]},
         "started": {"p03": [2]},
@@ -177,8 +177,9 @@ async def test_available_follows_served_stages(
     available: list[int],
 ) -> None:
     _serve(monkeypatch, *served)
-    # No script and already walked through: every stage comes up empty.
-    await env.attempt(await env.problem("p01", scripted=False), 1, opened=True)
+    # No script and held back from the graded stages: every stage comes up empty.
+    monkeypatch.setenv(_GENERATED_ONLY, str(TEST_SPACE_ID))
+    await env.problem("p01", scripted=False, model_written=True)
 
     block = await env.stages()
 
@@ -241,7 +242,11 @@ async def test_empty_stage_carries_reason_and_other_difficulties(
     await env.problem("p02", "hard")
     await env.attempt(unscripted, 1, opened=True)
 
-    empty = (await env.stages("intro"))["empty"]
+    block = await env.stages("intro")
+    empty = block["empty"]
+    assert block["offered"]["4"] == block["offered"]["5"] == ["p01"]
+    assert block["started"] == {"p01": [1]}
+    assert block["done"] == {}
     more = " New ones are being written." if queued else ""
 
     def _entry(code: str, sentence: str) -> dict[str, Any]:
@@ -253,19 +258,12 @@ async def test_empty_stage_carries_reason_and_other_difficulties(
         }
 
     no_script = _entry("no_script", "Hoot has no steps ready for these problems yet.")
-    practised = _entry("all_practiced", "Hoot has already walked you through every problem here.")
-    assert empty == {
-        "1": no_script,
-        "2": no_script,
-        "3": no_script,
-        "4": practised,
-        "5": practised,
-    }
+    assert empty == {"1": no_script, "2": no_script, "3": no_script}
 
     nothing = (await env.stages("standard"))["empty"]["4"]
     assert nothing == {
         **_entry("no_problems", "There are no problems to choose from here yet."),
-        "other_difficulties": ["hard"],
+        "other_difficulties": ["intro", "hard"],
     }
 
 
@@ -349,7 +347,7 @@ async def test_resume_leaves_out_a_practice_session_with_no_usable_script(
     env: _Env, stage: int, present: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Every turn of such a session is refused. The problem itself can still be
-    started where it is offered: the Exam, while Hoot has not opened it."""
+    started where it is offered: the Exam."""
     problem = await env.problem("p09", scripted=False)
     await env.attempt(problem, stage, live=True)
     caplog.set_level(logging.DEBUG, logger="apollo.stages.picker")

@@ -1816,7 +1816,7 @@
     "apollo/stages/selection": {
       "path": "docs/architecture/apollo/stages/selection.md",
       "kind": "leaf",
-      "description": "Which problem a stage may offer and start - per-stage offers, why a list is empty, and what Teach Apollo must skip.",
+      "description": "Which problem a stage may offer and start - per-stage offers, why a list is empty, and the automatic Teach Apollo pick.",
       "owns": [
         "apollo/stages/selection.py"
       ]

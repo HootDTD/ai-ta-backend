@@ -10,7 +10,7 @@ related:
   - apollo/overseer/problem-selector
   - apollo/knowledge-graph/store
   - apollo/stages/selection
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -23,11 +23,11 @@ Two phase-transition handlers, both lazy-imported by `routing/router`.
 - `handle_next(*, db, session_id, difficulty) -> dict` (`next.py`) — POST
   `/sessions/{id}/next`. Advances to a NEW problem at the chosen difficulty;
   unified for post-Done advance (`phase=REPORT`) and mid-problem abandon
-  (`TEACHING`/`PROBLEM_REVEAL`). Selects via `select_problem_personalized`
-  (`overseer/problem-selector`) and creates a new `ProblemAttempt`. The
-  `attempted_ids` it passes are the session's attempts plus
-  `stages/selection.teach_exclusions` (empty, with no query, while the stages
-  latch is off).
+  (`TEACHING`/`PROBLEM_REVEAL`). Selects via
+  `stages/selection.select_teach_problem`, passing the session's attempted
+  problem ids oldest first, and creates a new `ProblemAttempt`. On a course with
+  stages on, a used-up pool repeats the least recently attempted problem; with
+  stages off it is `pool_exhausted`.
 - `handle_restart_problem(*, db, neo, session_id) -> dict` (`restart_problem.py`)
   — POST `/sessions/{id}/restart_problem`. Wipes the current attempt's KG
   subgraph (`store.delete_subgraph`) + `TutoringMessage` rows + its

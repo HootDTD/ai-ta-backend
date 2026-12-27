@@ -22,7 +22,6 @@ from apollo.persistence.models import ProblemAttempt, TutoringMessage, TutoringS
 from apollo.stages.errors import (
     EmptyMessageError,
     MessageTooLongError,
-    ProblemAlreadyPracticedError,
     ProblemWithdrawnError,
     SessionClosedError,
     StagesNotEnabledError,
@@ -207,18 +206,11 @@ async def test_whole_answer_over_24000_is_refused_and_writes_no_row(db: AsyncSes
     assert len(await _rows(db, session)) == 6
 
 
-async def test_exam_message_after_practice_is_refused(db: AsyncSession) -> None:
-    """Rule 16: a problem Hoot walked the student through cannot be examined."""
+async def test_exam_message_after_practice_is_stored(db: AsyncSession) -> None:
     session, _ = await _exam(db, practised=True)
 
-    with pytest.raises(ProblemAlreadyPracticedError) as refused:
-        await _send(db, session, "F = ma")
-
-    assert (refused.value.status_code, refused.value.error_code) == (
-        409,
-        "problem_already_practiced",
-    )
-    assert await _rows(db, session) == []
+    assert (await _send(db, session, "F = ma"))["received"] is True
+    assert [row.content for row in await _rows(db, session)] == ["F = ma"]
 
 
 @pytest.mark.parametrize(
