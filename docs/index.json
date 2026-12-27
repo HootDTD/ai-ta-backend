@@ -1,7 +1,7 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-26",
+  "generated_at": "2026-12-27",
   "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
@@ -394,6 +394,7 @@
     "inputs/work/prompts.py": "inputs/work-prompts",
     "inputs/work/read.py": "inputs/work-reading",
     "inputs/work/reading.py": "inputs/work-reading",
+    "inputs/work/routes.py": "inputs/work-routes",
     "inputs/work/schema.py": "inputs/work-schema",
     "inputs/work/store.py": "inputs/work-store",
     "inputs/work/turn.py": "inputs/work-turn",
@@ -2233,6 +2234,14 @@
         "inputs/work/reading.py"
       ]
     },
+    "inputs/work-routes": {
+      "path": "docs/architecture/inputs/work-routes.md",
+      "kind": "leaf",
+      "description": "POST /work/read \u2014 a sketch read into typed text for the screens that take typed answers (Apollo's levels); who may call it, its limits and its refusals.",
+      "owns": [
+        "inputs/work/routes.py"
+      ]
+    },
     "inputs/work-schema": {
       "path": "docs/architecture/inputs/work-schema.md",
       "kind": "leaf",
@@ -2993,6 +3002,7 @@
         "inputs/work-fuse",
         "inputs/work-prompts",
         "inputs/work-reading",
+        "inputs/work-routes",
         "inputs/work-schema",
         "inputs/work-store",
         "inputs/work-turn"

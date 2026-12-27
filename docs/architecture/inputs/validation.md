@@ -8,7 +8,7 @@ related:
   - inputs/speech
   - inputs/live-routes
   - platform/http-server
-last_verified: 2026-12-26
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -22,7 +22,7 @@ transcript.
 - `validation_error_response(request, error)` — registered in `server.py` for
   `RequestValidationError`. On `STUDENT_WORK_PATHS` it answers
   FastAPI's default body without each error's `input`; every other route is unchanged.
-- `STUDENT_WORK_PATHS` — `/ask/stream`, `/speech/token` and `/live/observe`. Paths are
+- `STUDENT_WORK_PATHS` — `/ask/stream`, `/speech/token`, `/live/observe` and `/work/read`. Paths are
   compared exactly. **A new route that takes student work must be added here.**
 
 ## Related

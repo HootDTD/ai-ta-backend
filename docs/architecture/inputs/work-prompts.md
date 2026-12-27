@@ -9,7 +9,7 @@ related:
   - inputs/work-fuse
   - rag-pipeline/main-ai
   - rag-pipeline/prompts-answer
-last_verified: 2026-12-26
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -18,6 +18,10 @@ stub: false
 ## Interface
 
 - `READING_PROMPT` — system prompt of `read_work`.
+- `TYPED_READING_PROMPT` — the same prompt with one phrase changed: mathematics as a
+  student would type it, not LaTeX. For a reading that goes into a text box and is
+  then checked as a typed answer ([work-routes](work-routes.md)); in LaTeX a `$` would
+  read as a currency sign.
 - `TUTOR_PROMPT` — for the `system_prompt_override` lane of the solver in
   `ai/main_ai.py`, over that lane's usual payload.
 - `tutor_hint(*, question, memory_context, fused_lines, reading) -> str` — the solver's

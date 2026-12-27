@@ -5,7 +5,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-STUDENT_WORK_PATHS = frozenset({"/ask/stream", "/speech/token", "/live/observe"})
+STUDENT_WORK_PATHS = frozenset({"/ask/stream", "/speech/token", "/live/observe", "/work/read"})
 
 
 async def validation_error_response(request: Request, error: Exception) -> JSONResponse:

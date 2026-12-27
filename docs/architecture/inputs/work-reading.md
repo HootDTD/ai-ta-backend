@@ -10,7 +10,7 @@ related:
   - inputs/work-store
   - apollo/stages/structured-llm
   - platform/config-model-pins
-last_verified: 2026-12-26
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -22,10 +22,12 @@ and the tutor gets it together with the images.
 
 ## Interface
 
-- `await read_work(work, photos, fused_lines) -> Reading` — one
-  `call_structured(purpose="work_reader")` in a thread, with one SDK retry. Sends the
-  timeline, the ink colour names and `work_images`. `photos` are data URLs.
-- `UnreadableWorkError` — the call failed, or the model answered `readable: false`.
+- `await read_work(work, photos, fused_lines, *, system=READING_PROMPT) -> Reading` —
+  one `call_structured(purpose="work_reader")` in a thread, with one SDK retry. Sends
+  the timeline, the ink colour names and `work_images`. `photos` are data URLs.
+  [work-routes](work-routes.md) passes `TYPED_READING_PROMPT` as `system`.
+- `UnreadableWorkError` — the call failed (`call_failed` is true), or the model
+  answered `readable: false`.
   **The turn must then not be answered**: Hoot never replies as if it had seen the work.
 - `Reading` — `summary`, `lines` (`text`, `confidence` high or low), `diagram`,
   `conflicts`, `topics`, `readable`. `interpretation()` keeps the first four: that is

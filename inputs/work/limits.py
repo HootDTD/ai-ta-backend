@@ -5,11 +5,17 @@ import struct
 
 from pydantic_core import PydanticCustomError
 
+from inputs.limiter import SlidingWindow
+
 SKETCH_BYTES = 1_500_000
 SKETCH_EDGE_PX = 2_048
 INK_ITEMS = 2_000
 SEGMENTS = 500
 TIME_MS = 3_600_000
+READS_PER_STUDENT = 30
+READ_WINDOW_S = 600
+
+read_window = SlidingWindow(READS_PER_STUDENT, READ_WINDOW_S)
 
 PNG_DATA_URL_PREFIX = "data:image/png;base64,"
 PNG_START = b"\x89PNG\r\n\x1a\n"

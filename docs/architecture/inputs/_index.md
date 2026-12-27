@@ -3,7 +3,7 @@ doc: inputs/_index
 description: Router for the whiteboard and speech inputs — what a work turn may contain, how Hoot reads it and where it is stored, how the browser gets speech-to-text, and how Hoot follows along live.
 owns: []
 related: []
-last_verified: 2026-12-26
+last_verified: 2026-12-27
 stub: false
 ---
 
@@ -20,6 +20,7 @@ one clock. The top-level package `inputs/` holds everything specific to it.
 | [work-fuse](work-fuse.md) | speech and ink as one text timeline · `inputs/work/fuse.py` |
 | [work-reading](work-reading.md) | the reading call and what it returns · `inputs/work/read.py`, `reading.py` |
 | [work-prompts](work-prompts.md) | the two system prompts, the solver hint, the image order · `inputs/work/prompts.py`, `context.py` |
+| [work-routes](work-routes.md) | `POST /work/read`: a sketch read into typed text, nothing stored · `inputs/work/routes.py` |
 | [work-turn](work-turn.md) | the work branch of `/ask/stream`: order, errors, solver arguments · `inputs/work/turn.py` |
 | [work-store](work-store.md) | reads and writes of `app.chat_message_work` · `inputs/work/store.py` |
 | [speech](speech.md) | speech availability and the short-lived transcription secret · `inputs/speech/{__init__,routes,secret,limits}.py` |

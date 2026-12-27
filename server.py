@@ -57,6 +57,7 @@ from inputs.live.routes import create_live_router
 from inputs.speech.routes import create_speech_router
 from inputs.validation import validation_error_response
 from inputs.work.context import earlier_reading
+from inputs.work.routes import create_work_router
 from inputs.work.schema import WorkIn
 from inputs.work.store import latest_reading
 from inputs.work.turn import WorkTurn, error_event, read_turn, save_turn
@@ -725,6 +726,7 @@ app = FastAPI(title="AI-TA HTTP Server", version="0.1.0")
 app.include_router(apollo_router)
 app.include_router(create_speech_router(_require_course_membership))
 app.include_router(create_live_router(_require_course_membership))
+app.include_router(create_work_router(_require_course_membership))
 _register_apollo_exception_handlers(app)
 app.add_exception_handler(RequestValidationError, validation_error_response)
 
