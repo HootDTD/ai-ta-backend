@@ -1,0 +1,29 @@
+{
+  "chat_id": "chat-1a2b3c4d",
+  "search_space_id": 102,
+  "question": "Is this right?",
+  "attachments": [],
+  "work": {
+    "sketch": {
+      "data_url": "data:image/png;base64,/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAAwAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJAAAAAAAAAAAAAAAA//2Q==",
+      "width": 64,
+      "height": 48
+    },
+    "speech": [
+      {
+        "id": "s1",
+        "t0": 1200,
+        "t1": 5400,
+        "text": "water enters here"
+      },
+      {
+        "id": "s2",
+        "t0": 6900,
+        "t1": 11800,
+        "text": "and it speeds up in the narrow part so the pressure goes up"
+      }
+    ],
+    "ink": [],
+    "confirmed_reading": null
+  }
+}

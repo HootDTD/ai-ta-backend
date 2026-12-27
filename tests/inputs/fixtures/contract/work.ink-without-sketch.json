@@ -1,0 +1,42 @@
+{
+  "chat_id": "chat-1a2b3c4d",
+  "search_space_id": 102,
+  "question": "Is this right?",
+  "attachments": [],
+  "work": {
+    "sketch": null,
+    "speech": [
+      {
+        "id": "s1",
+        "t0": 1200,
+        "t1": 5400,
+        "text": "water enters here"
+      },
+      {
+        "id": "s2",
+        "t0": 6900,
+        "t1": 11800,
+        "text": "and it speeds up in the narrow part so the pressure goes up"
+      }
+    ],
+    "ink": [
+      {
+        "id": "k3",
+        "t0": 1500,
+        "t1": 2300,
+        "kind": "arrow",
+        "color": "blue",
+        "bbox": [
+          0.078,
+          0.465,
+          0.247,
+          0.512
+        ],
+        "text": null,
+        "removed_at": null,
+        "carried": false
+      }
+    ],
+    "confirmed_reading": null
+  }
+}

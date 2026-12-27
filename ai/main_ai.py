@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 from apollo.agent.structured_llm import error_frames
 
@@ -1482,6 +1482,9 @@ def solve_with_bundle(
 def solve_with_bundle_stream(
     parsed_task: ParsedTask, bundle: ResearchBundle, hint: str | None = None,
     subject: str | None = None,
+    *,
+    system_prompt_override: str | None = None,
+    images: Sequence[str] = (),
 ) -> "Iterator[Tuple[str, Any]]":
     """Generator: yields ("reasoning", str) summary deltas during the think
     phase, ("token", str) decoded answer deltas, then ("solution",
@@ -1489,16 +1492,32 @@ def solve_with_bundle_stream(
 
     Dispatches on event.type and ignores unknown events, so if the account does
     not emit reasoning summaries it degrades to answer-only streaming.
+
+    ``system_prompt_override`` is that of ``solve_with_bundle``. ``images`` are
+    data URLs sent after the payload; without them the input stays a plain string.
     """
     from ai.streaming import JsonStringFieldStreamer
 
     client = _client()
-    system, user_base, model = _prepare_solve_prompt(parsed_task, bundle, hint, subject)
+    system, user_base, model = _prepare_solve_prompt(
+        parsed_task, bundle, hint, subject, system_prompt_override=system_prompt_override
+    )
+    user_input: Any = user_base
+    if images:
+        user_input = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": user_base},
+                    *({"type": "input_image", "image_url": url} for url in images),
+                ],
+            }
+        ]
 
     kwargs: Dict[str, Any] = {
         "model": model,
         "instructions": system,
-        "input": user_base,
+        "input": user_input,
         "text": {"format": {"type": "json_object"}},
         "stream": True,
     }

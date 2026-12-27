@@ -13,6 +13,7 @@ owns:
   - supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql
   - supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql
   - supabase/migrations/20261223120000_apollo_stages.sql
+  - supabase/migrations/20261226120000_chat_message_work.sql
   - supabase/config.toml
   - supabase/seed.sql
   - supabase/.gitignore
@@ -21,10 +22,11 @@ related:
   - apollo/persistence/stage-models
   - database/models
   - database/session
+  - inputs/work-store
   - platform/ops-db-sql
   - platform/ops-db-tooling
   - rag-pipeline/hybrid-search
-last_verified: 2026-12-23
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -34,7 +36,7 @@ The timestamped `supabase/migrations/` chain is the **CURRENT forward schema**
 (pinned Supabase CLI 2.109.0 per `config.toml`, applied in ascending 14-digit
 order). `database/models.py` ORM MUST track it.
 
-## Interface — the eleven migrations, in order
+## Interface — the twelve migrations, in order
 
 1. **`…_legacy_public_snapshot`** — the loud, non-authoritative DB-03 draft
    reconstruction of legacy `public`. MUST be replaced by a reviewed human
@@ -96,6 +98,15 @@ order). `database/models.py` ORM MUST track it.
     including `stage_attempts__course_id__idx`.
     Brings the schema to 19 `app` + 12 `internal` tables. Re-runnable.
     Coverage: `tests/database/test_apollo_stages_migration.py`.
+12. **`…_chat_message_work`** — one new table, `app.chat_message_work`: the drawing,
+    transcript and reading of a chat turn
+    ([inputs/work-store](../inputs/work-store.md)). Forced RLS, two `authenticated`
+    policies (owner select, owner insert), SELECT and INSERT for `app_runtime` only;
+    rows are immutable and leave by cascade. Both policies are bound to the caller's
+    own user message with **qualified** columns: the unqualified `course_id` in the
+    `chat_messages` policies compares the parent with itself. 20 `app` + 12
+    `internal` tables. Re-runnable; the backend tolerates its absence.
+    Coverage: `tests/database/test_chat_message_work_migration.py`.
 
 ## Data flow
 

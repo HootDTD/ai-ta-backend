@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models import ChatMessage, ChatSession
+from inputs.work.store import work_for_chat
 
 MEMORY_WINDOW_TURNS = int(os.getenv("CHAT_MEMORY_WINDOW_TURNS", "8"))
 MEMORY_SUMMARY_MAX_CHARS = int(os.getenv("CHAT_MEMORY_SUMMARY_MAX_CHARS", "3000"))
@@ -278,6 +279,12 @@ async def serialize_chat_session(
         .order_by(ChatMessage.turn_index.asc())
     )
     turns = turns_result.scalars().all()
+    work = await work_for_chat(
+        db_session,
+        chat_session_id=session.id,
+        user_id=user_id,
+        course_id=session.course_id,
+    )
     return {
         "chat_id": session.external_id,
         "meta": session.metadata_ or {},
@@ -293,6 +300,7 @@ async def serialize_chat_session(
                 "tool_inputs": t.tool_inputs,
                 "attachments": t.attachments or [],
                 "citations": t.citations or [],
+                **({"work": work[t.id]} if t.id in work else {}),
             }
             for t in turns
         ],

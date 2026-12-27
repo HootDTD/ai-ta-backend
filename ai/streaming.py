@@ -1,5 +1,6 @@
-"""Incremental extraction of a single top-level JSON string field from a streaming buffer.
+"""Server-Sent Events, and the solver text that is streamed through them.
 
+``JsonStringFieldStreamer`` extracts a single top-level JSON string field incrementally.
 Used to stream the solver's ``steps`` prose out of a JSON-mode LLM response before the
 full object has arrived. Only handles a top-level string field; nested objects are not
 searched. Decodes standard JSON escapes and never emits a partial escape sequence that
@@ -9,6 +10,12 @@ straddles a chunk boundary.
 from __future__ import annotations
 
 import json
+from typing import Any
+
+
+def sse_event(event: str, data: dict[str, Any]) -> str:
+    """Format a single Server-Sent Event."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 class JsonStringFieldStreamer:

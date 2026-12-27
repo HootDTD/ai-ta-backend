@@ -6,7 +6,7 @@ import json
 import logging
 import time
 import traceback
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
@@ -97,10 +97,13 @@ def call_structured(
     payload: Mapping[str, Any],
     schema_name: str,
     schema: Mapping[str, Any],
+    images: Sequence[str] = (),
     max_retries: int = 0,
     client: Any | None = None,
 ) -> StructuredResult:
     """One blocking call pinned by ``STAGE_CALLS[purpose]``; async callers use a thread.
+
+    ``images`` are image URLs or data URLs, sent after the payload in their order.
 
     Raises ``ValueError`` for an unknown purpose or an unpriced model, before
     anything is sent, and ``StructuredLLMError`` for every failed call.
@@ -118,11 +121,17 @@ def call_structured(
 
     started = time.monotonic()
     try:
+        content: Any = json.dumps(payload, ensure_ascii=False)
+        if images:
+            content = [
+                {"type": "text", "text": content},
+                *({"type": "image_url", "image_url": {"url": url}} for url in images),
+            ]
         response = api.chat.completions.create(
             model=model,
             messages=[
                 {"role": "system", "content": system},
-                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                {"role": "user", "content": content},
             ],
             response_format={
                 "type": "json_schema",

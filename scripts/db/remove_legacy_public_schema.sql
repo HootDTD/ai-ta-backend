@@ -433,9 +433,10 @@ BEGIN
     SELECT count(*) INTO target_count
     FROM information_schema.tables
     WHERE table_schema IN ('app', 'internal') AND table_type = 'BASE TABLE'
-    -- The Apollo stage tables postdate this cutover.
+    -- The Apollo stage tables and chat_message_work postdate this cutover.
     AND (table_schema, table_name) NOT IN (('app','stage_attempts'),
-        ('internal','problem_step_scripts'), ('internal','problem_authoring_jobs'));
+        ('internal','problem_step_scripts'), ('internal','problem_authoring_jobs'),
+        ('app','chat_message_work'));
     IF target_count <> 28 THEN
         RAISE EXCEPTION
             'remove_legacy_public_schema precondition failed: expected exactly 28 target tables, found %',

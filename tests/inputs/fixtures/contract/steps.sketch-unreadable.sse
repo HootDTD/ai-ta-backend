@@ -1,0 +1,6 @@
+event: status
+data: {"stage": "understanding", "message": "Reading your work..."}
+
+event: error
+data: {"code": "sketch_unreadable", "message": "[error] The sketch could not be read."}
+

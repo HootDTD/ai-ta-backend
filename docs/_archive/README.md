@@ -29,7 +29,7 @@ reading protocol never routes here.
 | `handoffs/` | task-to-task context handoffs + runbooks | 11 | 2026-06 → 2026-07 |
 | `plans/` | implementation / phase plans (mostly the apollo-KG `wu*` chain) | 70 | 2026-04 → 2026-07 |
 | `specs/` | design specs (apollo v2/v3, KG, grading, provisioning) | 28 | 2026-04 → 2026-07 |
-| `runs/` | overnight / campaign run logs | 1 | 2026-04 |
+| `runs/` | overnight / campaign run logs | 2 | 2026-04 → 2026-12 |
 | `experiments/` | experiment writeups + result sets (some are sub-dirs) | 22 | 2026-06 → 2026-07 |
 | `research/` | prior-art / review memos | 1 | 2026-07 |
 | `design/` | design + brainstorm notes; the demoted legacy data-flow reference | 3 | 2026-06 → 2026-07 |

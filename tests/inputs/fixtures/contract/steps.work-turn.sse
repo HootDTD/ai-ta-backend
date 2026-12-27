@@ -1,0 +1,18 @@
+event: status
+data: {"stage": "understanding", "message": "Reading your work..."}
+
+event: interpretation
+data: {"summary": "You drew a converging nozzle with flow entering from the left and said the pressure rises in the narrow part.", "lines": [{"text": "$v_2 > v_1$", "confidence": "high"}, {"text": "$p_2 > p_1$", "confidence": "low"}], "diagram": ["A converging nozzle", "A blue arrow entering from the left"], "conflicts": ["You said the speed goes up and the pressure goes up."], "saved": true}
+
+event: status
+data: {"stage": "retrieving", "message": "Searching course materials..."}
+
+event: status
+data: {"stage": "analyzing", "message": "Analyzing 6 relevant excerpts..."}
+
+event: status
+data: {"stage": "formatting", "message": "Preparing answer..."}
+
+event: answer
+data: {"answer": "Your blue arrow puts the inlet on the left, and you are right that the flow speeds up in the narrow part [Textbook, p. 112]. Along a streamline, what must happen to the pressure when the speed rises?", "citations": [{"doc_type": "Textbook", "file": "fluid-mechanics.pdf", "page": 112, "bbox": null, "ocr_conf": null, "verified": true, "label": "[Textbook, p. 112]"}], "logs": []}
+

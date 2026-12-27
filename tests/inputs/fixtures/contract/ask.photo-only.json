@@ -1,0 +1,12 @@
+{
+  "chat_id": "chat-1a2b3c4d",
+  "search_space_id": 102,
+  "question": "",
+  "attachments": [
+    {
+      "name": "photo.jpg",
+      "mime": "image/jpeg",
+      "data_url": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAAwAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJAAAAAAAAAAAAAAAA//2Q=="
+    }
+  ]
+}

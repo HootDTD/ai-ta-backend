@@ -1,0 +1,19 @@
+{
+  "chat_id": "chat-1a2b3c4d",
+  "search_space_id": 102,
+  "question": "Is this right?",
+  "attachments": [],
+  "work": {
+    "sketch": null,
+    "speech": [
+      {
+        "id": "s1",
+        "t0": 1200,
+        "t1": 3600001,
+        "text": "water enters here"
+      }
+    ],
+    "ink": [],
+    "confirmed_reading": null
+  }
+}

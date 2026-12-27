@@ -6,7 +6,7 @@ related:
   - ai-ta-backend/_overview
   - ai-ta-backend/domain-data
   - shared/security
-last_verified: 2026-12-23
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -49,7 +49,8 @@ The authoritative chain is `supabase/migrations/`: `legacy_public_snapshot` →
 `create_app_schema_v1` → `copy_app_schema_v1` → `retrieval_functions_v1`. ORM models live
 in `database/models.py` and map to these tables. `…_apollo_stages` adds
 `app.stage_attempts`, `internal.problem_step_scripts` and
-`internal.problem_authoring_jobs` on top of this layout. `app` is the policy-protected,
+`internal.problem_authoring_jobs` on top of this layout, and `…_chat_message_work` adds
+`app.chat_message_work`. `app` is the policy-protected,
 request-facing schema; `internal` is service-only (no `authenticated` table grants).
 
 - **Core RAG**: `app.courses` (one row per course — the tenant unit; formerly
@@ -63,7 +64,9 @@ request-facing schema; `internal` is service-only (no `authenticated` table gran
 - **Chat + tutoring**: `app.learning_activities` (unified session supertype with a
   `modality` discriminator — chat and Apollo tutoring; tutoring state is nullable
   columns), `app.chat_messages` and `app.tutoring_messages` (typed children, each with
-  denormalized `course_id` for initplan-safe RLS), `internal.chat_session_snippets` +
+  denormalized `course_id` for initplan-safe RLS), `app.chat_message_work` (the drawing,
+  transcript and reading of one chat message; the PNG is `bytea` in the row, so it is
+  deleted with the chat), `internal.chat_session_snippets` +
   `internal.chat_routing_decisions` (RAG orchestrator).
 - **Curriculum**: `app.concepts` (subjects folded in as `subject_slug` +
   `subject_display_name`), `app.problems` (promoted typed columns; bigint ids are

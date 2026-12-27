@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 
 from auth import resolve_auth_context
@@ -18,6 +18,7 @@ from chats.service import (
 )
 from database.models import ChatMessage, ChatSession
 from database.session import get_async_session, run_async
+from inputs.work.store import sketch_png
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -253,3 +254,27 @@ def get_chat(chat_id: str, request: Request):
     except Exception as exc:
         log.error("Failed to load chat %s: %s", chat_id, exc)
         raise HTTPException(status_code=500, detail="failed to load chat") from exc
+
+
+@router.get("/chats/{chat_id}/turns/{turn_id}/sketch")
+def get_turn_sketch(chat_id: str, turn_id: str, request: Request):
+    """Return the drawing sent with one turn. Owner only."""
+    auth = resolve_auth_context(request)
+
+    async def _run() -> bytes | None:
+        async with get_async_session() as db_session:
+            return await sketch_png(
+                db_session,
+                chat_id=chat_id,
+                turn_id=turn_id,
+                user_id=auth.user_id,
+            )
+
+    try:
+        png = run_async(_run())
+    except Exception as exc:
+        log.error("Failed to load a sketch of chat %s: %s", chat_id, type(exc).__name__)
+        raise HTTPException(status_code=500, detail="failed to load sketch") from exc
+    if png is None:
+        raise HTTPException(status_code=404, detail="sketch not found")
+    return Response(content=png, media_type="image/png")

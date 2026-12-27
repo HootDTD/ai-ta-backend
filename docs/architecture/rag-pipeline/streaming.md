@@ -1,11 +1,13 @@
 ---
 doc: rag-pipeline/streaming
-description: JsonStringFieldStreamer — incremental extraction of one top-level JSON string field for SSE.
+description: The SSE frame of /ask/stream and /live/observe, and JsonStringFieldStreamer — incremental extraction of one top-level JSON string field.
 owns:
   - ai/streaming.py
 related:
   - rag-pipeline/main-ai
-last_verified: 2026-07-25
+  - platform/http-server
+  - inputs/live-routes
+last_verified: 2026-12-26
 stub: false
 ---
 
@@ -13,6 +15,8 @@ stub: false
 
 ## Interface
 
+- `sse_event(event, data) -> str` — one SSE frame. Used by `server.py` (as `_sse_event`)
+  and `inputs/live/routes.py`; Apollo has its own (`apollo/handlers/chat_stream.py`).
 - `class JsonStringFieldStreamer(field="steps")` with `feed(chunk) -> str`
   (decoded delta) and a `complete` flag. Imported lazily by
   `main_ai.solve_with_bundle_stream` to stream the solver's `steps` prose out of
@@ -25,8 +29,8 @@ stub: false
   straddles a chunk boundary** (buffers the tail); split `\uXXXX` surrogate pairs
   are held until both halves arrive, and lone/doubled surrogates self-heal to the
   replacement character.
-- Consumed only within the `/ask/stream` SSE path.
+- The streamer is consumed only within the `/ask/stream` SSE path.
 
 ## Related
 
-`main-ai` (sole consumer).
+`main-ai` (sole consumer of the streamer).

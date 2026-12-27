@@ -142,6 +142,18 @@ def test_sends_exactly_the_pinned_request() -> None:
     assert result.raw == json.dumps(_GOOD)
 
 
+def test_images_follow_the_payload_in_their_order() -> None:
+    client = _Client(_response())
+
+    _call(client, images=["data:image/png;base64,AAAA", "data:image/png;base64,BBBB"])
+
+    assert client.sent[0]["messages"][1]["content"] == [
+        {"type": "text", "text": '{"student": "SECRET-PAYLOAD é"}'},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,BBBB"}},
+    ]
+
+
 @pytest.mark.parametrize("purpose", ["nope", "unpriced"])
 def test_unknown_purpose_and_unpriced_model_raise_before_any_client_is_built(
     purpose: str, monkeypatch: pytest.MonkeyPatch

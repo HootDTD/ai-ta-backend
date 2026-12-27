@@ -1,7 +1,7 @@
 {
   "$schema_version": 1,
   "generated_by": "check_owns_coverage.py --emit-index",
-  "generated_at": "2026-12-24",
+  "generated_at": "2026-12-26",
   "repo": "ai-ta-backend",
   "docs_root": "docs/architecture",
   "source_to_doc": {
@@ -374,6 +374,29 @@
     "indexing/document_persistence.py": "indexing/persistence-hashing",
     "indexing/indexing_service.py": "indexing/indexing-service",
     "indexing/text_sanitization.py": "indexing/connector-document",
+    "inputs/__init__.py": "inputs/work-schema",
+    "inputs/limiter.py": "inputs/limiter",
+    "inputs/live/__init__.py": "inputs/live-routes",
+    "inputs/live/limits.py": "inputs/live-routes",
+    "inputs/live/observe.py": "inputs/live-observe",
+    "inputs/live/prompts.py": "inputs/live-observe",
+    "inputs/live/routes.py": "inputs/live-routes",
+    "inputs/live/schema.py": "inputs/live-routes",
+    "inputs/speech/__init__.py": "inputs/speech",
+    "inputs/speech/limits.py": "inputs/speech",
+    "inputs/speech/routes.py": "inputs/speech",
+    "inputs/speech/secret.py": "inputs/speech",
+    "inputs/validation.py": "inputs/validation",
+    "inputs/work/__init__.py": "inputs/work-schema",
+    "inputs/work/context.py": "inputs/work-prompts",
+    "inputs/work/fuse.py": "inputs/work-fuse",
+    "inputs/work/limits.py": "inputs/work-schema",
+    "inputs/work/prompts.py": "inputs/work-prompts",
+    "inputs/work/read.py": "inputs/work-reading",
+    "inputs/work/reading.py": "inputs/work-reading",
+    "inputs/work/schema.py": "inputs/work-schema",
+    "inputs/work/store.py": "inputs/work-store",
+    "inputs/work/turn.py": "inputs/work-turn",
     "knowledge/__init__.py": "knowledge/teacher-weekly",
     "knowledge/teacher_pdf_ingestion.py": "knowledge/teacher-pdf-ingestion",
     "knowledge/teacher_weekly.py": "knowledge/teacher-weekly",
@@ -406,6 +429,7 @@
     "ruff.toml": "platform/ci-workflows",
     "scripts/apollo_stage_problems.py": "platform/ops-seed-scripts",
     "scripts/apollo_write_step_scripts.py": "platform/ops-seed-scripts",
+    "scripts/check_input_models.py": "platform/ops-eval-scripts",
     "scripts/dag4_granularity_eval.py": "platform/ops-eval-scripts",
     "scripts/db/build-legacy-snapshot-draft.mjs": "platform/ops-db-tooling",
     "scripts/db/check-migration-drift.mjs": "platform/ops-db-tooling",
@@ -443,6 +467,7 @@
     "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql": "database/supabase-migrations",
     "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql": "database/supabase-migrations",
     "supabase/migrations/20261223120000_apollo_stages.sql": "database/supabase-migrations",
+    "supabase/migrations/20261226120000_chat_message_work.sql": "database/supabase-migrations",
     "supabase/seed.sql": "database/supabase-migrations",
     "teacher_upload_worker.py": "platform/worker-and-procfile",
     "vendors/__init__.py": "platform/vendor-openai-client",
@@ -456,7 +481,7 @@
     "ai-ta-backend/_overview": {
       "path": "docs/architecture/_overview.md",
       "kind": "router",
-      "description": "Thin root router for the ai-ta-backend architecture tree \u2014 routes to the nine domain indexes.",
+      "description": "Thin root router for the ai-ta-backend architecture tree \u2014 routes to the ten domain indexes.",
       "owns": []
     },
     "apollo/_index": {
@@ -2045,6 +2070,7 @@
         "supabase/migrations/20260731120000_db08d_rls_inline_membership_policies.sql",
         "supabase/migrations/20260731130000_pr4_hybrid_search_stored_halfvec.sql",
         "supabase/migrations/20261223120000_apollo_stages.sql",
+        "supabase/migrations/20261226120000_chat_message_work.sql",
         "supabase/config.toml",
         "supabase/seed.sql",
         "supabase/.gitignore"
@@ -2128,6 +2154,112 @@
         "indexing/document_persistence.py"
       ]
     },
+    "inputs/_index": {
+      "path": "docs/architecture/inputs/_index.md",
+      "kind": "router",
+      "description": "Router for the whiteboard and speech inputs \u2014 what a work turn may contain, how Hoot reads it and where it is stored, how the browser gets speech-to-text, and how Hoot follows along live.",
+      "owns": []
+    },
+    "inputs/limiter": {
+      "path": "docs/architecture/inputs/limiter.md",
+      "kind": "leaf",
+      "description": "The in-process sliding-window limit on the input endpoints that spend the provider key.",
+      "owns": [
+        "inputs/limiter.py"
+      ]
+    },
+    "inputs/live-observe": {
+      "path": "docs/architecture/inputs/live-observe.md",
+      "kind": "leaf",
+      "description": "The model call of Live following \u2014 what it is shown of the last minute, when a hint is allowed, and what it must never say.",
+      "owns": [
+        "inputs/live/observe.py",
+        "inputs/live/prompts.py"
+      ]
+    },
+    "inputs/live-routes": {
+      "path": "docs/architecture/inputs/live-routes.md",
+      "kind": "leaf",
+      "description": "POST /live/observe \u2014 the one endpoint of Live following; who may call it, its limits, and the single SSE event it answers with.",
+      "owns": [
+        "inputs/live/__init__.py",
+        "inputs/live/routes.py",
+        "inputs/live/schema.py",
+        "inputs/live/limits.py"
+      ]
+    },
+    "inputs/speech": {
+      "path": "docs/architecture/inputs/speech.md",
+      "kind": "leaf",
+      "description": "GET /speech/status and POST /speech/token \u2014 whether speech-to-text is available, and the short-lived secret the browser opens a transcription session with.",
+      "owns": [
+        "inputs/speech/__init__.py",
+        "inputs/speech/routes.py",
+        "inputs/speech/secret.py",
+        "inputs/speech/limits.py"
+      ]
+    },
+    "inputs/validation": {
+      "path": "docs/architecture/inputs/validation.md",
+      "kind": "leaf",
+      "description": "The 422 body of the routes that carry student work, which names the bad field but never repeats its value.",
+      "owns": [
+        "inputs/validation.py"
+      ]
+    },
+    "inputs/work-fuse": {
+      "path": "docs/architecture/inputs/work-fuse.md",
+      "kind": "leaf",
+      "description": "Turns the speech and ink of a work turn into at most 60 time-ordered lines of text. No model is involved.",
+      "owns": [
+        "inputs/work/fuse.py"
+      ]
+    },
+    "inputs/work-prompts": {
+      "path": "docs/architecture/inputs/work-prompts.md",
+      "kind": "leaf",
+      "description": "The reading and work-tutor system prompts, and the hint and image order that carry a work turn to the solver.",
+      "owns": [
+        "inputs/work/prompts.py",
+        "inputs/work/context.py"
+      ]
+    },
+    "inputs/work-reading": {
+      "path": "docs/architecture/inputs/work-reading.md",
+      "kind": "leaf",
+      "description": "The one model call that reads a sketch, photos and timeline, the Reading it returns, and the search text made from it.",
+      "owns": [
+        "inputs/work/read.py",
+        "inputs/work/reading.py"
+      ]
+    },
+    "inputs/work-schema": {
+      "path": "docs/architecture/inputs/work-schema.md",
+      "kind": "leaf",
+      "description": "The pydantic shape of a work turn (sketch, speech, ink, confirmed reading) and its limits.",
+      "owns": [
+        "inputs/__init__.py",
+        "inputs/work/__init__.py",
+        "inputs/work/schema.py",
+        "inputs/work/limits.py"
+      ]
+    },
+    "inputs/work-store": {
+      "path": "docs/architecture/inputs/work-store.md",
+      "kind": "leaf",
+      "description": "The only code that reads or writes app.chat_message_work, the drawing and transcript of a chat turn.",
+      "owns": [
+        "inputs/work/store.py"
+      ]
+    },
+    "inputs/work-turn": {
+      "path": "docs/architecture/inputs/work-turn.md",
+      "kind": "leaf",
+      "description": "A work turn inside /ask/stream \u2014 read before it is stored, stored before it is answered, with fixed error texts.",
+      "owns": [
+        "inputs/work/turn.py"
+      ]
+    },
     "knowledge/_index": {
       "path": "docs/architecture/knowledge/_index.md",
       "kind": "router",
@@ -2208,7 +2340,7 @@
     "platform/config-model-pins": {
       "path": "docs/architecture/platform/config-model-pins.md",
       "kind": "leaf",
-      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the Apollo stages call, ceiling and price tables",
+      "description": "config/models.py \u2014 the hardcoded model constants; the served solver pin (MAIN_MODEL, MAIN_REASONING_EFFORT) and the call, ceiling and price tables of the Apollo stages and the whiteboard and speech inputs",
       "owns": [
         "config/models.py"
       ]
@@ -2264,8 +2396,9 @@
     "platform/ops-eval-scripts": {
       "path": "docs/architecture/platform/ops-eval-scripts.md",
       "kind": "leaf",
-      "description": "The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) \u2014 DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, and the RQ3 edge-extraction spike",
+      "description": "The manual eval/smoke/spike scripts (live-LLM, cost money, never on the CI path) \u2014 DAG-4 granularity, iterative-scan recall, pgvector smoke, wave-1 live smoke, the input-model check, and the RQ3 edge-extraction spike",
       "owns": [
+        "scripts/check_input_models.py",
         "scripts/dag4_granularity_eval.py",
         "scripts/eval_iterative_scan_recall.py",
         "scripts/test_search.py",
@@ -2486,7 +2619,7 @@
     "rag-pipeline/streaming": {
       "path": "docs/architecture/rag-pipeline/streaming.md",
       "kind": "leaf",
-      "description": "JsonStringFieldStreamer \u2014 incremental extraction of one top-level JSON string field for SSE.",
+      "description": "The SSE frame of /ask/stream and /live/observe, and JsonStringFieldStreamer \u2014 incremental extraction of one top-level JSON string field.",
       "owns": [
         "ai/streaming.py"
       ]
@@ -2847,6 +2980,22 @@
         "indexing/ocr-core",
         "indexing/ocr-providers",
         "indexing/persistence-hashing"
+      ]
+    },
+    "inputs/_index": {
+      "path": "docs/architecture/inputs/_index.md",
+      "children": [
+        "inputs/limiter",
+        "inputs/live-observe",
+        "inputs/live-routes",
+        "inputs/speech",
+        "inputs/validation",
+        "inputs/work-fuse",
+        "inputs/work-prompts",
+        "inputs/work-reading",
+        "inputs/work-schema",
+        "inputs/work-store",
+        "inputs/work-turn"
       ]
     },
     "knowledge/_index": {
