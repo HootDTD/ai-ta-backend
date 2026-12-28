@@ -8,7 +8,7 @@ related:
   - apollo/overseer/concept-inference
   - apollo/learner-model/personalization
   - apollo/schemas/problem
-last_verified: 2026-07-25
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -25,7 +25,7 @@ columns through the public `Problem` Pydantic schema.
 - `select_problem(db, *, concept_id, search_space_id, difficulty, attempted_ids)`
   — deterministic first-unattempted pick.
 - `select_problem_personalized(...)` — the WU-6A3 wedge (imported by
-  `handlers/next.py`).
+  `stages/selection.py`).
 - From `personalization_flag.py`: `is_enabled()`.
 
 ## Data flow
