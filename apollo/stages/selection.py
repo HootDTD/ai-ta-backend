@@ -10,19 +10,25 @@ from typing import Any
 from sqlalchemy import Result, ScalarResult, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.errors import ProblemNotFoundError
-from apollo.overseer.problem_selector import list_problems_for_concept
+from apollo.errors import PoolExhaustedError, ProblemNotFoundError
+from apollo.overseer.problem_selector import (
+    list_problems_for_concept,
+    select_problem_personalized,
+)
 from apollo.persistence.models import Problem
 from apollo.schemas.problem import Problem as ProblemSchema
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemRequiredError,
     StepScriptUnavailableError,
 )
 from apollo.stages.history import StageHistory, load_stage_history, practised_problem_ids
 from apollo.stages.model import DIFFICULTIES, EXAM, PRACTICE_STAGES
 from apollo.stages.scripts import usable_script_problem_ids
-from config.settings import apollo_stages_generated_practice_only, apollo_stages_tables_ready
+from config.settings import (
+    apollo_stages_enabled_for_course,
+    apollo_stages_generated_practice_only,
+    apollo_stages_tables_ready,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -43,10 +49,7 @@ class StagePool:
     def _allows(self, stage: int, database_id: int | None) -> bool:
         if stage in PRACTICE_STAGES:
             return database_id in self.scripted
-        if database_id is None or database_id in self.held_back:
-            return False
-        done = self.history.problems.get(database_id)
-        return done is None or not done.practised
+        return database_id is not None and database_id not in self.held_back
 
     def offered(self, stage: int, difficulty: str | None = None) -> list[ProblemSchema]:
         return [
@@ -69,9 +72,7 @@ class StagePool:
             return "no_problems"
         if stage in PRACTICE_STAGES:
             return "no_script"
-        if all(problem.database_id in self.held_back for problem in at_difficulty):
-            return "generated_practice_only"
-        return "all_practiced"
+        return "generated_practice_only"
 
     def other_difficulties(self, stage: int, difficulty: str | None) -> list[str]:
         return [
@@ -156,21 +157,57 @@ async def select_for_stage(
             stage,
             problem_code,
         )
-        if stage == EXAM:
-            raise ProblemAlreadyPracticedError()
+        # A held-back Exam pick was refused above, so only a script can be missing.
         raise StepScriptUnavailableError()
     return problem
 
 
-async def teach_exclusions(
-    db: AsyncSession, *, user_id: str, course_id: int, concept_id: int
-) -> list[int]:
-    """Database ids a Teach Apollo start must skip; empty while the latch is off.
+async def select_teach_problem(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    course_id: int,
+    concept_id: int,
+    difficulty: str,
+    attempted_ids: Sequence[int] = (),
+) -> ProblemSchema:
+    """The automatic Teach Apollo pick; ``attempted_ids`` are this session's, oldest first.
 
-    This protects the grade, so it does not depend on the course list.
+    A course with stages on prefers a problem the student has not practised and,
+    with nothing fresh left, repeats the least recently attempted one.
     """
+
+    async def _pick(skipped: Sequence[int]) -> ProblemSchema:
+        return await select_problem_personalized(
+            db,
+            user_id=user_id,
+            search_space_id=course_id,
+            concept_id=concept_id,
+            difficulty=difficulty,
+            attempted_ids=skipped,
+        )
+
     if not apollo_stages_tables_ready():
-        return []
-    excluded = await practised_problem_ids(db, user_id=user_id, course_id=course_id)
-    excluded |= await held_back_problem_ids(db, course_id=course_id, concept_id=concept_id)
-    return sorted(excluded)
+        return await _pick(attempted_ids)
+    held_back = await held_back_problem_ids(db, course_id=course_id, concept_id=concept_id)
+    if not apollo_stages_enabled_for_course(course_id):
+        return await _pick([*attempted_ids, *sorted(held_back)])
+    practised = await practised_problem_ids(db, user_id=user_id, course_id=course_id)
+    try:
+        return await _pick([*attempted_ids, *sorted(practised | held_back)])
+    except PoolExhaustedError:
+        pool = await list_problems_for_concept(db, concept_id=concept_id, search_space_id=course_id)
+        repeats = [p for p in pool if p.difficulty == difficulty and p.database_id not in held_back]
+        if not repeats:
+            raise
+        last_attempted: dict[int | None, int] = {
+            database_id: index for index, database_id in enumerate(attempted_ids)
+        }
+        problem = min(repeats, key=lambda p: last_attempted.get(p.database_id, -1))
+        _LOG.info(
+            "apollo_stage_teach_repeat course_id=%s concept_id=%s problem=%s",
+            course_id,
+            concept_id,
+            problem.id,
+        )
+        return problem

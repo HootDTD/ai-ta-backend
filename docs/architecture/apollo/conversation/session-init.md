@@ -14,7 +14,7 @@ related:
   - apollo/schemas/problem
   - apollo/stages/selection
   - apollo/stages/errors
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -46,8 +46,8 @@ endpoints.
 
 Both paths resolve the teachable candidate set via
 `curriculum/db.list_course_concepts`, pick a `Problem`
-(`overseer/problem-selector.select_problem_personalized`, or the explicit pool
-lookup `list_problems_for_concept` in the direct path), then call the shared tail.
+(`stages/selection.select_teach_problem`, or the explicit pool lookup
+`list_problems_for_concept` in the direct path), then call the shared tail.
 The tail flips any active session to `ended`, `flush`es, adds the new
 `TutoringSession` (`phase=TEACHING`, `current_problem_id=problem.database_id`) and
 the first `ProblemAttempt`, `flush`es, captures `attempt.id`, and `commit`s before
@@ -70,11 +70,12 @@ waits for this bundle. The Hoot path's only transcript use is concept inference.
   The tail adds the `StageAttempt` row in the creation transaction and skips
   grounding for stages 1 to 3.
 - Stage 4 (sent or not) never gets a stage row. While
-  `APOLLO_STAGES_TABLES_READY` is set, listed course or not: both entries pass
-  `teach_exclusions` as `attempted_ids`, and a named problem is refused if it is
-  held back (`ProblemNotFoundError`) or practised
-  (`problem_already_practiced`). If the exclusions empty the pool the error is
-  the ordinary `pool_exhausted`. Latch off: `attempted_ids=[]`, no new query.
+  `APOLLO_STAGES_TABLES_READY` is set, listed course or not: a named problem the
+  practice-only setting holds back is `ProblemNotFoundError`; a practised one
+  starts. With no problem named, both entries pick through
+  `stages/selection.select_teach_problem`, which skips held-back problems and,
+  on a course that is on, prefers an unpractised one. Latch off: the selector
+  gets `attempted_ids=()`, no new query.
 - On a course that is on, the payload also carries `stage` (4 if none was sent).
 
 ## Invariants & gotchas

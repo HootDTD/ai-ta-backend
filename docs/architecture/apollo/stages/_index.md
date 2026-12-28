@@ -3,7 +3,7 @@ doc: apollo/stages/_index
 description: Router for Apollo stages — the practice stages (1 Walkthrough, 2 Guided, 3 Coached) and the Exam (5) around Teach Apollo (4).
 owns: []
 related: []
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -56,6 +56,8 @@ The ORM for the three stage tables is
   column or relationship.
 - **Stage 4 never gets a row.** No `app.stage_attempts` row reads as stage 4.
 - **Practised** = a stage row with `stage` in 1, 2, 3 and `opened_at` set.
+  Practice refuses, hides and closes nothing: any problem can be started at any
+  stage. It only makes the automatic Teach Apollo pick prefer another problem.
 - **Protection follows the latch, not the course list**: emptying the list never
   turns a practice or Exam session into a Teach Apollo one.
 

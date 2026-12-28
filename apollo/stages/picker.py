@@ -27,7 +27,6 @@ _LOG = logging.getLogger(__name__)
 _EMPTY_REASONS = {
     "no_problems": "There are no problems to choose from here yet.",
     "no_script": "Hoot has no steps ready for these problems yet.",
-    "all_practiced": "Hoot has already walked you through every problem here.",
     "generated_practice_only": "The problems here are for practice only.",
 }
 _BEING_WRITTEN = "New ones are being written."

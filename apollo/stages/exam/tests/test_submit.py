@@ -15,7 +15,6 @@ from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID
 from apollo.errors import EmptyAttemptError
 from apollo.persistence.stage_models import StageAttempt
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemWithdrawnError,
     SessionClosedError,
     StageError,
@@ -103,18 +102,12 @@ async def _stored_report(db: AsyncSession, exam: _Exam) -> dict[str, Any] | None
     )
 
 
-async def test_exam_submit_after_practice_is_refused(db: AsyncSession, grader: AsyncMock) -> None:
-    """Rule 16: a problem Hoot walked the student through is not examined."""
+async def test_exam_submit_after_practice_is_graded(db: AsyncSession, grader: AsyncMock) -> None:
     exam = await _exam(db, practised=True)
 
-    with pytest.raises(ProblemAlreadyPracticedError) as refused:
-        await _submit(db, exam)
+    assert await _submit(db, exam) == {**_GRADE, **_REPORT}
 
-    assert (refused.value.status_code, refused.value.error_code) == (
-        409,
-        "problem_already_practiced",
-    )
-    grader.assert_not_awaited()
+    grader.assert_awaited_once()
 
 
 async def test_exam_submit_on_an_ended_session_is_session_closed(
@@ -144,7 +137,6 @@ async def test_exam_submit_on_a_withdrawn_problem_is_refused(
     [
         ("ended", True, SessionClosedError),
         ("active", True, ProblemWithdrawnError),
-        ("active", False, ProblemAlreadyPracticedError),
     ],
 )
 async def test_exam_submit_refusal_order(
@@ -154,7 +146,7 @@ async def test_exam_submit_refusal_order(
     withdrawn: bool,
     expected: type[StageError],
 ) -> None:
-    """Closed, then withdrawn, then practised, when all of them hold."""
+    """Closed, then withdrawn; earlier practice changes neither."""
     exam = await _exam(db, status=status, withdrawn=withdrawn, practised=True)
 
     with pytest.raises(expected):

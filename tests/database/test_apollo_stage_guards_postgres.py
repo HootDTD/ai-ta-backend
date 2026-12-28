@@ -33,8 +33,8 @@ async def test_context_on_postgres(migrated_stages_db: str) -> None:
         practice = await factories.make_session(
             db, user_id=_STUDENT, course_id=int(course.id), status="ended"
         )
-        walked = await factories.make_attempt(db, practice, problem)
-        await factories.make_stage_row(db, walked, 1, opened=True)
+        opened = await factories.make_attempt(db, practice, problem)
+        await factories.make_stage_row(db, opened, 1, opened=True)
         live = await factories.make_session(
             db, user_id=_STUDENT, course_id=int(course.id), concept_id=int(concept.id)
         )
@@ -50,14 +50,13 @@ async def test_context_on_postgres(migrated_stages_db: str) -> None:
             attempt_result=None,
             session_status="active",
             problem_withdrawn=False,
-            practised_elsewhere=True,
             course_id=int(course.id),
             concept_id=int(concept.id),
             difficulty="standard",
         )
         assert (await load_stage_context(db, session_id=int(practice.id))).stage == 1
         empty = await load_stage_context(db, session_id=practice_id)
-        assert (empty.stage, empty.attempt_id, empty.practised_elsewhere) == (4, None, False)
+        assert (empty.stage, empty.attempt_id) == (4, None)
 
         await _stages_runtime_db.as_owner(db)
         live.current_problem_id = pulled.id

@@ -91,7 +91,7 @@ async def test_next_problem_clears_session_scoped_attempt_context(db):
     )
 
     with patch(
-        "apollo.handlers.next.select_problem_personalized",
+        "apollo.stages.selection.select_problem_personalized",
         new=AsyncMock(return_value=problem),
     ):
         response = await handle_next(

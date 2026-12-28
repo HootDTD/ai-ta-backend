@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from apollo.stages.errors import ProblemAlreadyPracticedError
-from apollo.stages.selection import load_stage_pool, select_for_stage, teach_exclusions
+from apollo.stages.selection import load_stage_pool, select_for_stage, select_teach_problem
 from apollo.stages.tests import factories
 from tests.database import _stages_runtime_db
 
@@ -25,15 +24,15 @@ async def test_selection_on_postgres(
         await _stages_runtime_db.add_user(db, _STUDENT, course_id, "student")
         concept = await factories.make_concept(db, course_id)
         concept_id = int(concept.id)
-        walked = await factories.make_problem(db, concept, "p01")
+        practised = await factories.make_problem(db, concept, "p01")
         written = await factories.make_problem(db, concept, "p02", model_written=True)
         fresh = await factories.make_problem(db, concept, "p03")
-        for problem in (walked, written):
+        for problem in (practised, written):
             await factories.make_usable_script(db, problem)
         session = await factories.make_session(
             db, user_id=_STUDENT, course_id=course_id, concept_id=concept_id, status="ended"
         )
-        attempt = await factories.make_attempt(db, session, walked)
+        attempt = await factories.make_attempt(db, session, practised)
         await factories.make_stage_row(db, attempt, 1, opened=True)
 
         await _stages_runtime_db.as_runtime(db, _STUDENT)
@@ -42,10 +41,18 @@ async def test_selection_on_postgres(
             db, user_id=_STUDENT, course_id=course_id, concept_id=concept_id
         )
         assert [p.id for p in pool.offered(1)] == ["p01", "p02"]
-        assert [p.id for p in pool.offered(4)] == ["p03"]
-        assert await teach_exclusions(
-            db, user_id=_STUDENT, course_id=course_id, concept_id=concept_id
-        ) == sorted([int(walked.id), int(written.id)])
+        assert [p.id for p in pool.offered(4)] == ["p01", "p03"]
+        monkeypatch.setenv("APOLLO_STAGES_COURSE_IDS", str(course_id))
+        for attempted, expected in (((), fresh.id), ((int(fresh.id),), practised.id)):
+            pick = await select_teach_problem(
+                db,
+                user_id=_STUDENT,
+                course_id=course_id,
+                concept_id=concept_id,
+                difficulty="intro",
+                attempted_ids=attempted,
+            )
+            assert pick.database_id == expected
         chosen = await select_for_stage(
             db,
             user_id=_STUDENT,
@@ -55,12 +62,3 @@ async def test_selection_on_postgres(
             problem_code="p03",
         )
         assert chosen.database_id == fresh.id
-        with pytest.raises(ProblemAlreadyPracticedError):
-            await select_for_stage(
-                db,
-                user_id=_STUDENT,
-                course_id=course_id,
-                concept_id=concept_id,
-                stage=5,
-                problem_code="p01",
-            )

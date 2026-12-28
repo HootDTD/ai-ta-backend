@@ -236,27 +236,28 @@ def test_live_stage_sessions_stay_refused_when_course_list_is_emptied(
     _assert_exam_submit(env, exam_done, exam)
 
 
-@pytest.mark.parametrize("key", ["retry", "restart_problem", "chat", "chat_stream"])
-def test_retry_after_practice_is_refused(env: _Env, key: str) -> None:
-    seeded = env.seed(None, result="graded", practised=True)
+@pytest.mark.parametrize("result", [None, "graded"])
+@pytest.mark.parametrize("key", ["chat", "chat_stream", "retry", "restart_problem", "next"])
+def test_every_teach_route_is_open_after_practice(env: _Env, key: str, result: str | None) -> None:
+    seeded = env.seed(None, result=result, practised=True)
 
-    _refused(env.call(key, seeded.session_id), "problem_already_practiced")
+    assert env.call(key, seeded.session_id).status_code == 200
 
-    assert env.called() == []
-    assert env.attempts(seeded.session_id) == 1
+    assert len(env.called()) == 1
 
 
-def test_done_on_inflight_stage4_after_practice_is_refused(env: _Env) -> None:
+def test_done_on_stage4_after_practice_is_graded(env: _Env) -> None:
     seeded = env.seed(None, practised=True)
 
-    _refused(env.call("done", seeded.session_id), "problem_already_practiced")
-
-    env.mocks["handle_done"].assert_not_called()
+    assert env.call("done", seeded.session_id).json() == {"handler": "handle_done"}
 
 
+@pytest.mark.parametrize("practised", [False, True])
 @pytest.mark.parametrize("key", ["chat", "chat_stream", "done"])
-def test_graded_work_on_a_withdrawn_problem_is_refused(env: _Env, key: str) -> None:
-    seeded = env.seed(None, withdrawn=True)
+def test_graded_work_on_a_withdrawn_problem_is_refused(
+    env: _Env, key: str, practised: bool
+) -> None:
+    seeded = env.seed(None, practised=practised, withdrawn=True)
 
     _refused(env.call(key, seeded.session_id), "problem_withdrawn")
 
@@ -324,8 +325,8 @@ def test_latch_on_stage4_session_adds_only_the_protective_reads(
         patch.setenv("APOLLO_STAGES_TABLES_READY", "1")
         on = _record_route(ROUTES[key], patch)
 
-    # The guard; next also reads the practised problems that its selection skips.
-    extra = {"end": 0, "next": 2}.get(key, 1)
+    # The guard.
+    extra = {"end": 0}.get(key, 1)
     assert len(on["statements"]) == len(off["statements"]) + extra
     assert (on["status"], on["body"]) == (off["status"], off["body"])
     assert on["handler_calls"] == off["handler_calls"]

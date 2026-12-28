@@ -26,10 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apollo.errors import NoMatchingConceptError, ProblemNotFoundError
 from apollo.overseer.concept_inference import infer_concept_id
-from apollo.overseer.problem_selector import (
-    list_problems_for_concept,
-    select_problem_personalized,
-)
+from apollo.overseer.problem_selector import list_problems_for_concept
 from apollo.persistence.models import (
     ProblemAttempt,
     SessionPhase,
@@ -38,14 +35,13 @@ from apollo.persistence.models import (
 )
 from apollo.persistence.stage_models import StageAttempt
 from apollo.schemas.problem import Problem
-from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
-    StageNotAvailableError,
-    StagesNotEnabledError,
-)
-from apollo.stages.history import practised_problem_ids
+from apollo.stages.errors import StageNotAvailableError, StagesNotEnabledError
 from apollo.stages.model import PRACTICE_STAGES, ROW_STAGES, TEACH_APOLLO, implemented_stages
-from apollo.stages.selection import held_back_problem_ids, select_for_stage, teach_exclusions
+from apollo.stages.selection import (
+    held_back_problem_ids,
+    select_for_stage,
+    select_teach_problem,
+)
 from apollo.subjects.curriculum_db import ConceptRow, list_course_concepts
 from config.contracts import BundleSnippet
 from config.settings import (
@@ -302,18 +298,15 @@ async def _create_session_with_problem(
     return payload
 
 
-async def _refuse_protected_pick(
-    db: AsyncSession, *, user_id: str, course_id: int, concept_id: int, problem: Problem
+async def _refuse_held_back_pick(
+    db: AsyncSession, *, course_id: int, concept_id: int, problem: Problem
 ) -> None:
-    """A named Teach Apollo problem obeys what selection skips (latch only)."""
+    """A named Teach Apollo problem obeys the practice-only setting (latch only)."""
     if not apollo_stages_tables_ready():
         return
     held_back = await held_back_problem_ids(db, course_id=course_id, concept_id=concept_id)
     if problem.database_id in held_back:
         raise ProblemNotFoundError(problem_id=problem.id, concept_id=concept_id)
-    practised = await practised_problem_ids(db, user_id=user_id, course_id=course_id)
-    if problem.database_id in practised:
-        raise ProblemAlreadyPracticedError()
 
 
 async def init_session_from_hoot(
@@ -336,15 +329,12 @@ async def init_session_from_hoot(
         candidates=candidates,
     )
 
-    problem = await select_problem_personalized(
+    problem = await select_teach_problem(
         db,
         user_id=user_id,
-        search_space_id=search_space_id,
+        course_id=search_space_id,
         concept_id=concept_id,
         difficulty=difficulty,
-        attempted_ids=await teach_exclusions(
-            db, user_id=user_id, course_id=search_space_id, concept_id=concept_id
-        ),
     )
     concept_title, concept_aliases = _concept_grounding_terms(candidates, concept_id, problem)
     return await _create_session_with_problem(
@@ -402,23 +392,19 @@ async def init_session_direct(
         if named is None:
             raise ProblemNotFoundError(problem_id=problem_id, concept_id=concept_id)
         problem = named
-        await _refuse_protected_pick(
+        await _refuse_held_back_pick(
             db,
-            user_id=user_id,
             course_id=search_space_id,
             concept_id=concept_id,
             problem=problem,
         )
     else:
-        problem = await select_problem_personalized(
+        problem = await select_teach_problem(
             db,
             user_id=user_id,
-            search_space_id=search_space_id,
+            course_id=search_space_id,
             concept_id=concept_id,
             difficulty=difficulty,
-            attempted_ids=await teach_exclusions(
-                db, user_id=user_id, course_id=search_space_id, concept_id=concept_id
-            ),
         )
 
     concept_title, concept_aliases = _concept_grounding_terms(candidates, concept_id, problem)

@@ -1,4 +1,4 @@
-"""Starting a session with a stage, and what a Teach Apollo selection skips
+"""Starting a session with a stage, and what an automatic Teach Apollo pick chooses
 (contracts 5.1 and 5.2 as amended by section 13)."""
 
 from __future__ import annotations
@@ -14,13 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import apollo.handlers.next as next_module
 import apollo.hoot_bridge.session_init as session_init
+import apollo.stages.selection as selection
 from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID
 from apollo.errors import PoolExhaustedError, ProblemNotFoundError
 from apollo.persistence.models import Concept, Problem, ProblemAttempt, TutoringSession
 from apollo.persistence.stage_models import StageAttempt
 from apollo.stages import exam, practice
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemRequiredError,
     StageNotAvailableError,
     StagesNotEnabledError,
@@ -64,7 +64,7 @@ class _Env:
         await self.db.commit()
         return problem
 
-    async def walked_through(self, problem: Problem) -> None:
+    async def practised(self, problem: Problem) -> None:
         session = await factories.make_session(
             self.db, user_id=TEST_USER_ID, course_id=TEST_SPACE_ID, status="ended"
         )
@@ -239,17 +239,17 @@ async def test_grounding_is_built_only_for_graded_stages(
 async def test_selector_kwargs_are_todays_when_course_is_off(
     env: _Env, monkeypatch: pytest.MonkeyPatch, latch: str
 ) -> None:
-    """With the latch on and nothing practised, the same call as with it off."""
+    """Course off, latch on or off: the same call, practice or not."""
     monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", latch)
     first = await env.problem("p01")
     await env.problem("p02")
+    await env.practised(first)
     session_id = (await env.start(problem_id="p01"))["session_id"]
     pool = await session_init.list_problems_for_concept(
         env.db, concept_id=env.concept_id, search_space_id=TEST_SPACE_ID
     )
     selector = AsyncMock(return_value=pool[1])
-    monkeypatch.setattr(session_init, "select_problem_personalized", selector)
-    monkeypatch.setattr(next_module, "select_problem_personalized", selector)
+    monkeypatch.setattr(selection, "select_problem_personalized", selector)
     today = {
         "user_id": TEST_USER_ID,
         "search_space_id": TEST_SPACE_ID,
@@ -257,25 +257,41 @@ async def test_selector_kwargs_are_todays_when_course_is_off(
         "difficulty": "intro",
     }
 
+    async def _last_attempted() -> list[Any]:
+        assert selector.await_args is not None
+        kwargs = dict(selector.await_args.kwargs)
+        attempted = list(kwargs.pop("attempted_ids"))
+        assert kwargs == today
+        return attempted
+
     await env.next(session_id)
-    selector.assert_awaited_with(env.db, **today, attempted_ids=[first.id])
+    assert await _last_attempted() == [first.id]
     await env.start()
-    selector.assert_awaited_with(env.db, **today, attempted_ids=[])
+    assert await _last_attempted() == []
     await env.from_hoot()
-    selector.assert_awaited_with(env.db, **today, attempted_ids=[])
+    assert await _last_attempted() == []
 
 
-@pytest.mark.parametrize("listed", ["", str(TEST_SPACE_ID)])
-async def test_next_and_hoot_handoff_skip_practised_problems(
-    env: _Env, monkeypatch: pytest.MonkeyPatch, listed: str
+@pytest.mark.parametrize("latch", ["", "1"])
+async def test_course_off_used_up_session_is_still_pool_exhausted(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, latch: str
 ) -> None:
-    """The protection follows the latch, listed course or not (P2)."""
-    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
-    monkeypatch.setenv(_COURSE_LIST, listed)
-    walked = await env.problem("p01")
+    monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", latch)
+    await env.problem("p01")
+    session_id = (await env.start())["session_id"]
+
+    with pytest.raises(PoolExhaustedError):
+        await env.next(session_id)
+
+
+async def test_automatic_pick_prefers_a_fresh_problem(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _turn_on(monkeypatch)
+    practised = await env.problem("p01")
     await env.problem("p02")
     await env.problem("p03")
-    await env.walked_through(walked)
+    await env.practised(practised)
 
     assert (await env.from_hoot())["problem"]["id"] == "p02"
     started = await env.start()
@@ -283,23 +299,65 @@ async def test_next_and_hoot_handoff_skip_practised_problems(
     assert (await env.next(started["session_id"]))["problem"]["id"] == "p03"
 
 
-@pytest.mark.parametrize("listed", ["", str(TEST_SPACE_ID)])
-async def test_explicit_pick_of_a_practised_problem_is_refused(
-    env: _Env, monkeypatch: pytest.MonkeyPatch, listed: str
+async def test_automatic_pick_with_everything_practised_still_picks(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _turn_on(monkeypatch)
+    for code in ("p01", "p02"):
+        await env.practised(await env.problem(code))
+
+    assert (await env.from_hoot())["problem"]["id"] == "p01"
+    started = await env.start()
+    assert started["problem"]["id"] == "p01"
+    assert (await env.next(started["session_id"]))["problem"]["id"] == "p02"
+
+
+async def test_next_over_a_used_up_pool_cycles_and_never_repeats_the_current(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _turn_on(monkeypatch)
+    for code in ("p01", "p02", "p03"):
+        await env.practised(await env.problem(code))
+    session_id = (await env.start())["session_id"]
+
+    seen = [(await env.next(session_id))["problem"]["id"] for _ in range(6)]
+
+    assert seen == ["p02", "p03", "p01", "p02", "p03", "p01"]
+
+
+async def test_next_on_a_one_problem_pool_returns_it_again(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _turn_on(monkeypatch)
+    await env.problem("p01")
+    session_id = (await env.start())["session_id"]
+
+    assert (await env.next(session_id))["problem"]["id"] == "p01"
+    assert await env.count(ProblemAttempt) == 2
+
+
+async def test_automatic_pick_at_an_empty_difficulty_is_pool_exhausted(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _turn_on(monkeypatch)
+    await env.practised(await env.problem("p01"))
+
+    with pytest.raises(PoolExhaustedError):
+        await env.start(difficulty="hard")
+    assert await env.count(TutoringSession) == 1
+
+
+@pytest.mark.parametrize(("listed", "stage"), [("", None), ("1", None), ("1", 4), ("1", 5)])
+async def test_a_practised_problem_can_be_named_at_a_graded_stage(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, listed: str, stage: int | None
 ) -> None:
     monkeypatch.setenv("APOLLO_STAGES_TABLES_READY", "1")
-    monkeypatch.setenv(_COURSE_LIST, listed)
-    walked = await env.problem("p01")
-    await env.walked_through(walked)
-    sessions = await env.count(TutoringSession)
+    monkeypatch.setenv(_COURSE_LIST, str(TEST_SPACE_ID) if listed else "")
+    await env.practised(await env.problem("p01"))
 
-    with pytest.raises(ProblemAlreadyPracticedError):
-        await env.start(problem_id="p01")
+    started = await env.start(problem_id="p01", stage=stage)
 
-    assert await env.count(TutoringSession) == sessions
-    # Practising it again is allowed.
-    _turn_on(monkeypatch)
-    assert (await env.start(problem_id="p01", stage=2))["stage"] == 2
+    assert started["problem"]["id"] == "p01"
 
 
 async def test_held_back_problem_is_not_found_at_stage_4(
@@ -313,22 +371,6 @@ async def test_held_back_problem_is_not_found_at_stage_4(
         await env.start(problem_id="p01")
     with pytest.raises(PoolExhaustedError):
         await env.start()
-
-
-async def test_practised_exclusion_that_empties_pool_is_pool_exhausted(
-    env: _Env, monkeypatch: pytest.MonkeyPatch
-) -> None:
     _turn_on(monkeypatch)
-    walked = await env.problem("p01")
-    session_id = (await env.start(problem_id="p01"))["session_id"]
-    await env.walked_through(walked)
-
-    with pytest.raises(PoolExhaustedError):
-        await env.start()
     with pytest.raises(PoolExhaustedError):
         await env.from_hoot()
-    assert await env.count(TutoringSession) == 2
-    active = await env.db.scalar(
-        select(TutoringSession.id).where(TutoringSession.status == "active")
-    )
-    assert active == session_id

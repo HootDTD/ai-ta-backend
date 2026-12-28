@@ -22,7 +22,6 @@ _TABLE: list[tuple[type[errors.StageError], str, int, dict[str, Any]]] = [
     (errors.StagesNotEnabledError, "stages_not_enabled", 409, {}),
     (errors.StageNotAvailableError, "stage_not_available", 409, {}),
     (errors.WrongStageRouteError, "wrong_stage_route", 409, {}),
-    (errors.ProblemAlreadyPracticedError, "problem_already_practiced", 409, {}),
     (errors.ProblemRequiredError, "problem_required", 400, {}),
     (errors.StepScriptUnavailableError, "step_script_unavailable", 409, {}),
     (errors.StepScriptChangedError, "step_script_changed", 409, {}),

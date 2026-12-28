@@ -76,7 +76,7 @@ def _mock_inference_and_selection(monkeypatch) -> None:
     # WU-6A3: the route now calls the flag-gated select_problem_personalized
     # (flag-OFF delegates byte-identically to select_problem); stub that entry point.
     monkeypatch.setattr(
-        "apollo.hoot_bridge.session_init.select_problem_personalized",
+        "apollo.stages.selection.select_problem_personalized",
         AsyncMock(return_value=_STUB_PROBLEM),
     )
 
@@ -169,7 +169,9 @@ async def test_init_session_ends_stale_active_session_for_same_user(db, monkeypa
 
     assert second["session_id"] != first["session_id"]
 
-    sessions = (await db.execute(select(TutoringSession).order_by(TutoringSession.id))).scalars().all()
+    sessions = (
+        (await db.execute(select(TutoringSession).order_by(TutoringSession.id))).scalars().all()
+    )
     assert len(sessions) == 2
     assert sessions[0].id == first["session_id"]
     assert sessions[0].status == SessionStatus.ended.value

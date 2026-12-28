@@ -14,7 +14,7 @@ related:
   - apollo/conversation/handlers/done
   - apollo/stages/snapshot
   - apollo/stages/number-note
-last_verified: 2026-12-24
+last_verified: 2026-12-28
 stub: false
 ---
 
@@ -53,7 +53,7 @@ stub: false
 3. `require_stage_session(stages=(EXAM,), write=False)`, a new statement so it
    sees what a submit committed while the lock was waited for.
 4. `session_closed`, then `session_frozen` (the attempt has a result, or
-   `snapshot.grading_is_running`), then `problem_withdrawn`, then `problem_already_practiced`.
+   `snapshot.grading_is_running`), then `problem_withdrawn`.
 5. `message_too_long` when this attempt's student rows plus this message pass
    24,000 characters (`MAX_ATTEMPT_CHARS`).
 6. Insert at the session's highest `turn_index` + 1, commit.
@@ -61,8 +61,7 @@ stub: false
 `handle_exam_done`:
 
 1. Only while the attempt is not graded: `session_closed`, then
-   `problem_withdrawn`, then `problem_already_practiced`. A graded attempt is
-   never refused.
+   `problem_withdrawn`. A graded attempt is never refused.
 2. Graded and withdrawn: `stages/replay.replay_stored_grade` (`handle_done` looks
    the problem up in the teachable pool). Otherwise
    `handle_done(..., stage=EXAM)`; its `EmptyAttemptError` becomes `EmptyExamError`

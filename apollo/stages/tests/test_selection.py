@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from hypothesis import given
@@ -11,12 +12,12 @@ from hypothesis import strategies as st
 from sqlalchemy import event, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID, TEST_USER_ID_2
-from apollo.errors import ProblemNotFoundError
+from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID
+from apollo.errors import PoolExhaustedError, ProblemNotFoundError
 from apollo.persistence.models import Concept, Problem
 from apollo.schemas.problem import Problem as ProblemSchema
+from apollo.stages import selection
 from apollo.stages.errors import (
-    ProblemAlreadyPracticedError,
     ProblemRequiredError,
     StepScriptUnavailableError,
 )
@@ -25,7 +26,7 @@ from apollo.stages.selection import (
     StagePool,
     load_stage_pool,
     select_for_stage,
-    teach_exclusions,
+    select_teach_problem,
 )
 from apollo.stages.tests import factories
 from apollo.tests.test_api_browse import _full_problem_payload
@@ -86,9 +87,16 @@ async def _select(
     )
 
 
-async def _excluded(db: AsyncSession, concept: Concept) -> list[int]:
-    return await teach_exclusions(
-        db, user_id=TEST_USER_ID, course_id=TEST_SPACE_ID, concept_id=int(concept.id)
+async def _teach_pick(
+    db: AsyncSession, concept: Concept, difficulty: str = "intro", attempted_ids: tuple = ()
+) -> ProblemSchema:
+    return await select_teach_problem(
+        db,
+        user_id=TEST_USER_ID,
+        course_id=TEST_SPACE_ID,
+        concept_id=int(concept.id),
+        difficulty=difficulty,
+        attempted_ids=attempted_ids,
     )
 
 
@@ -116,26 +124,20 @@ async def test_practice_offers_only_usable_current_scripts(
         await _select(db, concept, 2, "p02")
 
 
-async def test_graded_stages_never_offer_a_practised_problem(
-    db: AsyncSession, concept: Concept
+@pytest.mark.parametrize("practised_at", [1, 2, 3])
+async def test_a_practised_problem_is_offered_at_4_and_5(
+    db: AsyncSession, concept: Concept, practised_at: int
 ) -> None:
-    walked = await factories.make_problem(db, concept, "p01")
-    unopened = await factories.make_problem(db, concept, "p02")
-    theirs = await factories.make_problem(db, concept, "p03")
-    await factories.make_usable_script(db, walked)
-    await _attempted(db, walked, 3, opened=True)
-    await _attempted(db, unopened, 1)
-    await _attempted(db, theirs, 1, user_id=TEST_USER_ID_2, opened=True)
+    """Practice never takes a problem away from the graded stages."""
+    practised = await factories.make_problem(db, concept, "p01")
+    await factories.make_problem(db, concept, "p02")
+    await _attempted(db, practised, practised_at, opened=True)
 
     pool = await _pool(db, concept)
 
-    assert _codes(pool.offered(4)) == ["p02", "p03"]
-    assert _codes(pool.offered(5)) == ["p02", "p03"]
-    with pytest.raises(ProblemAlreadyPracticedError):
-        await _select(db, concept, 5, "p01")
-    assert await _excluded(db, concept) == [walked.id]
-    # Practice itself can be repeated.
-    assert (await _select(db, concept, 3, "p01")).id == "p01"
+    assert _codes(pool.offered(4)) == ["p01", "p02"]
+    assert _codes(pool.offered(5)) == ["p01", "p02"]
+    assert (await _select(db, concept, 5, "p01")).id == "p01"
 
 
 async def test_generated_practice_only_hides_model_written_from_4_and_5(
@@ -151,7 +153,7 @@ async def test_generated_practice_only_hides_model_written_from_4_and_5(
     )
 
     assert _codes((await _pool(db, concept)).offered(4)) == ["p01", "p02", "p03"]
-    assert await _excluded(db, concept) == []
+    assert (await _teach_pick(db, concept)).id == "p01"
 
     monkeypatch.setenv(_GENERATED_ONLY, str(TEST_SPACE_ID))
     pool = await _pool(db, concept)
@@ -160,7 +162,7 @@ async def test_generated_practice_only_hides_model_written_from_4_and_5(
     assert _codes(pool.offered(5)) == ["p02", "p03"]
     with pytest.raises(ProblemNotFoundError):
         await _select(db, concept, 5, "p01")
-    assert await _excluded(db, concept) == [written.id]
+    assert (await _teach_pick(db, concept)).id == "p02"
 
 
 async def test_practice_only_setting_still_serves_model_written_at_stage_1(
@@ -219,12 +221,13 @@ async def test_stage_start_without_a_problem_is_refused_before_any_query(
     assert statements == []
 
 
-async def test_teach_exclusions_with_the_latch_off_runs_no_query(
+async def test_teach_pick_with_the_latch_off_is_one_plain_selection(
     db: AsyncSession, concept: Concept, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    walked = await factories.make_problem(db, concept, "p01")
-    await _attempted(db, walked, 1, opened=True)
+    """Latch off: today's selector call, and no stage query."""
     monkeypatch.delenv("APOLLO_STAGES_TABLES_READY")
+    selector = AsyncMock(side_effect=PoolExhaustedError(concept_cluster_id="1", difficulty="intro"))
+    monkeypatch.setattr(selection, "select_problem_personalized", selector)
     concept_id = int(concept.id)
     statements: list[str] = []
 
@@ -233,31 +236,41 @@ async def test_teach_exclusions_with_the_latch_off_runs_no_query(
 
     event.listen(db.get_bind(), "before_cursor_execute", _record)
 
-    excluded = await teach_exclusions(
-        db, user_id=TEST_USER_ID, course_id=TEST_SPACE_ID, concept_id=concept_id
-    )
+    with pytest.raises(PoolExhaustedError):
+        await _teach_pick(db, concept, attempted_ids=(7,))
 
-    assert excluded == []
+    selector.assert_awaited_once_with(
+        db,
+        user_id=TEST_USER_ID,
+        search_space_id=TEST_SPACE_ID,
+        concept_id=concept_id,
+        difficulty="intro",
+        attempted_ids=(7,),
+    )
     assert statements == []
 
 
-async def test_practised_exclusion_does_not_depend_on_the_course_list(
+async def test_teach_pick_never_falls_back_to_a_held_back_problem(
     db: AsyncSession, concept: Concept, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("APOLLO_STAGES_COURSE_IDS", raising=False)
-    walked = await factories.make_problem(db, concept, "p01")
-    assert await _excluded(db, concept) == []
-    await _attempted(db, walked, 2, opened=True)
+    monkeypatch.setenv("APOLLO_STAGES_COURSE_IDS", str(TEST_SPACE_ID))
+    monkeypatch.setenv(_GENERATED_ONLY, str(TEST_SPACE_ID))
+    written = await factories.make_problem(db, concept, "p01", model_written=True)
 
-    assert await _excluded(db, concept) == [walked.id]
+    with pytest.raises(PoolExhaustedError):
+        await _teach_pick(db, concept, attempted_ids=(int(written.id),))
+
+    teachable = await factories.make_problem(db, concept, "p02")
+    pick = await _teach_pick(db, concept, attempted_ids=(int(written.id), int(teachable.id)))
+    assert pick.id == "p02"
 
 
 async def test_empty_reason_for_each_cause(
     db: AsyncSession, concept: Concept, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(_GENERATED_ONLY, str(TEST_SPACE_ID))
-    walked = await factories.make_problem(db, concept, "p01", difficulty="intro")
-    await _attempted(db, walked, 1, opened=True)
+    unscripted = await factories.make_problem(db, concept, "p01", difficulty="intro")
+    await _attempted(db, unscripted, 1, opened=True)
     await factories.make_problem(db, concept, "p02", difficulty="standard", model_written=True)
     scripted = await factories.make_problem(db, concept, "p03", difficulty="standard")
     await factories.make_usable_script(db, scripted)
@@ -265,18 +278,14 @@ async def test_empty_reason_for_each_cause(
     pool = await _pool(db, concept)
 
     assert pool.empty_reason(1, "hard") == "no_problems"
+    assert pool.empty_reason(4, "hard") == "no_problems"
     assert pool.empty_reason(1, "intro") == "no_script"
-    assert pool.empty_reason(4, "intro") == "all_practiced"
+    assert pool.empty_reason(4, "intro") is None
     assert pool.empty_reason(4, "standard") is None
     assert pool.empty_reason(1, "standard") is None
     assert pool.other_difficulties(1, "intro") == ["standard"]
-    assert pool.other_difficulties(5, "standard") == []
+    assert pool.other_difficulties(5, "standard") == ["intro"]
     assert pool.other_difficulties(5, "intro") == ["standard"]
-
-    await _attempted(db, scripted, 1, opened=True)
-    held = await _pool(db, concept)
-    # One practised and one held back: not every problem is model-written.
-    assert held.empty_reason(5, "standard") == "all_practiced"
 
 
 async def test_empty_reason_names_the_practice_only_setting(
@@ -333,11 +342,20 @@ def test_offers_and_empty_reasons_agree(pool: StagePool, stage: int, difficulty:
     assert (pool.empty_reason(stage, difficulty) is None) == bool(offered)
     for problem in offered:
         assert problem.difficulty == difficulty
-        if stage in (4, 5):
-            assert problem.database_id not in pool.held_back
-            assert problem.database_id not in pool.history.problems
-        else:
-            assert problem.database_id in pool.scripted
+    if stage in (4, 5):
+        # Whatever the history: only the practice-only setting hides a problem.
+        assert offered == [
+            p
+            for p in pool.problems
+            if p.difficulty == difficulty and p.database_id not in pool.held_back
+        ]
+        assert pool.empty_reason(stage, difficulty) in (
+            None,
+            "no_problems",
+            "generated_practice_only",
+        )
+    else:
+        assert all(problem.database_id in pool.scripted for problem in offered)
     others = pool.other_difficulties(stage, difficulty)
     assert difficulty not in others
     assert all(pool.offered(stage, other) for other in others)

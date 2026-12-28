@@ -17,7 +17,6 @@ from apollo.persistence.models import (
 from apollo.stages.errors import (
     EmptyMessageError,
     MessageTooLongError,
-    ProblemAlreadyPracticedError,
     ProblemWithdrawnError,
     SessionClosedError,
     StagesNotEnabledError,
@@ -62,8 +61,6 @@ async def accept_exam_message(db: AsyncSession, *, session_id: int, message: str
         raise SessionFrozenError(session_id=str(session_id))
     if ctx.problem_withdrawn:
         refuse(ProblemWithdrawnError(), session_id=session_id, stage=ctx.stage)
-    if ctx.practised_elsewhere:
-        refuse(ProblemAlreadyPracticedError(), session_id=session_id, stage=ctx.stage)
 
     this_answer = func.sum(func.length(TutoringMessage.content)).filter(
         TutoringMessage.attempt_id == ctx.attempt_id, TutoringMessage.role == "student"
