@@ -36,6 +36,19 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
             if user_id == _STUDENT:
                 mine = int(session.id)
 
+        finished: dict[str, int] = {}
+        for user_id in (_STUDENT, _OTHER):
+            session = await factories.make_session(
+                db,
+                user_id=user_id,
+                course_id=course_id,
+                concept_id=int(concept.id),
+                status="ended",
+            )
+            attempt = await factories.make_attempt(db, session, fresh)
+            await factories.make_stage_row(db, attempt, 2, completed=True)
+            finished[user_id] = int(session.id)
+
         # Pinned: later modules serve more stages.
         monkeypatch.setattr(practice, "SERVED_STAGES", ())
         monkeypatch.setattr(exam, "SERVED_STAGES", ())
@@ -55,6 +68,7 @@ async def test_picker_on_postgres(migrated_stages_db: str, monkeypatch: pytest.M
         assert stages["available"] == [4]
         assert stages["offered"] == {"4": ["p01", "p02"]}
         assert stages["started"] == {"p01": [1]}
+        assert stages["sessions"] == {"p02": {"2": finished[_STUDENT]}}
         assert stages["resume"] == {
             "session_id": mine,
             "stage": 1,

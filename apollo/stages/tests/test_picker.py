@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID
+from apollo.conftest import TEST_SPACE_ID, TEST_USER_ID, TEST_USER_ID_2
 from apollo.handlers.browse import handle_list_problems
 from apollo.hoot_bridge.session_init import init_session_direct
 from apollo.persistence.models import Concept, Problem, ProblemAttempt
@@ -128,7 +128,7 @@ async def test_payload_matches_the_contract_shape(env: _Env) -> None:
     live = await env.problem("p03")
     harder = await env.problem("p04", "hard")
     await env.attempt(harder, score=30)
-    await env.attempt(walked, 1, completed=True)
+    recapped = await env.attempt(walked, 1, completed=True)
     await env.attempt(taught, score=90)
     current = await env.attempt(live, 2, live=True)
 
@@ -155,6 +155,7 @@ async def test_payload_matches_the_contract_shape(env: _Env) -> None:
         "started": {"p03": [2]},
         "grades": {"4": {"p02": _grade(90, "A", "advanced")}, "5": {}},
         "empty": {},
+        "sessions": {"p01": {"1": recapped.session_id}},
         "resume": {
             "session_id": current.session_id,
             "stage": 2,
@@ -387,6 +388,49 @@ async def test_topup_requested_once_and_failure_is_swallowed(
     assert block["empty"]["1"]["topup_queued"] is False
 
 
+async def test_session_is_listed_under_the_level_it_finished_at(env: _Env) -> None:
+    """A drop-down lowers the stored level; ``done`` and ``sessions`` follow it."""
+    problem = await env.problem("p01")
+    session = await factories.make_session(
+        env.db, user_id=TEST_USER_ID, course_id=TEST_SPACE_ID, status="ended"
+    )
+    attempt = await factories.make_attempt(env.db, session, problem)
+    await factories.make_stage_row(env.db, attempt, 1, started_stage=3, completed=True)
+
+    block = await env.stages()
+
+    assert block["done"] == {"p01": [1]}
+    assert block["sessions"] == {"p01": {"1": session.id}}
+
+
+async def test_sessions_follow_the_difficulty_and_todays_pool(env: _Env) -> None:
+    easy = await env.attempt(await env.problem("p01"), 1, completed=True)
+    hard = await env.attempt(await env.problem("p02", "hard"), 5, score=80)
+    await env.attempt(await env.problem("p03", quarantined=True), 1, completed=True)
+
+    assert (await env.stages("intro"))["sessions"] == {"p01": {"1": easy.session_id}}
+    assert (await env.stages())["sessions"] == {
+        "p01": {"1": easy.session_id},
+        "p02": {"5": hard.session_id},
+    }
+
+
+@pytest.mark.parametrize(
+    "user_id, course_id",
+    [(TEST_USER_ID_2, TEST_SPACE_ID), (TEST_USER_ID, TEST_SPACE_ID + 1)],
+    ids=["another student", "another course"],
+)
+async def test_no_one_elses_session_is_listed(env: _Env, user_id: str, course_id: int) -> None:
+    problem = await env.problem("p01")
+    session = await factories.make_session(
+        env.db, user_id=user_id, course_id=course_id, status="ended"
+    )
+    attempt = await factories.make_attempt(env.db, session, problem)
+    await factories.make_stage_row(env.db, attempt, 1, completed=True)
+
+    assert (await env.stages())["sessions"] == {}
+
+
 def _keys(value: Any) -> set[str]:
     if isinstance(value, dict):
         return set(value).union(*(_keys(item) for item in value.values()))
@@ -398,6 +442,7 @@ def _keys(value: Any) -> set[str]:
 async def test_payload_leaks_no_solution_fields(env: _Env) -> None:
     written = await env.problem("p01", model_written=True)
     await env.attempt(written, score=70)
+    recapped = await env.attempt(written, 1, completed=True)
 
     listing = await env.listing()
 
@@ -406,3 +451,6 @@ async def test_payload_leaks_no_solution_fields(env: _Env) -> None:
     assert not _keys(listing) & forbidden
     assert "F = m*a" not in json.dumps(listing)
     assert set(listing["problems"][0]) == _ITEM_KEYS
+    # Ids only: nothing else about a session is sent.
+    assert listing["stages"]["sessions"] == {"p01": {"1": recapped.session_id}}
+    assert type(listing["stages"]["sessions"]["p01"]["1"]) is int

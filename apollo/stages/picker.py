@@ -114,6 +114,11 @@ async def build_picker(
             for stage in GRADED_STAGES
         },
         "empty": empty,
+        "sessions": {
+            code: {str(stage): session_id for stage, session_id in mark.sessions.items()}
+            for code, mark in marks.items()
+            if mark.sessions
+        },
     }
     resumable = history.resumable
     if resumable is not None and await _can_resume(db, resumable):
