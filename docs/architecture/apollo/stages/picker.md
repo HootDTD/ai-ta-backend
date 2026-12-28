@@ -29,6 +29,7 @@ stub: false
 | `done`, `started` | code → stages; codes with none are left out |
 | `grades` | `"4"` and `"5"` → code → `{score, letter, band, feedback}` |
 | `empty` | stage with nothing offered → `{reason_code, reason, topup_queued, other_difficulties}` |
+| `sessions` | code → stage (never `"4"`) → id of the latest finished session ([history](history.md)); codes with none are left out |
 | `resume` | `{session_id, stage, problem_id, concept_id, difficulty}`, only when there is one |
 
 ## Data flow
@@ -40,8 +41,9 @@ stub: false
 
 - Stage keys are strings. Problems are named by code.
 - `finished` and `recommended` span difficulties, pulled problems included.
-  `offered`, `done`, `started`, `grades` and `empty` follow the request's
-  difficulty; `done` and `started` cover only today's pool.
+  `offered`, `done`, `started`, `grades`, `sessions` and `empty` follow the
+  request's difficulty; `done`, `started`, `grades` and `sessions` cover only
+  today's pool.
 - `resume` is course-wide: any concept. A practice (1 to 3) session whose
   problem has no usable script is left out, since every turn of it is refused.
 - A failed top-up request is logged and reads as not queued. Only a queued one

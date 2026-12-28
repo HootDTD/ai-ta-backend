@@ -49,6 +49,8 @@ class ProblemHistory:
     started: frozenset[int]  # begun at this stage and never finished at it
     practised: bool
     grades: Mapping[int, dict[str, Any]]  # best served grade per graded stage
+    # Latest finished session per stage that reopens as a recap or a report.
+    sessions: Mapping[int, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class _Marks:
     seen: set[int] = field(default_factory=set)
     practised: bool = False
     grades: dict[int, dict[str, Any]] = field(default_factory=dict)
+    sessions: dict[int, int] = field(default_factory=dict)
 
 
 def _is_finished(row: HistoryRow, stage: int) -> bool:
@@ -124,6 +127,9 @@ def fold_history(rows: Iterable[HistoryRow]) -> StageHistory:
         if not _is_finished(row, stage):
             continue
         problem.finished.add(stage)
+        # A session shows only its current problem. Teach Apollo's has no report.
+        if stage != TEACH_APOLLO and row.problem_id == row.current_problem_id:
+            problem.sessions[stage] = row.session_id
         grade = None
         if stage in GRADED_STAGES:
             grade = served_overall_from_report(row.diagnostic_report)
@@ -154,6 +160,7 @@ def fold_history(rows: Iterable[HistoryRow]) -> StageHistory:
                 started=frozenset(problem.seen - problem.finished),
                 practised=problem.practised,
                 grades=problem.grades,
+                sessions=problem.sessions,
             )
             for problem_id, problem in marks.items()
         },

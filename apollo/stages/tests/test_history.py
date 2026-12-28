@@ -198,6 +198,46 @@ def test_resumable_excludes_stage_4_finished_ended_and_withdrawn(
     assert fold_history(rows).resumable == resumable
 
 
+def test_the_latest_finished_session_of_a_level_wins() -> None:
+    history = fold_history(
+        [
+            _row(1, stage=2, opened=True, completed=True),
+            _row(2, stage=5, result="graded"),
+            _row(3, stage=2, opened=True, completed=True),
+            _row(4, stage=2, opened=True, status="active"),
+        ]
+    )
+
+    assert history.problems[7].sessions == {2: 103, 5: 102}
+
+
+def test_an_unfinished_session_is_never_listed() -> None:
+    history = fold_history(
+        [_row(1, stage=1, opened=True), _row(2, stage=5), _row(3, result="abandoned")]
+    )
+
+    assert history.problems[7].sessions == {}
+
+
+def test_a_teach_apollo_session_is_never_listed() -> None:
+    """Its snapshot has no report, so it would reopen as a closed chat."""
+    history = fold_history([_row(1, result="graded", report=factories.graded_report(90))])
+
+    assert history.problems[7].finished == {4}
+    assert history.problems[7].sessions == {}
+
+
+def test_a_session_that_has_moved_to_another_problem_is_not_listed() -> None:
+    history = fold_history(
+        [
+            _row(1, stage=1, opened=True, completed=True),
+            _row(2, stage=1, opened=True, completed=True, current_problem_id=8),
+        ]
+    )
+
+    assert history.problems[7].sessions == {1: 101}
+
+
 @st.composite
 def _histories(draw: st.DrawFn) -> list[HistoryRow]:
     count = draw(st.integers(0, 8))
@@ -210,6 +250,7 @@ def _histories(draw: st.DrawFn) -> list[HistoryRow]:
             report=draw(st.sampled_from([None, {}, "junk", factories.graded_report(70)])),
             opened=draw(st.booleans()),
             completed=draw(st.booleans()),
+            current_problem_id=draw(st.sampled_from([None, 1, 2])),
         )
         for attempt_id in range(1, count + 1)
     ]
@@ -228,6 +269,26 @@ def test_a_stage_is_finished_or_started_never_both_and_only_graded_stages_have_g
             row.stage or 4 for row in rows if row.problem_id == problem_id
         }
         assert set(problem.grades) <= problem.finished & {4, 5}
+
+
+@given(rows=_histories())
+def test_each_listed_session_is_the_latest_finished_one_that_shows_its_level(
+    rows: list[HistoryRow],
+) -> None:
+    history = fold_history(rows)
+
+    for problem_id, problem in history.problems.items():
+        assert set(problem.sessions) <= problem.finished - {4}
+        for level, session_id in problem.sessions.items():
+            # A one-row fold says whether that row finished its level.
+            showing = [
+                row.session_id
+                for row in rows
+                if (row.problem_id, row.current_problem_id, row.stage)
+                == (problem_id, problem_id, level)
+                and fold_history([row]).problems[problem_id].finished
+            ]
+            assert session_id == showing[-1]
 
 
 @pytest.fixture

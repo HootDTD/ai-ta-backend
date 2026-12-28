@@ -18,7 +18,8 @@ stub: false
 
 - `load_stage_history(db, *, user_id, course_id)` → `StageHistory`, one query.
   - `problems[database id]` → `ProblemHistory`: `finished`, `started` (begun and
-    never finished at that stage), `practised`, `grades[stage]`.
+    never finished at that stage), `practised`, `grades[stage]`,
+    `sessions[stage]`.
   - `latest_finished[concept id]` → `FinishedAttempt` (defined in
     [recommendation](recommendation.md)); `finished_by_concept[concept id]`.
   - `resumable` → `ResumableSession` or `None`.
@@ -40,6 +41,10 @@ session. Read by `selection`: the history for the stage pool,
 - `grades` has stages 4 and 5 only, with browse's rule: highest score, latest
   wins ties, feedback from that attempt. A report with no readable grade still
   finishes its stage.
+- `sessions` has the session of the latest finished attempt at stages 1, 2, 3
+  and 5 whose problem is still that session's current one, so it reopens as that
+  recap or report. Never stage 4: its snapshot has no report. The stage is the
+  one the row finished at, which a drop-down lowers.
 - "Latest" is the highest attempt id: attempts have no graded-at time.
 - Pulled problems keep their marks but are never resumable.
 - Resumable: the active session's newest attempt on its current problem has a
